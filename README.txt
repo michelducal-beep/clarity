@@ -1,0 +1,1 @@
+Clarity PWA — statyczny prototyp HTML/CSS/JS. Wgraj zawartość katalogu na hosting HTTPS (np. GitHub Pages lub Netlify). Otwórz adres w Safari, Udostępnij > Dodaj do ekranu początkowego. Dane fikcyjne. Kontrakty service w index.html są placeholderami. Brak testów na iOS.
