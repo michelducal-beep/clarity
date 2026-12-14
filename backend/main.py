@@ -277,6 +277,10 @@ from evidence import router
 
 app.include_router(router)
 
+from intelligence import router as intelligence_router
+
+app.include_router(intelligence_router)
+
 dist = Path(__file__).resolve().parents[1] / "dist"
 if dist.is_dir():
     app.mount("/", StaticFiles(directory=dist, html=True), name="web")
