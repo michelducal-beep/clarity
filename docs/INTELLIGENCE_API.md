@@ -1,0 +1,5 @@
+# Intelligence API (experimental)
+
+Private bearer-token endpoints. GET `/intelligence/news/{uid}/context` builds context without a cloud call. POST `/intelligence/news/{uid}/analysis` with `{"consent":true}` sends archived headline, mapped symbols and historical aggregates to Anthropic. No automatic cloud calls. Enable locally with CLARITY_CLOUD_AI_ENABLED=1 and configure ANTHROPIC_API_KEY and ANTHROPIC_MODEL. Never commit secrets.
+
+Response: analysis.summary is the default explanation; mechanisms, scenarios and missing_data are expandable detail. charts.historical contains descriptive excess-return statistics, not a forecast or price path. charts.sentiment and charts.portfolio_exposure are null until integrated. The full response is currently generated in one call; expanding it should not trigger another call. Cache is process-local, one hour. Ten attempted uncached calls per rolling inactivity window of 24 hours, reset on restart; not a monetary budget or durable quota. Historical evidence requires independent review. No frontend changes in this implementation.
