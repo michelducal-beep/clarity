@@ -15,7 +15,12 @@ export async function api(path, body) {
   if (!res.ok)
     throw Error(
       {
-        401: "Sprawdź token dostępu.",
+        401: "Wprowadź token serwera w sekcji ⓘ Integracje.",
+        409: "Konflikt z istniejącymi danymi.",
+        413: "Plik lub żądanie jest zbyt duże.",
+        429: "Osiągnięto limit. Spróbuj ponownie za minutę.",
+        502: "Odpowiedź nie przeszła walidacji.",
+        404: "Ta funkcja wymaga lokalnego API Clarity.",
         422: "Sprawdź instrumenty i zakres danych.",
         503: "Usługa niedostępna. Sprawdź konfigurację dostawcy.",
       }[res.status] || "Nie udało się pobrać danych.",

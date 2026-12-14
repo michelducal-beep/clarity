@@ -65,45 +65,6 @@ def analogues(index: int, as_of: date | None = None):
     )
 
 
-class Composition(Reviewed):
-    fund: Literal["SPY", "VWCE"]
-    weights: dict[str, Annotated[float, Field(gt=0, le=1)]]
-
-
-@router.post("/holdings")
-def holdings(data: Composition):
-    if (
-        data.observed_at > datetime.now(timezone.utc)
-        or abs(sum(data.weights.values()) - 1) > 1e-6
-        or any(not k.strip() for k in data.weights)
-    ):
-        raise HTTPException(422, "Provide complete dated composition")
-    store.archive(
-        "holdings",
-        {data.fund + data.observed_at.isoformat(): data.model_dump(mode="json")},
-    )
-    return {"stored": len(data.weights)}
-
-
-@router.get("/overlap")
-def overlap():
-    rows = store.records("holdings")
-    by_day = {}
-    for row in sorted(rows, key=lambda r: datetime.fromisoformat(r["observed_at"])):
-        day = datetime.fromisoformat(row["observed_at"]).astimezone(timezone.utc).date()
-        by_day.setdefault(day, {})[row["fund"]] = row
-    for day in sorted(by_day, reverse=True):
-        pair = by_day[day]
-        if len(pair) == 2:
-            a, b = (pair[k]["weights"] for k in ("SPY", "VWCE"))
-            return {
-                "date": day,
-                "overlap": sum(min(a[k], b[k]) for k in a.keys() & b.keys()),
-                "sources": [x["evidence"] for x in pair.values()],
-            }
-    return {"overlap": None}
-
-
 class Allocation(BaseModel):
     weights: list[Annotated[float, Field(ge=0, le=1)]] = Field(
         min_length=len(assets), max_length=len(assets)

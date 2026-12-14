@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from impact import event_study
-from pipeline import feed, mentions, research, utc
+from pipeline import feed, research, utc
 from providers import assets, config, fetch, quotes
 from pydantic import BaseModel, Field
 
@@ -74,7 +74,7 @@ def risk(req: RiskRequest):
 
 from datetime import date
 
-from providers import IntegrationUnavailable, eod_history, local_ai, news
+from providers import IntegrationUnavailable, eod_history, news
 from quant import analyze, bootstrap, simulate
 
 
@@ -135,28 +135,6 @@ async def news_feed():
         raise HTTPException(503, str(exc))
 
 
-class Article(BaseModel):
-    text: str = Field(min_length=1, max_length=16000)
-
-
-@app.post("/news/extract")
-async def extract(article: Article):
-    import json
-
-    try:
-        result = json.loads(await local_ai(article.text))
-        result = Extraction.model_validate(result).model_dump()
-        if result["evidence"] not in article.text or not set(
-            result["mentioned_assets"]
-        ) <= set(mentions(result["evidence"])):
-            raise ValueError("Unsupported evidence")
-        return {"status": "unverified_extraction", "result": result}
-    except IntegrationUnavailable as exc:
-        raise HTTPException(503, str(exc))
-    except (TypeError, ValueError):
-        raise HTTPException(502, "Invalid model output")
-
-
 from demo_data import select_returns
 
 
@@ -174,13 +152,6 @@ def demo_risk(req: DemoPortfolio):
         }
     except ValueError as exc:
         raise HTTPException(422, str(exc))
-
-
-class Extraction(BaseModel, extra="forbid"):
-    summary: str = Field(min_length=1, max_length=2000)
-    event_type: str = Field(min_length=1, max_length=120)
-    mentioned_assets: list[str] = Field(max_length=6)
-    evidence: str = Field(min_length=1, max_length=2000)
 
 
 import boundary
@@ -214,32 +185,8 @@ def status():
     }
 
 
-class Trade(BaseModel, extra="forbid"):
-    id: str
-    quantity: float = Field(ge=-1e9, le=1e9)
-    at: str = Field(max_length=40)
-
-
-class Snapshot(BaseModel):
-    trades: list[Trade] = Field(max_length=10000)
-
-
-@app.post("/snapshots")
-def snapshot(s: Snapshot):
-    balances = dict.fromkeys(assets, 0)
-    for t in s.trades:
-        if t.id not in assets or not t.quantity or t.quantity != round(t.quantity, 6):
-            raise HTTPException(422, "Invalid trade")
-        balances[t.id] = round(balances[t.id] + t.quantity, 6)
-        if not 0 <= balances[t.id] <= 1e9:
-            raise HTTPException(422, "Invalid balance")
-    return {"id": store.save(s.model_dump()["trades"])}
-
-
-@app.get("/snapshots")
-def restore():
-    return {"trades": store.latest()}
-
+from ledger import router as ledger_router
+app.include_router(ledger_router)
 
 @app.get("/studies/{index}")
 def study(index: int):
@@ -300,33 +247,6 @@ async def prices():
         raise IntegrationUnavailable("Invalid quotes")
 
 
-class Edge(BaseModel):
-    source: str = Field(min_length=1, max_length=80)
-    target: str
-    relationship: str = Field(min_length=1, max_length=120)
-    evidence: str = Field(min_length=5, max_length=1000)
-    observed_at: datetime
-    verified: bool
-
-
-@app.post("/graph")
-def graph(edges: list[Edge]):
-    entries = {}
-    for e in edges:
-        if not e.observed_at.tzinfo or e.target not in assets or not e.verified:
-            raise HTTPException(422, "Verified dated evidence required")
-        entries[str((e.source, e.target, e.relationship, e.observed_at))] = (
-            e.model_dump(mode="json")
-        )
-    store.archive("edges", entries)
-    return {"stored": len(entries)}
-
-
-@app.get("/graph")
-def links():
-    return store.records("edges")
-
-
 @app.get("/catalog/sec")
 async def catalog_sec():
     data = await fetch(
@@ -347,6 +267,9 @@ async def catalog_sec():
         raise IntegrationUnavailable("Invalid SEC response")
 
 
+import quant_lab, research_lab, newsroom, knowledge, connections
+for module in (quant_lab,research_lab,newsroom,knowledge,connections):
+    app.include_router(module.router)
 from evidence import router
 
 app.include_router(router)

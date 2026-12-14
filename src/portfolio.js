@@ -1,44 +1,293 @@
 import { catalog, sum } from "./risk.js";
 export const key = "clarity.trades.v2";
+export const selectedKey = key + ".selected";
+export const bookKey = (name) => (name ? key + ".book." + name : key);
 export const pln = (n) =>
   new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(
     n,
   );
-export function portfolio(trades) {
-  const units = catalog.map(() => 0);
-  for (const t of trades) {
-    const i = catalog.findIndex((a) => a.id === t.id);
-    if (
-      i < 0 ||
-      !Number.isFinite(t.quantity) ||
-      !t.quantity ||
-      Math.abs(t.quantity) > 1e9
-    )
-      throw Error("Niepoprawna transakcja");
-    units[i] = Math.round((units[i] + t.quantity) * 1e6) / 1e6;
-    if (units[i] < 0 || units[i] > 1e9)
-      throw Error("Przekroczono zakres pozycji");
+const fields = [
+  "at",
+  "kind",
+  "id",
+  "quantity",
+  "price",
+  "currency",
+  "fx",
+  "fee",
+  "nav",
+  "funding",
+];
+const dayMs = 86400000;
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function finite(n, min, max) {
+  return Number.isFinite(n) && n >= min && n <= max;
+}
+
+// Cash flow sign from the investor's perspective. No ambiguous multiple roots.
+export function xirr(flows) {
+  const days = new Map();
+  for (const [ms, amount] of flows) {
+    if (!Number.isFinite(ms) || !Number.isFinite(amount)) return null;
+    const day = Math.floor(ms / dayMs);
+    days.set(day, (days.get(day) || 0) + amount);
   }
-  const values = units.map((n, i) => n * catalog[i].price),
-    total = sum(values);
+  const entries = [...days.entries()]
+    .filter(([, n]) => Math.abs(n) > 1e-8)
+    .sort(([a], [b]) => a - b);
+  if (entries.length < 2 || entries[0][1] >= 0 || entries.at(-1)[1] <= 0)
+    return null;
+  let positive = false;
+  for (const [, n] of entries) {
+    if (n > 0) positive = true;
+    else if (positive) return null;
+  }
+  const start = entries[0][0],
+    end = entries.at(-1)[0];
+  // Scale the discounted sum by a positive constant so no exponent is positive.
+  const value = (r) =>
+    sum(
+      entries.map(
+        ([d, n]) => n * Math.exp(((r > 0 ? start - d : end - d) * r) / 365),
+      ),
+    );
+  let lo = -18,
+    hi = 14;
+  if (value(lo) < 0 || value(hi) > 0) return null;
+  for (let j = 0; j < 90; j++) {
+    const mid = (lo + hi) / 2;
+    if (value(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  return Math.expm1((lo + hi) / 2);
+}
+
+export function portfolio(trades, now = Date.now()) {
+  check(
+    Array.isArray(trades) && trades.length <= 10000,
+    "Maksymalnie 10 000 operacji.",
+  );
+  const units = catalog.map(() => 0),
+    cost = catalog.map(() => 0),
+    flows = [],
+    timeline = [];
+  let cash = 0,
+    realized = 0,
+    dividends = 0,
+    fees = 0,
+    net = 0,
+    previous = 0,
+    dated = true;
+  let growth = 1,
+    base = 0,
+    covered = true,
+    hasFlow = false;
+  for (const [index, t] of trades.entries()) {
+    const valid = (ok, reason) =>
+      check(ok, "Operacja " + (index + 1) + " · " + reason);
+    valid(
+      t &&
+        typeof t === "object" &&
+        !Array.isArray(t) &&
+        Object.keys(t).every((k) => fields.includes(k)),
+      "Nieprawidłowe kolumny.",
+    );
+    const legacy = t.kind === undefined;
+    const kind = legacy ? "trade" : t.kind;
+    const i = catalog.findIndex((a) => a.id === t.id);
+    const q = t.quantity,
+      fx = t.fx === undefined ? 1 : t.fx,
+      fee = t.fee === undefined ? 0 : t.fee;
+    valid(
+      ["cash", "trade", "dividend"].includes(kind) &&
+        (kind === "cash" ? t.id === "CASH" : i >= 0),
+      "Brak instrumentu lub nieprawidłowy typ.",
+    );
+    valid(
+      !legacy ||
+        Object.keys(t).every((k) => ["quantity", "id", "at"].includes(k)),
+      "Wymagany typ operacji.",
+    );
+    valid(
+      finite(q, -1e9, 1e9) && q !== 0 && Number(q.toFixed(6)) === q,
+      "Podaj niezerową ilość z maks. 6 miejscami po przecinku.",
+    );
+    const undated = legacy && (t.at === undefined || t.at === "Import");
+    const ms = undated ? 0 : Date.parse(t.at);
+    valid(
+      undated ||
+        (Number.isFinite(ms) &&
+          ms > 0 &&
+          new Date(ms).toISOString() === t.at &&
+          ms <= now),
+      "Podaj datę UTC z przeszłości.",
+    );
+    valid(ms >= previous, "Zachowaj kolejność od najstarszej operacji.");
+    previous = ms;
+    dated = dated && !undated;
+    valid(
+      legacy ||
+        (["PLN", "EUR", "USD"].includes(t.currency) &&
+          (t.currency === "PLN" ? fx === 1 : t.fx !== undefined)),
+      "Dla waluty obcej podaj kurs do PLN.",
+    );
+    valid(
+      finite(fx, 1e-8, 1e5) && finite(fee, 0, 1e9),
+      "Nieprawidłowy kurs lub prowizja.",
+    );
+    valid(
+      t.nav === undefined || finite(t.nav, 0, 1e15),
+      "Nieprawidłowa wycena.",
+    );
+    valid(
+      t.funding === undefined ||
+        (kind === "trade" && q > 0 && ["cash", "auto"].includes(t.funding)),
+      "Nieprawidłowy sposób finansowania.",
+    );
+    valid(
+      kind === "trade" || t.price === undefined,
+      "Cena dotyczy tylko transakcji.",
+    );
+    const before = units.some((x) => x > 0) ? t.nav : cash;
+    let flow = 0;
+    if (kind === "cash") {
+      valid(!fee, "Wpisz kwotę przepływu netto.");
+      flow = q * fx;
+      cash += flow;
+    } else if (kind === "dividend") {
+      valid(
+        q > fee && units[i] > 0,
+        "Wymagana otwarta pozycja i dodatnia kwota netto.",
+      );
+      dividends += (q - fee) * fx;
+      cash += (q - fee) * fx;
+    } else {
+      const price = legacy ? catalog[i].price : t.price;
+      valid(finite(price, 1e-8, 1e9), "Podaj dodatnią cenę jednostkową.");
+      const next = Number((units[i] + q).toFixed(6));
+      valid(
+        next >= 0 && next <= 1e9,
+        "Sprzedaż przekracza pozycję lub przekroczono limit jednostek.",
+      );
+      const amount = (price * q + fee) * fx;
+      if (q > 0) {
+        if (amount > cash && t.funding !== "cash") {
+          flow = amount - cash;
+          cash += flow;
+        }
+        cost[i] += amount;
+      } else {
+        const released = cost[i] * (-q / units[i]);
+        realized += -amount - released;
+        cost[i] = next ? cost[i] - released : 0;
+      }
+      cash -= amount;
+      units[i] = next;
+    }
+    fees += fee * fx;
+    valid(
+      cash >= -1e-8 && cash <= 1e15 && sum(cost) <= 1e15,
+      "Brak gotówki albo przekroczono limit wartości.",
+    );
+    cash = Math.max(0, cash);
+    if (flow) {
+      if (before === undefined || before + flow < 0) covered = false;
+      else {
+        if (base > 0) growth *= before / base;
+        else if (before > 1e-8) covered = false;
+        base = before + flow;
+      }
+      hasFlow = true;
+      net += flow;
+      flows.push([ms, -flow]);
+    }
+    timeline.push({ cash, flow });
+  }
+  const values = units.map((n, i) => n * catalog[i].price);
+  check(
+    values.every((v) => Number.isFinite(v) && v >= 0),
+    "Brak poprawnej ceny.",
+  );
+  const total = sum(values),
+    equity = total + cash;
+  const twr =
+    hasFlow && covered && dated && (base > 0 || equity === 0)
+      ? growth * (base ? equity / base : 1) - 1
+      : null;
+  const mwr = dated ? xirr([...flows, [now, equity]]) : null;
   return {
     units,
     values,
     total,
     w: total ? values.map((x) => x / total) : [0.25, 0.55, 0, 0, 0, 0.2],
+    cash,
+    net,
+    realized,
+    unrealized: total - sum(cost),
+    dividends,
+    fees,
+    equity,
+    cost,
+    timeline,
+    twr: Number.isFinite(twr) ? twr : null,
+    mwr,
   };
 }
-export function read() {
+
+export function read(name = "") {
   const data = JSON.parse(
-    localStorage.getItem(key) ??
-      localStorage.getItem("clarity.demo.positions.v1") ??
+    localStorage.getItem(bookKey(name)) ??
+      (!name ? localStorage.getItem("clarity.demo.positions.v1") : null) ??
       "[]",
   );
-  if (!Array.isArray(data)) throw Error();
   portfolio(data);
-  return data.map(({ id, quantity, at }) => ({
-    id,
-    quantity,
-    at: typeof at === "string" ? at : "Import",
-  }));
+  return data.map((t) => ({ ...t, at: t.at ?? "Import" }));
+}
+
+export function toCSV(trades) {
+  portfolio(trades);
+  return [
+    fields.join(","),
+    ...trades.map((t) => fields.map((k) => t[k] ?? "").join(",")),
+  ].join("\r\n");
+}
+export function fromCSV(text) {
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .trimEnd()
+    .split(/\r?\n/);
+  const columns = lines.shift().split(",");
+  check(
+    columns.length === fields.length && columns.join(",") === fields.join(","),
+    "Pobierz wzór CSV i zachowaj nagłówek.",
+  );
+  check(
+    lines.length > 0 && lines.length <= 10000,
+    "Oczekiwano 1–10 000 operacji.",
+  );
+  const trades = lines.map((line, i) => {
+    const cells = line.split(",");
+    check(
+      cells.length === fields.length,
+      "Błędna liczba kolumn w wierszu " + (i + 2),
+    );
+    const t = {};
+    for (const [j, key] of fields.entries()) {
+      const cell = cells[j];
+      if (!cell) continue;
+      if (["quantity", "price", "fx", "fee", "nav"].includes(key)) {
+        check(
+          /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(cell),
+          "Błędna liczba w wierszu " + (i + 2),
+        );
+        t[key] = Number(cell);
+      } else t[key] = cell;
+    }
+    check(t.at, "Brak daty w wierszu " + (i + 2));
+    return t;
+  });
+  portfolio(trades);
+  return trades;
 }

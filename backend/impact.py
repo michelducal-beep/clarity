@@ -77,3 +77,77 @@ def event_study(series, benchmark, indices, horizon=5):
                 baseline_mae=float(np.mean(np.abs(holdout))),
             )
     return result
+
+
+# Ordered, deterministic taxonomy. No inferred direction from a keyword.
+import re
+from functools import lru_cache
+
+TOPICS = {
+    "sanctions": r"sanctions?|embargo|sankcj\w*",
+    "supply": r"supply chain|shortage|logistics|łańcuch\w* dostaw",
+    "guidance": r"guidance|outlook|prognoz\w*",
+    "mergers": r"merger|acquisition|takeover|buyout|przejęci\w*|fuzj\w*",
+    "earnings": r"eps|earnings|quarterly results|profit|revenue|wynik\w* finansow\w*",
+    "rates": r"(?:interest )?rates?|basis points|st[oó]p\w* procentow\w*",
+    "inflation": r"inflation|cpi|pce|inflacj\w*",
+    "gdp": r"gdp|pkb",
+    "jobs": r"payrolls?|jobs|unemployment|bezroboci\w*",
+    "regulation": r"regulation|regulator\w*|antitrust|regulacj\w*",
+    "fiscal": r"taxes|tax|budget|fiscal|budżet\w*",
+    "monetary": r"fed|fomc|ecb|monetary policy|polityk\w* pieniężn\w*",
+    "liquidity": r"liquidity|płynnoś\w*",
+    "geopolitics": r"war|conflict|invasion|wojn\w*|konflikt\w*",
+    "commodities": r"crude|oil|gas|gold|copper|rop[aęy]|surowc\w*",
+}
+PATTERNS = [
+    (name, re.compile(r"\b(?:" + pattern + r")\b", re.I))
+    for name, pattern in TOPICS.items()
+]
+
+
+@lru_cache(maxsize=4096)
+def classify(title):
+    return next((name for name, regex in PATTERNS if regex.search(title)), "other")
+
+
+def scenarios(category):
+    if category in ("rates", "inflation", "monetary", "fiscal"):
+        return [
+            "Jeżeli koszt finansowania wzrośnie, presja na wyceny może się zwiększyć.",
+            "Jeżeli rentowności spadną, presja może osłabnąć.",
+        ]
+    if category in ("earnings", "guidance"):
+        return [
+            "Wyniki powyżej oczekiwań mogą poprawić ocenę spółki.",
+            "Słabsze marże mogą ograniczyć taką reakcję.",
+        ]
+    return [
+        "Jeśli skutki utrzymają się, zmienność powiązanych pozycji może wzrosnąć.",
+        "Jeśli rynek uwzględnił informację wcześniej, reakcja może być ograniczona.",
+    ]
+
+
+def cluster(items):
+    """Same UTC day, topic and direct tickers; require overlapping lexical evidence."""
+    groups = {}
+    for item in items:
+        tokens = frozenset(re.findall(r"\w{3,}", item["title"].casefold()))
+        key = (
+            item["published"][:10],
+            item["category"],
+            tuple(
+                sorted(k for k, v in item["evidence"].items() if v["kind"] == "direct")
+            ),
+        )
+        bucket = groups.setdefault(key, {})
+        for prior, leader in bucket.items():
+            if len(tokens & prior) >= 3 and len(tokens & prior) >= 0.6 * len(
+                tokens | prior
+            ):
+                item["group"] = leader
+                break
+        else:
+            item["group"] = item["id"]
+            bucket[tokens] = item["id"]
+    return items

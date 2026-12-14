@@ -47,6 +47,12 @@ def check(engine, width):
 
     has("Dywersyfikacja")
     page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
+    if width == 390:
+        from quant_ui import check_quant
+        from research_ui import check_research
+        check_quant(page)
+        check_research(page)
+        has("Dywersyfikacja")
     for name in ("1D", "1T", "1M", "1R", "2R"):
         click(name)
     click("Szukaj")
@@ -61,7 +67,7 @@ def check(engine, width):
     click("Porównaj z Ledoit–Wolf · API")
     has("Spearman")
     click("Symulator aktywa →")
-    page.get_by_role("slider").fill("35")
+    page.get_by_role("slider").first.fill("35")
     has("35%")
     click("Wpływ")
     page.get_by_text("Decyzja Fed w sprawie stóp").click()

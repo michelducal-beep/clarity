@@ -100,3 +100,85 @@ def bootstrap(weights, returns, initial, days=252, paths=1000, block=20, seed=42
         "quantiles": np.quantile(values, [0.1, 0.5, 0.9], axis=0).tolist(),
         "method": "historical block bootstrap; not a forecast",
     }
+
+
+def covariance_models(r):
+    from sklearn.covariance import OAS
+
+    centered = r - r.mean(axis=0)
+    weights = 0.94 ** np.arange(len(r) - 1, -1, -1)
+    weights /= weights.sum()
+    return {
+        "sample": centered.T @ centered / (len(r) - 1),
+        "LW": LedoitWolf().fit(r).covariance_,
+        "OAS": OAS().fit(r).covariance_,
+        "EWMA": (r.T * weights) @ r,
+    }
+
+
+def diagnostics(weights, returns, benchmark=None):
+    """Compare covariance estimates without fitting on the terminal window."""
+    from scipy.cluster.hierarchy import linkage
+    from scipy.spatial.distance import squareform
+
+    r = np.asarray(returns, float)
+    w = np.asarray(weights, float)
+    baseline = analyze(w, r)
+    p = r @ w
+    b = np.asarray(benchmark, float) if benchmark is not None else r[:, 0]
+    if b.shape != p.shape or not np.isfinite(b).all():
+        raise ValueError("Invalid benchmark")
+    split = int(0.8 * len(p))
+    realized = float(p[split:].std(ddof=1) * np.sqrt(252))
+    estimates = {
+        k: float(np.sqrt(max(w @ c @ w, 0) * 252))
+        for k, c in covariance_models(r[:split]).items()
+    }
+    cov = covariance_models(r)
+    eig, U = np.linalg.eigh(cov["sample"])
+    eig = eig.clip(min=0)
+    bets = eig * (U.T @ w) ** 2
+    # Merge degenerate eigenspaces: their basis is arbitrary.
+    grouped = []
+    for i, val in enumerate(eig):
+        if i and np.isclose(val, eig[i - 1], rtol=1e-8, atol=1e-18):
+            grouped[-1] += bets[i]
+        else:
+            grouped.append(bets[i])
+    effective = (
+        float(sum(grouped) ** 2 / np.dot(grouped, grouped))
+        if sum(grouped) > 1e-18
+        else None
+    )
+    growth = np.r_[0, np.cumsum(np.log1p(p))]
+    dd = np.expm1(growth - np.maximum.accumulate(growth))
+    loss = np.sort(-p)[::-1]
+    mass = len(p) * 0.05
+    k = int(mass)
+    es = (loss[:k].sum() + (mass - k) * loss[k]) / mass
+    tail = r[b < 0]
+    corr = np.array(baseline["pearson"], float)
+    tree = None
+    if len(w) > 1 and np.isfinite(corr).all():
+        dist = np.sqrt(np.clip((1 - corr) / 2, 0, 1))
+        tree = linkage(squareform(dist, checks=False), method="average").tolist()
+    ratio = p[-21:].std() / p.std() if p.std() > 1e-12 else None
+    return dict(
+        volatility=baseline["volatility"],
+        contributions=baseline["risk_contribution"],
+        effective=effective,
+        variance_shares=(eig[::-1] / eig.sum()).tolist() if eig.sum() > 1e-18 else None,
+        clusters=tree,
+        downside_corr=analyze(w, tail)["pearson"] if len(tail) >= 30 else None,
+        tail_days=len(tail),
+        beta=float(np.cov(p, b)[0, 1] / b.var(ddof=1)) if b.std() > 1e-12 else None,
+        drawdown=float(dd.min()),
+        var=float(loss[int(np.ceil(mass)) - 1]),
+        es=float(es),
+        realized=realized,
+        estimates=estimates,
+        train=split,
+        regime=float(ratio) if ratio is not None else None,
+        worst=float(p.min()),
+        worst_index=int(p.argmin()),
+    )

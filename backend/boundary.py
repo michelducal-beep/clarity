@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 BODY_LIMIT = 12_000_000
 PUBLIC = {
+    "/lab/risk","/lab/future","/research-lab/demo",
     "/",
     "/index.html",
     "/app.js",

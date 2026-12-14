@@ -1,3 +1,6 @@
+import { Center } from "./Center";
+import { Quant, Future } from "./Quant";
+import { Research } from "./Research";
 import sec from "../backend/sec.json";
 import { useState, useEffect, useMemo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,10 +13,17 @@ import {
   sum,
   market,
 } from "./risk.js";
-import { read, portfolio, key, pln } from "./portfolio.js";
+import { read, portfolio, selectedKey, bookKey, pln } from "./portfolio.js";
 import { api, authenticate, token } from "./services.js";
 import "./styles.css";
-type Trade = { id: string; quantity: number; at: string };
+import {
+  type Trade,
+  Accounts,
+  Entry,
+  Results,
+  History,
+  selectedBook,
+} from "./Ledger";
 type Position = ReturnType<typeof portfolio>;
 type Props = { p: Position };
 const pct = (x: number) =>
@@ -158,7 +168,7 @@ function Home({ p }: { p: Position }) {
         ))}
       </div>
       <div className="row muted">
-        Wartość portfela
+        Wartość instrumentów
         <button
           aria-label="Ukryj lub pokaż wartość"
           onClick={() => toggle(!hide)}
@@ -195,7 +205,15 @@ function Book({
   trades,
   save,
   search,
-}: { trades: Trade[]; save: (t: Trade[]) => void; search: boolean } & Props) {
+  book,
+  switchBook,
+}: {
+  book: string;
+  switchBook: (v: string) => void;
+  trades: Trade[];
+  save: (t: Trade[]) => void;
+  search: boolean;
+} & Props) {
   const [query, filter] = useState(""),
     [idx, choose] = useState(0);
   const a = catalog[idx];
@@ -267,48 +285,15 @@ function Book({
             <small>
               {a.isin} · cena demo {pln(a.price)} · masz {p.units[idx]} szt.
             </small>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                save([
-                  ...trades,
-                  {
-                    id: a.id,
-                    quantity: Number(f.get("qty")) * Number(f.get("side")),
-                    at: new Date().toISOString(),
-                  },
-                ]);
-              }}
-            >
-              <label>
-                Operacja
-                <select name="side">
-                  <option value="1">Kupno</option>
-                  <option value="-1">Sprzedaż</option>
-                </select>
-              </label>
-              <label>
-                Ilość jednostek
-                <input
-                  name="qty"
-                  type="number"
-                  min=".000001"
-                  step=".000001"
-                  required
-                  inputMode="decimal"
-                />
-              </label>
-              <button className="primary">Zapisz transakcję · {a.id}</button>
-            </form>
+            <Entry key={a.id} id={a.id} trades={trades} save={save} />
           </>
         )}
       </>
     );
   return (
     <>
-      <h1>{pln(p.total)}</h1>
-      <small>Pozycje bez salda gotówki · ceny demo w PLN</small>
+      <Accounts name={book} select={switchBook} />
+      <Results p={p} />
       <button className="primary" onClick={() => go("search")}>
         + Dodaj transakcję
       </button>
@@ -318,6 +303,7 @@ function Book({
             <div>
               {catalog[i].id}
               <p>{p.units[i]} szt.</p>
+              <small>Śr. {pln(p.cost[i] / p.units[i])}</small>
             </div>
             <b>{pln(p.values[i])}</b>
             <button
@@ -327,6 +313,9 @@ function Book({
                   {
                     id: catalog[i].id,
                     quantity: -p.units[i],
+                    kind: "trade",
+                    currency: "PLN",
+                    price: catalog[i].price,
                     at: new Date().toISOString(),
                   },
                 ])
@@ -339,34 +328,20 @@ function Book({
       ) : (
         <p>Brak pozycji. Analiza korzysta z przykładowego portfela.</p>
       )}
-      <h2>Historia transakcji</h2>
-      {trades
-        .slice()
-        .reverse()
-        .map((t, i) => (
-          <p key={i} className="row">
-            <small>
-              {t.at === "Import" ? t.at : new Date(t.at).toLocaleString("pl")}
-            </small>
-            {t.id} · {t.quantity} szt.
-          </p>
-        ))}
-      {!!trades.length && (
-        <button onClick={() => save(trades.slice(0, -1))}>
-          Cofnij ostatnią transakcję
-        </button>
-      )}
+      <History p={p} trades={trades} save={save} />
       <Action
         name="Zapisz kopię na serwerze"
         run={async () => {
-          const r = await api("snapshots", { trades });
+          const r = await api("snapshots?book=" + encodeURIComponent(book), {
+            trades,
+          });
           return "Kopia nr " + r.id;
         }}
       />
       <Action
         name="Odtwórz ostatnią kopię"
         run={async () => {
-          const r = await api("snapshots");
+          const r = await api("snapshots?book=" + encodeURIComponent(book));
           if (!r.trades) return "Brak kopii";
           if (confirm("Zastąpić lokalny portfel kopią z serwera?"))
             save(r.trades);
@@ -618,6 +593,7 @@ function Sim({ p }: { p: Position }) {
       </p>
       <h2>Nowa struktura</h2>
       <Structure w={next} />
+      <Future w={p.w} total={p.total || 124580} />
     </>
   );
 }
@@ -776,6 +752,12 @@ function EventView({ p, index }: Props & { index: number }) {
   );
 }
 type Headline = {
+  id: string;
+  group: string;
+  category: string;
+  quality: string;
+  acquired: string;
+  scenarios: string[];
   title: string;
   source: string;
   url: string;
@@ -796,16 +778,22 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
       <h2>
         {alerts ? "Archiwum · powiązane wiadomości" : "Wiadomości zewnętrzne"}
       </h2>
-      {(alerts ? ["notifications"] : ["feed", "ecb"]).map((source) => (
+      {(alerts
+        ? ["notifications"]
+        : ["feed", "ecb", "news/source/fed", "news/source/sec"]
+      ).map((source) => (
         <Action
           key={source}
           name={
             source === "notifications"
               ? "Pokaż powiadomienia z serwera"
               : "Pobierz wiadomości · " +
-                (source === "feed" ? "Marketaux" : "ECB")
+                (source === "feed"
+                  ? "Marketaux"
+                  : source.split("/").pop()?.toUpperCase())
           }
           run={async () => {
+            show([]);
             const x = await api(source, { weights: p.w });
             show(x);
             return x.length ? "" : "Brak wiadomości";
@@ -819,11 +807,61 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
         </p>
       )}
       {items.map((a, i) => (
-        <article key={i} className="card scenario">
+        <article key={a.id || i} className="card scenario">
           <small>
             {a.source} · {new Date(a.published).toLocaleString("pl")}
           </small>
           <h2>{a.title}</h2>
+          <small>
+            {a.category} ·{" "}
+            {a.quality === "official"
+              ? "kanał urzędowy"
+              : "źródło do weryfikacji"}
+            {a.group &&
+            items.filter((item) => item.group === a.group).length > 1
+              ? " · podobne nagłówki " +
+                items.filter((item) => item.group === a.group).length
+              : ""}
+          </small>
+          {a.scenarios && (
+            <details>
+              <summary>Scenariusze warunkowe</summary>
+              {a.scenarios.map((msg) => (
+                <p key={msg}>{msg}</p>
+              ))}
+              <small>
+                Reakcja i pewność nieoszacowane. Scenariusze według kategorii.
+              </small>
+            </details>
+          )}
+          {a.id && Object.keys(a.evidence).length > 0 && (
+            <Action
+              name="Porównaj z archiwum badań"
+              run={async () => {
+                const rows: Record<
+                  string,
+                  { count: number; median?: number; benchmark?: string }
+                > = await api("news/history/" + a.id);
+                return (
+                  Object.entries(rows)
+                    .map(
+                      ([id, r]) =>
+                        id +
+                        " · " +
+                        r.count +
+                        " analogii · " +
+                        (r.median == null
+                          ? "za mało danych"
+                          : "mediana ponad " +
+                            r.benchmark +
+                            " · 5 sesji · " +
+                            pct(r.median)),
+                    )
+                    .join("\n") || "Brak analogii"
+                );
+              }}
+            />
+          )}
           {Object.keys(a.evidence).length ? (
             <>
               <p>
@@ -876,9 +914,16 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
         name="Analizuj lokalnie · Ollama"
         run={async () => {
           if (!article.trim()) return "Wprowadź tekst";
-          const x = (await api("news/extract", { text: article })).result;
+          const response = await api("news/extract", { text: article });
+          const x = response.result;
           return (
-            "Niezweryfikowany wynik AI\n" +
+            "Niezweryfikowany wynik AI · " +
+            response.prompt +
+            " · " +
+            response.elapsed_ms +
+            " ms" +
+            (response.cached ? " · z pamięci" : "") +
+            "\n" +
             x.summary +
             "\n" +
             x.event_type +
@@ -911,6 +956,7 @@ function ImportData() {
             select(null);
           }}
         >
+          <option value="knowledge/registry">Instrumenty</option>
           <option value="graph">Relacje aktywów</option>
           <option value="holdings">Skład ETF</option>
           <option value="outcomes">Wyniki wydarzeń</option>
@@ -1004,6 +1050,7 @@ function Settings() {
           );
         }}
       />
+      <Center />
       <ImportData />
       <p>
         Ceny z integracji wyświetlane są osobno. Nie zastępują cen
@@ -1015,9 +1062,10 @@ function Settings() {
 function App() {
   const [page, route] = useState(location.hash.slice(1) || "home");
   const [error, warn] = useState("");
+  const [book, setBook] = useState(selectedBook);
   const [trades, update] = useState<Trade[] | null>(() => {
     try {
-      return read();
+      return read(book);
     } catch {
       return null;
     }
@@ -1032,17 +1080,31 @@ function App() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   const p = useMemo(() => portfolio(trades || []), [trades]);
+  function switchBook(name: string) {
+    try {
+      const next = read(name);
+      localStorage.setItem(selectedKey, name);
+      setBook(name);
+      update(next);
+      warn("");
+    } catch {
+      warn("Nie udało się odczytać tego portfela.");
+    }
+  }
   function save(t: Trade[]) {
     try {
       portfolio(t);
-      localStorage.setItem(key, JSON.stringify(t));
+      localStorage.setItem(bookKey(book), JSON.stringify(t));
       update(t);
       warn("");
       go("portfolio");
-    } catch {
+    } catch (err) {
       warn(
-        "Sprawdź ilość jednostek i dostęp do pamięci. Sprzedaż nie może przekraczać pozycji.",
+        err instanceof Error && err.name === "Error"
+          ? err.message
+          : "Sprawdź dostęp do pamięci przeglądarki.",
       );
+      window.scrollTo(0, 0);
     }
   }
   if (!trades)
@@ -1054,9 +1116,29 @@ function App() {
     );
   const screens: Record<string, [string, ReactNode]> = {
     home: ["Clarity", <Home p={p} />],
-    portfolio: ["Portfel", <Book {...{ p, trades, save }} search={false} />],
-    search: ["Transakcja", <Book {...{ p, trades, save }} search />],
-    analysis: ["Analiza", <Analyze p={p} />],
+    portfolio: [
+      "Portfel",
+      <Book
+        key={book}
+        {...{ p, trades, save, book, switchBook }}
+        search={false}
+      />,
+    ],
+    search: [
+      "Transakcja",
+      <Book key={book} {...{ p, trades, save, book, switchBook }} search />,
+    ],
+    analysis: [
+      "Analiza",
+      <>
+        <button className="card full" onClick={() => go("research")}>
+          Research Lab · testy historyczne →
+        </button>
+        <Quant w={p.w} />
+        <Analyze p={p} />
+      </>,
+    ],
+    research: ["Badania", <Research />],
     sim: ["Symulator", <Sim p={p} />],
     impact: ["Wpływ", <News p={p} />],
     notifications: ["Powiadomienia", <News p={p} alerts />],

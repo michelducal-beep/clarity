@@ -124,7 +124,7 @@ def test_model(client, monkeypatch):
     async def model(t):
         return '{"summary":"test","event_type":"report","mentioned_assets":["NVDA"],"evidence":"NVDA"}'
 
-    monkeypatch.setattr(main, "local_ai", model)
+    monkeypatch.setattr("newsroom.local_ai", model)
     assert client.post("/news/extract", json={"text": "NVDA report"}).status_code == 200
     assert client.post("/news/extract", json={"text": "fake"}).status_code == 502
 
