@@ -41,8 +41,12 @@ async def analyze(evidence: dict) -> dict:
                 raise ValueError("Incomplete response")
             result = json.loads("".join(b["text"] for b in raw["content"] if b["type"] == "text"))
             validate(result, evidence)
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            raise RuntimeError("Claude analysis unavailable or invalid") from None
+        except httpx.HTTPStatusError as exc:
+            raise RuntimeError(f"Claude HTTP status {exc.response.status_code}") from None
+        except httpx.RequestError as exc:
+            raise RuntimeError(f"Claude transport error: {type(exc).__name__}") from None
+        except (ValueError, KeyError, TypeError) as exc:
+            raise RuntimeError(f"Claude response validation failed: {type(exc).__name__}") from None
     return {"analysis": result, "model": model, "prompt_version": PROMPT_VERSION,
             "usage": {k: raw.get("usage", {}).get(k) for k in ("input_tokens", "output_tokens")}}
 
