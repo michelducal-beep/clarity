@@ -1,11 +1,44 @@
-// Local demo portfolio. Prices are illustrative PLN values, not market quotes.
-const catalog=Object.freeze([{id:'NVDA',name:'NVIDIA',price:520},{id:'SPY',name:'S&P 500 ETF',price:2300},{id:'GLD',name:'Gold ETF',price:980},{id:'BTC',name:'Bitcoin',price:380000},{id:'VWCE',name:'Vanguard All-World ETF',price:560},{id:'AAPL',name:'Apple',price:890}]);
-const portfolioKey='clarity.demo.positions.v1';
-function readPositions(){try{const p=JSON.parse(localStorage.getItem(portfolioKey)||'[]');return Array.isArray(p)?p.filter(x=>catalog.some(a=>a.id===x.id)&&Number.isFinite(x.quantity)&&x.quantity>0):[]}catch{return []}}
-let positions=readPositions();
-function savePositions(next){try{localStorage.setItem(portfolioKey,JSON.stringify(next));positions=next;return true}catch{return false}}
-function addPosition(id,quantity){if(!catalog.some(a=>a.id===id)||!Number.isFinite(quantity)||quantity<=0)return false;const existing=positions.find(p=>p.id===id);const total=(existing?.quantity||0)+quantity;if(!Number.isFinite(total)||total>1e9)return false;return savePositions(existing?positions.map(p=>p.id===id?{id,quantity:total}:p):[...positions,{id,quantity}])}
-function removePosition(id){return savePositions(positions.filter(p=>p.id!==id))}
-function positionValue(p){return catalog.find(a=>a.id===p.id).price*p.quantity}
-function portfolioTotal(){return positions.reduce((sum,p)=>sum+positionValue(p),0)}
-const pln=n=>new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'}).format(n);
+import { catalog, sum } from "./risk.js";
+export const key = "clarity.trades.v2";
+export const pln = (n) =>
+  new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(
+    n,
+  );
+export function portfolio(trades) {
+  const units = catalog.map(() => 0);
+  for (const t of trades) {
+    const i = catalog.findIndex((a) => a.id === t.id);
+    if (
+      i < 0 ||
+      !Number.isFinite(t.quantity) ||
+      !t.quantity ||
+      Math.abs(t.quantity) > 1e9
+    )
+      throw Error("Niepoprawna transakcja");
+    units[i] = Math.round((units[i] + t.quantity) * 1e6) / 1e6;
+    if (units[i] < 0 || units[i] > 1e9)
+      throw Error("Przekroczono zakres pozycji");
+  }
+  const values = units.map((n, i) => n * catalog[i].price),
+    total = sum(values);
+  return {
+    units,
+    values,
+    total,
+    w: total ? values.map((x) => x / total) : [0.25, 0.55, 0, 0, 0, 0.2],
+  };
+}
+export function read() {
+  const data = JSON.parse(
+    localStorage.getItem(key) ??
+      localStorage.getItem("clarity.demo.positions.v1") ??
+      "[]",
+  );
+  if (!Array.isArray(data)) throw Error();
+  portfolio(data);
+  return data.map(({ id, quantity, at }) => ({
+    id,
+    quantity,
+    at: typeof at === "string" ? at : "Import",
+  }));
+}

@@ -1,1 +1,44 @@
-const C='clarity-v4';const assets=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./src/styles.css','./src/services.js','./src/app.js','./src/portfolio.js','./src/risk.js'];self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(assets))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('clarity-')&&k!==C).map(k=>caches.delete(k))))));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):Response.error()))));});
+const version = "clarity-BUILD_ID";
+const shell = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./app.js",
+  "./app.css",
+];
+self.addEventListener("install", (e) =>
+  e.waitUntil(caches.open(version).then((c) => c.addAll(shell))),
+);
+self.addEventListener("activate", (e) =>
+  e.waitUntil(
+    Promise.all([
+      self.clients.claim(),
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((k) => k.startsWith("clarity-") && k !== version)
+              .map((k) => caches.delete(k)),
+          ),
+        ),
+    ]),
+  ),
+);
+self.addEventListener("fetch", (e) => {
+  if (
+    e.request.method === "GET" &&
+    shell.some(
+      (p) =>
+        new URL(p, self.registration.scope).href ===
+        e.request.url.split("#")[0],
+    )
+  )
+    e.respondWith(
+      caches
+        .open(version)
+        .then(async (c) => (await c.match(e.request)) || fetch(e.request)),
+    );
+});

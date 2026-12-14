@@ -1,0 +1,135 @@
+import asyncio
+import hashlib
+import re
+from datetime import date, datetime, timedelta, timezone
+
+from impact import map_assets
+from market_data import aligned_returns
+from providers import IntegrationUnavailable, assets, eod_history, news
+from quant import analyze
+from store import archive, records
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def research(ids, weights):
+    if not ids or len(ids) != len(set(ids)) or not set(ids) <= assets.keys():
+        raise ValueError("Invalid assets")
+    end = date.today() - timedelta(days=1)
+    start = end - timedelta(days=760)
+    symbols = list(
+        dict.fromkeys(
+            [assets[i]["eod"] for i in ids]
+            + [assets[i]["currency"] + "PLN.FOREX" for i in ids]
+        )
+    )
+    data = await asyncio.gather(
+        *(eod_history(s, str(start), str(end)) for s in symbols)
+    )
+    prices = {}
+    try:
+        for s, rows in zip(symbols, data):
+            prices[s] = {
+                row["date"]: float(
+                    row["close"] if s.endswith(".FOREX") else row["adjusted_close"]
+                )
+                for row in rows
+                if start <= date.fromisoformat(row["date"]) <= end
+            }
+    except (KeyError, ValueError, TypeError):
+        raise IntegrationUnavailable("Malformed EODHD data")
+    series = {}
+    for i in ids:
+        base = prices[assets[i]["eod"]]
+        fx = prices[assets[i]["currency"] + "PLN.FOREX"]
+        series[i] = {d: base[d] * fx[d] for d in base.keys() & fx.keys()}
+    aligned = aligned_returns(series)
+    result = analyze(weights, aligned["returns"])
+    archive(
+        "prices",
+        {
+            i: {"series": s, "currency": "PLN", "source": "EODHD", "retrieved": utc()}
+            for i, s in series.items()
+        },
+    )
+    return {
+        "start": aligned["dates"][0],
+        "end": aligned["dates"][-1],
+        "source": "EODHD",
+        "currency": "PLN",
+        "result": result,
+    }
+
+
+def mentions(text):
+    return [
+        s
+        for s, a in assets.items()
+        if re.search(r"(?<!\w)" + s + r"(?!\w)", text)
+        or a["name"].casefold() in text.casefold()
+    ]
+
+
+def ingest(rows, weights, edges):
+    unique = {}
+    for row in rows:
+        try:
+            title = " ".join(row["title"].split())[:500]
+            published = datetime.fromisoformat(row["published_at"])
+            if not title or not published.tzinfo:
+                continue
+            links = map_assets(
+                mentions(title),
+                [
+                    e
+                    for e in edges
+                    if datetime.fromisoformat(e["observed_at"]) <= published
+                ],
+            )
+            symbols = list(links)
+            share = sum(w for w, s in zip(weights, assets) if s in links)
+            score = sum(
+                w * (1 if links[s]["kind"] == "direct" else 0.5)
+                for w, s in zip(weights, assets)
+                if s in links
+            )
+            uid = hashlib.sha256(
+                (str(published.date()) + title.casefold()).encode()
+            ).hexdigest()
+            unique[uid] = dict(
+                title=title,
+                published=published.isoformat(),
+                source=str(row.get("source", "Marketaux"))[:120],
+                url=str(row.get("url", ""))[:1024],
+                assets=symbols,
+                evidence=links,
+                share=share,
+                score=round(score * 100),
+                category="macro"
+                if re.search("inflation|rates|fed\\b", title, re.I)
+                else "company"
+                if links
+                else "unknown",
+                reaction=None,
+                confidence=None,
+            )
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return unique
+
+
+async def feed(weights):
+    raw = await news()
+    if not isinstance(raw, dict) or not isinstance(raw.get("data"), list):
+        raise IntegrationUnavailable("Invalid news")
+    items = ingest(raw["data"], weights, records("edges"))
+    archive(
+        "news",
+        {
+            uid: {k: v for k, v in item.items() if k not in ("share", "score")}
+            for uid, item in items.items()
+        },
+    )
+    return sorted(items.values(), key=lambda x: x["published"], reverse=True)

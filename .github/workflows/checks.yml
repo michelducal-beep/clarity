@@ -1,5 +1,7 @@
-name: Frontend checks
+name: Clarity checks
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -8,16 +10,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check src/app.js && node --check src/portfolio.js && node --check src/services.js && node --check sw.js
-      - run: node --test tests/*.test.cjs
-
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+          cache: npm
+      - run: npm ci && npm run check && npm test && npm run build
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r backend/requirements.txt
+      - run: pip install -r backend/requirements.txt playwright
       - run: python -m pytest tests
         working-directory: backend
+      - run: python -m playwright install --with-deps chromium webkit
+      - name: PWA and private API
+        run: |
+          export CLARITY_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(32))')
+          ENGINES=chromium,webkit python tests/browser.py
+      - name: Compose smoke test
+        run: |
+          python setup_demo.py
+          docker compose --env-file backend/.env up -d --build
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+          curl -fsS -H "Authorization: Bearer $(sed -n 's/^CLARITY_TOKEN=//p' backend/.env)" http://127.0.0.1:8000/status

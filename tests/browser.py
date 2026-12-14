@@ -1,0 +1,108 @@
+"""Run against the built app with a disposable DB, no provider credentials."""
+
+from playwright.sync_api import sync_playwright, expect
+import os, threading, socket, sys, time, uvicorn
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+from main import app
+
+
+def check(engine, width):
+    browser = engine.launch(
+        executable_path=os.getenv("CHROME") if engine.name == "chromium" else None
+    )
+    ctx = browser.new_context(viewport={"width": width, "height": 844}, has_touch=True)
+    page = ctx.new_page()
+    page.set_default_timeout(4500)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    server = uvicorn.Server(
+        uvicorn.Config(app, log_level="error", timeout_keep_alive=1)
+    )
+    thread = threading.Thread(
+        target=server.run, kwargs={"sockets": [sock]}, daemon=True
+    )
+    thread.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/")
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).first.click()
+
+    def has(text):
+        expect(page.locator("body")).to_contain_text(text, timeout=4000)
+
+    has("Dywersyfikacja")
+    page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
+    for name in ("1D", "1T", "1M", "1R", "2R"):
+        click(name)
+    click("Szukaj")
+    page.get_by_label("Ilość jednostek").fill("2")
+    page.get_by_role("button", name="Zapisz transakcję").click()
+    has("2 szt.")
+    click("Analiza")
+    click("Porównaj z Ledoit–Wolf · API")
+    has("Spearman")
+    click("Symulator aktywa →")
+    page.get_by_role("slider").fill("35")
+    has("35%")
+    click("Wpływ")
+    page.get_by_text("Decyzja Fed w sprawie stóp").click()
+    click("Zbadaj próbę syntetyczną · API")
+    has("mediana ponad")
+    click("Integracje")
+    page.get_by_label("Token prywatnego API").fill(os.environ["CLARITY_TOKEN"])
+    click("Sprawdź połączenie")
+    has("Serwer działa")
+    click("Portfel")
+    click("Zapisz kopię na serwerze")
+    has("Kopia nr")
+    click("Zamknij")
+    has("Brak pozycji")
+    page.on("dialog", lambda d: d.accept())
+    click("Odtwórz ostatnią kopię")
+    has("2 szt.")
+    for route in [
+        "home",
+        "portfolio",
+        "search",
+        "impact",
+        "analysis",
+        "sim",
+        "event0",
+        "notifications",
+        "info",
+    ]:
+        page.evaluate("(r)=>location.hash=r", route)
+        page.wait_for_timeout(120)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), route
+    page.wait_for_function("navigator.serviceWorker.controller !== null")
+    server.should_exit = True
+    thread.join(5)
+    assert not thread.is_alive()
+    page.reload()
+    assert (
+        page.evaluate("getComputedStyle(document.body).backgroundColor")
+        == "rgb(5, 9, 16)"
+    )
+    click("Portfel")
+    has("2 szt.")
+    click("Analiza")
+    click("Porównaj z Ledoit–Wolf · API")
+    has("Brak połączenia")
+    assert not errors, errors
+    print(engine.name, width, "OK")
+    browser.close()
+
+
+with sync_playwright() as pw:
+    for engine in os.getenv("ENGINES", "chromium").split(","):
+        for width in (320, 390, 1280):
+            check(getattr(pw, engine), width)

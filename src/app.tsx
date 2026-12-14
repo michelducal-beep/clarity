@@ -1,0 +1,936 @@
+import { useState, useEffect, useMemo, ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { catalog, stats, allocate, scenarios, sum, market } from "./risk.js";
+import { read, portfolio, key, pln } from "./portfolio.js";
+import { api, authenticate, token } from "./services.js";
+import "./styles.css";
+type Trade = { id: string; quantity: number; at: string };
+type Position = ReturnType<typeof portfolio>;
+type Props = { p: Position };
+const pct = (x: number) =>
+  Number.isFinite(x) ? (100 * x).toFixed(2).replace(".", ",") + "%" : "—";
+const nav = [
+  ["home", "Start", "M3 10L12 3L21 10V21H3ZM9 21V13H15V21"],
+  ["portfolio", "Portfel", "M3 6H21V20H3ZM8 6V3H16V6M3 12H21"],
+  ["impact", "Wpływ", "M2 12H6L10 3L14 21L18 12H22"],
+  ["analysis", "Analiza", "M4 20V10M10 20V4M16 20V7M22 20V15"],
+];
+const go = (page: string) => (location.hash = page);
+const active = (w: number[]) => w.flatMap((x, i) => (x > 0 ? [i] : []));
+function Icon({ d }: { d: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+function Action({ name, run }: { name: string; run: () => Promise<string> }) {
+  const [result, set] = useState(""),
+    [busy, wait] = useState(false);
+  return (
+    <>
+      <button
+        className="card full"
+        disabled={busy}
+        onClick={async () => {
+          wait(true);
+          try {
+            set(await run());
+          } catch (e) {
+            set(
+              e instanceof Error && e.name === "Error"
+                ? e.message
+                : "Brak połączenia z API. Sprawdź serwer Clarity.",
+            );
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        {busy ? "Pobieranie…" : name}
+      </button>
+      <div className="output" role="status">
+        {result}
+      </div>
+    </>
+  );
+}
+function Chart({ daily }: { daily: number[] }) {
+  const [period, choose] = useState(63);
+  const data = [1];
+  daily.slice(-period).forEach((x) => data.push(data.at(-1)! * (1 + x)));
+  const lo = Math.min(...data),
+    hi = Math.max(...data);
+  const path = data
+    .map(
+      (v, i) =>
+        (i ? "L" : "M") +
+        (i * 285) / period +
+        " " +
+        (155 - (140 * (v - lo)) / (hi - lo || 1)),
+    )
+    .join(" ");
+  const change = data.at(-1)! - 1;
+  return (
+    <>
+      <p className={change >= 0 ? "green" : "red"}>
+        {pct(change)} · {period} sesji · symulacja
+      </p>
+      <svg
+        role="img"
+        aria-label={"Skumulowana zmiana " + pct(change)}
+        viewBox="0 0 350 175"
+      >
+        <defs>
+          <linearGradient id="area" x2="0" y2="1">
+            <stop stopColor="#8296ff" stopOpacity=".45" />
+            <stop offset="1" stopColor="#8296ff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <g key={i}>
+            <path stroke="#202937" d={"M0 " + (15 + 35 * i) + "h285"} />
+            <text
+              x="349"
+              textAnchor="end"
+              y={19 + 35 * i}
+              fontSize="11"
+              fill="#aab1bf"
+            >
+              {pct(hi - (i * (hi - lo)) / 4 - 1)}
+            </text>
+          </g>
+        ))}
+        <path d={path + "L285 168H0Z"} fill="url(#area)" />
+        <path d={path} fill="none" stroke="#9baaff" strokeWidth="2" />
+      </svg>
+      <div className="period">
+        {[1, 5, 21, 63, 252, 504].map((n, i) => (
+          <button
+            key={n}
+            aria-pressed={period === n}
+            className={period === n ? "active" : ""}
+            onClick={() => choose(n)}
+          >
+            {["1D", "1T", "1M", "3M", "1R", "2R"][i]}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+function Home({ p }: { p: Position }) {
+  const [hide, toggle] = useState(false);
+  const r = stats(p.w);
+  return (
+    <>
+      <div className="tabs">
+        {[
+          ["home", "Portfel"],
+          ["impact", "Wpływ"],
+          ["analysis", "Analiza"],
+          ["sim", "Symulator"],
+        ].map(([s, t]) => (
+          <button
+            key={s}
+            onClick={() => go(s)}
+            className={s === "home" ? "active" : ""}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      <div className="row muted">
+        Wartość portfela
+        <button
+          aria-label="Ukryj lub pokaż wartość"
+          onClick={() => toggle(!hide)}
+        >
+          ◉
+        </button>
+      </div>
+      <h1>{hide ? "••••••" : pln(p.total || 124580)}</h1>
+      <Chart daily={r.daily} />
+      <div className="row metrics">
+        <button className="card" onClick={() => go("analysis")}>
+          <small>Dywersyfikacja</small>
+          <strong>{r.effective.toFixed(2)}</strong>efektywnych pozycji
+        </button>
+        <button className="card" onClick={() => go("analysis")}>
+          <small>Zmienność roczna</small>
+          <strong>{pct(r.vol)}</strong>504 sesje
+        </button>
+      </div>
+      <p className="muted">
+        Stałe bieżące wagi na syntetycznej historii. Wykres nie uwzględnia wpłat
+        ani dat transakcji.
+      </p>
+      <h2 className="row">
+        Ostatnie wydarzenia
+        <button onClick={() => go("notifications")}>Wszystkie →</button>
+      </h2>
+      <Feed p={p} limit={2} />
+    </>
+  );
+}
+function Book({
+  p,
+  trades,
+  save,
+  search,
+}: { trades: Trade[]; save: (t: Trade[]) => void; search: boolean } & Props) {
+  const [query, filter] = useState(""),
+    [idx, choose] = useState(0);
+  const a = catalog[idx];
+  if (search)
+    return (
+      <>
+        <input
+          aria-label="Szukaj"
+          placeholder="Nazwa, ticker lub ISIN"
+          value={query}
+          onChange={(e) => filter(e.target.value)}
+        />
+        {catalog.map(
+          (x, i) =>
+            (x.id + x.name + x.isin)
+              .toLowerCase()
+              .includes(query.trim().toLowerCase()) && (
+              <button
+                key={x.id}
+                aria-pressed={idx === i}
+                className={"row full card " + (idx === i ? "chosen" : "")}
+                onClick={() => choose(i)}
+              >
+                <span>
+                  {x.id} · {x.name}
+                </span>
+                {pln(x.price)}
+              </button>
+            ),
+        )}
+        {!catalog.some((x) =>
+          (x.id + x.name + x.isin)
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+        ) && <p>Brak wyników w katalogu demo.</p>}
+        <h2>
+          {a.id} · {a.exchange} · {a.currency}
+        </h2>
+        <small>
+          {a.isin} · cena demo {pln(a.price)} · masz {p.units[idx]} szt.
+        </small>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            save([
+              ...trades,
+              {
+                id: a.id,
+                quantity: Number(f.get("qty")) * Number(f.get("side")),
+                at: new Date().toISOString(),
+              },
+            ]);
+          }}
+        >
+          <label>
+            Operacja
+            <select name="side">
+              <option value="1">Kupno</option>
+              <option value="-1">Sprzedaż</option>
+            </select>
+          </label>
+          <label>
+            Ilość jednostek
+            <input
+              name="qty"
+              type="number"
+              min=".000001"
+              step=".000001"
+              required
+              inputMode="decimal"
+            />
+          </label>
+          <button className="primary">Zapisz transakcję · {a.id}</button>
+        </form>
+      </>
+    );
+  return (
+    <>
+      <h1>{pln(p.total)}</h1>
+      <small>Pozycje bez salda gotówki · ceny demo w PLN</small>
+      <button className="primary" onClick={() => go("search")}>
+        + Dodaj transakcję
+      </button>
+      {p.total ? (
+        active(p.w).map((i) => (
+          <div key={i} className="row asset">
+            <div>
+              {catalog[i].id}
+              <p>{p.units[i]} szt.</p>
+            </div>
+            <b>{pln(p.values[i])}</b>
+            <button
+              onClick={() =>
+                save([
+                  ...trades,
+                  {
+                    id: catalog[i].id,
+                    quantity: -p.units[i],
+                    at: new Date().toISOString(),
+                  },
+                ])
+              }
+            >
+              Zamknij
+            </button>
+          </div>
+        ))
+      ) : (
+        <p>Brak pozycji. Analiza korzysta z przykładowego portfela.</p>
+      )}
+      <h2>Historia transakcji</h2>
+      {trades
+        .slice()
+        .reverse()
+        .map((t, i) => (
+          <p key={i} className="row">
+            <small>
+              {t.at === "Import" ? t.at : new Date(t.at).toLocaleString("pl")}
+            </small>
+            {t.id} · {t.quantity} szt.
+          </p>
+        ))}
+      {!!trades.length && (
+        <button onClick={() => save(trades.slice(0, -1))}>
+          Cofnij ostatnią transakcję
+        </button>
+      )}
+      <Action
+        name="Zapisz kopię na serwerze"
+        run={async () => {
+          const r = await api("snapshots", { trades });
+          return "Kopia nr " + r.id;
+        }}
+      />
+      <Action
+        name="Odtwórz ostatnią kopię"
+        run={async () => {
+          const r = await api("snapshots");
+          if (!r.trades) return "Brak kopii";
+          if (confirm("Zastąpić lokalny portfel kopią z serwera?"))
+            save(r.trades);
+          return "";
+        }}
+      />
+    </>
+  );
+}
+function Structure({ w }: { w: number[] }) {
+  return (
+    <>
+      {active(w).map((i) => (
+        <div key={i} className="asset">
+          <div className="row">
+            {catalog[i].id}
+            <span>{pct(w[i])}</span>
+          </div>
+          <div className="bar">
+            <i style={{ width: w[i] * 100 + "%" }} />
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+function Analyze({ p }: { p: Position }) {
+  const r = stats(p.w),
+    ids = active(p.w);
+  const [window, change] = useState(504);
+  const matrix = stats(p.w, market.slice(-window)).corr;
+  const req = {
+    assets: ids.map((i) => catalog[i].id),
+    weights: ids.map((i) => p.w[i]),
+  };
+  return (
+    <>
+      <div className="card">
+        <small>Efektywna liczba pozycji · 1 / HHI</small>
+        <h1>{r.effective.toFixed(2)}</h1>Miara koncentracji kapitału pomija
+        korelacje i wspólne składniki funduszy.
+      </div>
+      <Structure w={p.w} />
+      <h2>Zmienność roczna · {pct(r.vol)}</h2>
+      <small>Wkład do zmienności · punkty procentowe</small>
+      {ids.map((i) => (
+        <p className="row" key={i}>
+          {catalog[i].id}
+          <b>{(100 * r.parts[i]).toFixed(2)} pp</b>
+        </p>
+      ))}
+      <h2>Korelacja Pearsona</h2>
+      <select
+        aria-label="Okno analizy"
+        value={window}
+        onChange={(e) => change(+e.target.value)}
+      >
+        {[30, 90, 252, 504].map((n) => (
+          <option key={n} value={n}>
+            {n} sesji
+          </option>
+        ))}
+      </select>
+      <div style={{ overflowX: "auto" }}>
+        <table>
+          <thead>
+            <tr>
+              <th />
+              {ids.map((i) => (
+                <th key={i}>{catalog[i].id}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ids.map((i) => (
+              <tr key={i}>
+                <th>{catalog[i].id}</th>
+                {ids.map((j) => (
+                  <td
+                    key={j}
+                    style={{
+                      background:
+                        "rgba(126,148,250," +
+                        Math.abs(matrix[i][j]) * 0.38 +
+                        ")",
+                    }}
+                  >
+                    {matrix[i][j].toFixed(2)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">
+        Kowariancja z próby × 252. Korelacja nie dowodzi zależności
+        przyczynowej.
+      </p>
+      <Action
+        name="Porównaj z Ledoit–Wolf · API"
+        run={async () => {
+          const x = await api("risk/advanced", {
+            weights: req.weights,
+            returns: market.map((row) => ids.map((i) => row[i])),
+          });
+          return (
+            "Zmienność " +
+            pct(x.volatility) +
+            " · ryzyko spadków " +
+            pct(x.downside) +
+            " · wskaźnik dywersyfikacji " +
+            (x.diversification_ratio?.toFixed(2) ?? "—") +
+            "\nSpearman · " +
+            req.assets.join(" / ") +
+            "\n" +
+            x.spearman
+              .map((row: number[]) =>
+                row.map((v) => v?.toFixed(2) ?? "—").join("   "),
+              )
+              .join("\n")
+          );
+        }}
+      />
+      <Action
+        name="Historia EODHD · analiza w PLN"
+        run={async () => {
+          const x = await api("research", req);
+          return (
+            "EODHD · " +
+            x.start +
+            " – " +
+            x.end +
+            " · " +
+            x.result.observations +
+            " sesji · zmienność " +
+            pct(x.result.volatility) +
+            " · wagi demo"
+          );
+        }}
+      />
+      <button className="primary" onClick={() => go("sim")}>
+        Symulator aktywa →
+      </button>
+    </>
+  );
+}
+function Sim({ p }: { p: Position }) {
+  const [id, choose] = useState("GLD"),
+    [weight, adjust] = useState(10),
+    [days, horizon] = useState(63);
+  const next = allocate(p.w, id, weight / 100);
+  const rows = useMemo(
+    () =>
+      [p.w, next].map((w) => {
+        const r = stats(w);
+        return [
+          pct(r.vol),
+          r.effective.toFixed(2),
+          ...scenarios(r.daily, days).map(pct),
+        ];
+      }),
+    [p, weight, id, days],
+  );
+  return (
+    <>
+      <label>
+        Aktywo
+        <select value={id} onChange={(e) => choose(e.target.value)}>
+          {catalog.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.id} · {a.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Przesunięcie kapitału · {weight}%
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={weight}
+          onChange={(e) => adjust(+e.target.value)}
+        />
+      </label>
+      <p className="muted">
+        Zmniejszamy każdą wagę o {weight}% jej wartości i przenosimy uwolniony
+        kapitał do {id}.
+      </p>
+      <h2>Future Lab</h2>
+      <select
+        aria-label="Horyzont"
+        value={days}
+        onChange={(e) => horizon(+e.target.value)}
+      >
+        {[21, 63, 252].map((d) => (
+          <option key={d} value={d}>
+            {d} sesji
+          </option>
+        ))}
+      </select>
+      <table>
+        <thead>
+          <tr>
+            <th>Miara</th>
+            <th>Teraz</th>
+            <th>Po zmianie</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[
+            "Zmienność roczna",
+            "Pozycje efektywne",
+            "Zwrot · P10",
+            "Mediana",
+            "Zwrot · P90",
+          ].map((l, i) => (
+            <tr key={l}>
+              <td>{l}</td>
+              <td>{rows[0][i]}</td>
+              <td>{rows[1][i]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted">
+        1000 ścieżek z losowanych bloków po 20 sesji. Percentyle na danych
+        syntetycznych, bez kosztów i podatków. To nie jest prognoza.
+      </p>
+      <h2>Nowa struktura</h2>
+      <Structure w={next} />
+    </>
+  );
+}
+const events = [
+  {
+    title: "Decyzja Fed w sprawie stóp",
+    time: "20:00",
+    summary:
+      "W scenariuszu testowym Fed utrzymuje stopy. Komunikat dotyczy rynku akcji i złota.",
+    ids: ["SPY", "GLD"],
+    via: ["NVDA", "AAPL"],
+    cases: [
+      "Jeśli rentowności wzrosną, wyceny akcji mogą znaleźć się pod presją.",
+      "Jeśli warunki finansowania się poprawią, presja może osłabnąć.",
+    ],
+  },
+  {
+    title: "Wyniki kwartalne NVIDIA",
+    time: "16:30",
+    summary: "Spółka prezentuje wyniki i plany inwestycji w centra danych.",
+    ids: ["NVDA"],
+    via: ["SPY", "VWCE"],
+    cases: [
+      "Jeśli marże wzrosną, reakcja może być dodatnia.",
+      "Jeśli koszty przekroczą oczekiwania, reakcja może być ujemna.",
+    ],
+  },
+  {
+    title: "Zmiana płynności rynku BTC",
+    time: "09:15",
+    summary: "Przykład spadku głębokości rynku bitcoina.",
+    ids: ["BTC"],
+    via: [],
+    cases: [
+      "Jeśli płynność wróci, wahania mogą się zmniejszyć.",
+      "Jeśli zleceń ubędzie, wahania mogą się nasilić.",
+    ],
+  },
+];
+function exposure(p: Position, e: (typeof events)[number]) {
+  const links = catalog.map((a) =>
+    e.ids.includes(a.id) ? 1 : e.via.includes(a.id) ? 0.5 : 0,
+  );
+  return {
+    links,
+    score: Math.round(100 * sum(links.map((x, i) => x * p.w[i]))),
+    share: sum(p.w.filter((_: number, i: number) => links[i])),
+  };
+}
+function Feed({ p, limit = 3 }: Props & { limit?: number }) {
+  return (
+    <>
+      {events.slice(0, limit).map((e, i) => (
+        <button
+          key={i}
+          className="card row full"
+          onClick={() => go("event" + i)}
+        >
+          <span>
+            <small>Clarity Demo · {e.time}</small>
+            <p>{e.title}</p>
+          </span>
+          <b>{exposure(p, e).score}/100</b>
+        </button>
+      ))}
+    </>
+  );
+}
+function EventView({ p, index }: Props & { index: number }) {
+  const e = events[index],
+    r = exposure(p, e);
+  return (
+    <>
+      <small>Clarity Demo · dzień symulacji · {e.time}</small>
+      <h1>{e.title}</h1>
+      <p>{e.summary}</p>
+      <div className="card">
+        <small>Znaczenie dla portfela · eksperymentalne</small>
+        <h1>{r.score}/100</h1>
+        <div className="bar">
+          <i style={{ width: r.score + "%" }} />
+        </div>
+        <p>Powiązane pozycje · {pct(r.share)}</p>
+        {active(p.w)
+          .filter((i) => r.links[i])
+          .map((i) => (
+            <p className="row" key={i}>
+              {catalog[i].id} ·{" "}
+              {r.links[i] === 1 ? "bezpośrednio" : "pośrednio"}
+              <b>{pct(p.w[i])}</b>
+            </p>
+          ))}
+        <small>
+          Wagi bezpośrednie + połowa pośrednich. Powiązania testowe ·{" "}
+          {index === 0
+            ? "czynnik stóp"
+            : index === 1
+              ? "przykładowy skład ETF"
+              : "wzmianka BTC"}
+          . Wynik nie określa kierunku ani prawdopodobieństwa.
+        </small>
+      </div>
+      <h2>Scenariusze warunkowe</h2>
+      {e.cases.map((c) => (
+        <p key={c} className="scenario card">
+          {c}
+        </p>
+      ))}
+      <h2>Historyczne analogie</h2>
+      <p>Brak zweryfikowanej próby. Reakcja i pewność nieoszacowane.</p>
+      <Action
+        name="Zbadaj próbę syntetyczną · API"
+        run={async () => {
+          const x = await api("studies/" + index);
+          return (
+            x.count +
+            " zdarzeń · " +
+            (x.median == null
+              ? "brak podstaw do estymacji"
+              : "mediana ponad benchmark " +
+                pct(x.median) +
+                " · P10–P90 " +
+                x.range_10_90.map(pct).join(" do ")) +
+            " · dane symulowane"
+          );
+        }}
+      />
+    </>
+  );
+}
+function News({ p }: Props) {
+  const [article, write] = useState("");
+  return (
+    <>
+      <Feed p={p} />
+      <h2>Wiadomości zewnętrzne</h2>
+      <Action
+        name="Pobierz wiadomości · Marketaux"
+        run={async () => {
+          const x = await api("feed", { weights: p.w });
+          if (!x.length) return "Brak wiadomości";
+          write(x[0].title);
+          return x
+            .map(
+              (a: {
+                title: string;
+                source: string;
+                published: string;
+                assets: string[];
+                share: number;
+              }) =>
+                a.title +
+                "\n" +
+                a.source +
+                " · " +
+                a.published +
+                "\n" +
+                (a.assets.length
+                  ? a.assets.join(", ") + " · ekspozycja " + pct(a.share)
+                  : "Brak powiązań"),
+            )
+            .join("\n\n");
+        }}
+      />
+      <label>
+        Tekst do analizy lokalnej
+        <textarea
+          maxLength={16000}
+          placeholder="Wklej treść lub pobierz pierwszy nagłówek"
+          value={article}
+          onChange={(e) => write(e.target.value)}
+        />
+      </label>
+      <Action
+        key={article}
+        name="Analizuj lokalnie · Ollama"
+        run={async () => {
+          if (!article.trim()) return "Wprowadź tekst";
+          const x = (await api("news/extract", { text: article })).result;
+          return (
+            "Niezweryfikowany wynik AI\n" +
+            x.summary +
+            "\n" +
+            x.event_type +
+            " · " +
+            (x.mentioned_assets.join(", ") || "brak aktywów") +
+            "\n" +
+            x.evidence
+          );
+        }}
+      />
+    </>
+  );
+}
+function Settings() {
+  const [value, set] = useState(token);
+  return (
+    <>
+      <p>
+        Portfel pozostaje w tej przeglądarce do ręcznego zapisania kopii. Serwer
+        Clarity obsługuje integracje. Token sesji znika po odświeżeniu.
+      </p>
+      <label>
+        Token prywatnego API
+        <input
+          type="password"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => {
+            set(e.target.value);
+            authenticate(e.target.value);
+          }}
+        />
+      </label>
+      <Action
+        name="Sprawdź połączenie"
+        run={async () => {
+          const x = await api("status");
+          return (
+            "Serwer działa · " +
+            x.storage +
+            "\nSkonfigurowano: " +
+            (x.providers.join(", ") || "brak dostawców")
+          );
+        }}
+      />
+      <Action
+        name="Pobierz ceny USD · Twelve Data i CoinGecko"
+        run={async () => {
+          const x = await api("quotes");
+          return (
+            x
+              .map(
+                (a: {
+                  id: string;
+                  price: number;
+                  source: string;
+                  at: string;
+                }) =>
+                  a.id + " · " + a.price + " USD · " + a.source + " · " + a.at,
+              )
+              .join("\n") || "Brak danych"
+          );
+        }}
+      />
+      <p>
+        Ceny z integracji wyświetlane są osobno. Nie zastępują cen
+        demonstracyjnych.
+      </p>
+    </>
+  );
+}
+function App() {
+  const [page, route] = useState(location.hash.slice(1) || "home");
+  const [error, warn] = useState("");
+  const [trades, update] = useState<Trade[] | null>(() => {
+    try {
+      return read();
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    const change = () => {
+      route(location.hash.slice(1) || "home");
+      warn("");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  const p = useMemo(() => portfolio(trades || []), [trades]);
+  function save(t: Trade[]) {
+    try {
+      portfolio(t);
+      localStorage.setItem(key, JSON.stringify(t));
+      update(t);
+      warn("");
+      go("portfolio");
+    } catch {
+      warn(
+        "Sprawdź ilość jednostek i dostęp do pamięci. Sprzedaż nie może przekraczać pozycji.",
+      );
+    }
+  }
+  if (!trades)
+    return (
+      <p role="alert">
+        Nie można odczytać portfela. Sprawdź dostęp do pamięci przeglądarki.
+        Dane pozostały bez zmian.
+      </p>
+    );
+  const screens: Record<string, [string, ReactNode]> = {
+    home: ["Clarity", <Home p={p} />],
+    portfolio: ["Portfel", <Book {...{ p, trades, save }} search={false} />],
+    search: ["Transakcja", <Book {...{ p, trades, save }} search />],
+    analysis: ["Analiza", <Analyze p={p} />],
+    sim: ["Symulator", <Sim p={p} />],
+    impact: ["Wpływ", <News p={p} />],
+    notifications: ["Powiadomienia", <Feed p={p} />],
+    info: ["Integracje", <Settings />],
+  };
+  events.forEach(
+    (_, i) =>
+      (screens["event" + i] = [
+        "Wpływ na portfel",
+        <EventView p={p} index={i} />,
+      ]),
+  );
+  const [title, content] = Object.hasOwn(screens, page)
+    ? screens[page]
+    : screens.home;
+  return (
+    <>
+      <header>
+        {page === "home" ? (
+          <span>
+            <Icon d="M3 19L13 5M11 19L21 5" /> Clarity
+          </span>
+        ) : (
+          <>
+            <button aria-label="Start" onClick={() => go("home")}>
+              ‹
+            </button>
+            {title}
+          </>
+        )}
+        <span>
+          {page === "home" && (
+            <>
+              <button aria-label="Szukaj" onClick={() => go("search")}>
+                <Icon d="M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21" />
+              </button>
+              <button
+                aria-label="Powiadomienia"
+                onClick={() => go("notifications")}
+              >
+                <Icon d="M5 17H19L17 13V9a5 5 0 0 0-10 0V13ZM10 21H14" />
+              </button>
+            </>
+          )}
+          <button aria-label="Integracje" onClick={() => go("info")}>
+            ⓘ
+          </button>
+        </span>
+      </header>
+      <div className="demo">
+        DEMO · {p.total ? "WŁASNE POZYCJE" : "PRZYKŁAD ANALIZY"} · CENY
+        SYNTETYCZNE
+      </div>
+      {error && (
+        <p role="alert" className="red">
+          {error}
+        </p>
+      )}
+      <section key={page}>{content}</section>
+      <nav className="bottom">
+        {nav.map(([s, t, d]) => (
+          <button
+            key={s}
+            className={page === s ? "active" : ""}
+            onClick={() => go(s)}
+          >
+            <Icon d={d} />
+            {t}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
+createRoot(document.getElementById("app")!).render(<App />);
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("./sw.js")
+    .catch(() => console.warn("Tryb offline niedostępny"));

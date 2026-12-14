@@ -1,3 +1,27 @@
-// Integration boundary: replace demo adapters with authenticated FastAPI calls.
-// Never put provider credentials in this public client.
-const service={portfolio:async()=>({value:124580,score:72,volatility:14.8,source:'demo'}),events:async()=>[],risk:async()=>null,search:async()=>[],simulate:async()=>null,future:async()=>null,notifications:async()=>[]};
+// Credentials stay in memory and requests never follow redirects.
+export let token = "";
+export async function api(path, body) {
+  const res = await fetch("/" + path, {
+    method: body ? "POST" : "GET",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(125000),
+  });
+  if (!res.ok)
+    throw Error(
+      {
+        401: "Sprawdź token dostępu.",
+        422: "Sprawdź instrumenty i zakres danych.",
+        503: "Usługa niedostępna. Sprawdź konfigurację dostawcy.",
+      }[res.status] || "Nie udało się pobrać danych.",
+    );
+  return res.json();
+}
+export function authenticate(value) {
+  token = value;
+}
