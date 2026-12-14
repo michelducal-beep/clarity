@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
@@ -300,3 +300,56 @@ def read(uid: str, book: Book = "main"):
         raise HTTPException(404)
     store.archive("live_alerts:" + book, {uid: dict(row, read=True)})
     return alerts(book)
+
+
+@router.get("/fx")
+async def historical_fx(
+    currency: Annotated[str, Query(pattern="^[A-Z]{3}$")], at: datetime
+):
+    """Offer the previous USD conversion close, never a future or same-day rate."""
+    if not at.tzinfo or at > market.now() or at.year < 1970 or currency == "USD":
+        raise HTTPException(422, "Expected a dated non-USD execution")
+    day = at.astimezone(UTC).date()
+    symbol = currency + "USD.FOREX"
+    uid = f"{symbol}:{day}"
+    cached = store.get_record("live_fx", uid)
+    if cached:
+        return cached
+    start, end = day - timedelta(days=5), day - timedelta(days=1)
+    try:
+        payload = await market.providers.fetch(
+            "https://eodhd.com/api/eod/" + symbol,
+            {
+                "api_token": market.providers.config("EODHD_API_KEY"),
+                "from": str(start),
+                "to": str(end),
+                "fmt": "json",
+            },
+        )
+        rates = {}
+        for bar in payload:
+            session = date.fromisoformat(bar["date"])
+            if start <= session <= end:
+                rate = round(market.positive(bar["close"]), 12)
+                if not rate or rates.setdefault(session, rate) != rate:
+                    raise ValueError()
+        if not rates:
+            return dict(status="insufficient_evidence")
+        latest = max(rates)
+        result = dict(
+            status="success",
+            currency=currency,
+            source="EODHD",
+            symbol=symbol,
+            session=str(latest),
+            fx_usd=rates[latest],
+            retrieved_at=market.now().isoformat(),
+        )
+        store.archive("live_fx", {uid: result})
+        return result
+    except market.IntegrationUnavailable as exc:
+        return dict(
+            status="rate_limited" if "429" in str(exc) else "provider_unavailable"
+        )
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return dict(status="invalid_response")

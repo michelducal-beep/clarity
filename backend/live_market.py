@@ -231,6 +231,7 @@ async def request(a):
 
 def classify(row, error=None):
     row = dict(row)
+    error = error or row.get("failure")
     age = (now() - datetime.fromisoformat(row["observed_at"])).total_seconds()
     limit = {"closed": 96 * 3600, "continuous": 900}.get(row["market"], 1800)
     old_fx = (
@@ -258,7 +259,9 @@ async def get_quote(a, refresh=True):
         try:
             row = await request(a)
             if last and row["observed_at"] < last["observed_at"]:
-                return classify(last, "out_of_order")
+                last = dict(last, failure="out_of_order")
+                store.archive("live_quote", {key: last})
+                return classify(last)
             store.archive("live_quote", {key: row})
             return classify(row)
         except IntegrationUnavailable as exc:
@@ -277,7 +280,9 @@ async def get_quote(a, refresh=True):
         ):
             reason = "invalid_response"
     if last:
-        return classify(last, reason)
+        last = dict(last, failure=reason)
+        store.archive("live_quote", {key: last})
+        return classify(last)
     return dict(
         asset_id=key,
         status="missing",

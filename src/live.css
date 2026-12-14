@@ -1,0 +1,126 @@
+.live {
+  max-width: 620px;
+  margin: auto;
+  padding: 20px 16px 70px;
+  overflow-wrap: anywhere;
+  color: #f4f7ff;
+  line-height: 1.55;
+}
+.live header,
+.live .row,
+.live-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.live header {
+  position: static;
+  font-weight: 650;
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+.live button,
+.live summary {
+  cursor: pointer;
+  color: #9ac8ff;
+  min-height: 44px;
+  font-size: 14px;
+}
+.live button:disabled {
+  opacity: 0.6;
+}
+.live fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.live article,
+.live form,
+.live details {
+  background: #0d1625;
+  padding: 16px;
+  border: 1px solid #223247;
+  border-radius: 18px;
+  margin: 12px 0;
+}
+.live label,
+.live small {
+  display: block;
+  color: #aabed5;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.live input:not([type="checkbox"]),
+.live select {
+  width: 100%;
+  margin: 6px 0;
+  background: #060c17;
+  border: 1px solid #304762;
+  border-radius: 10px;
+  color: white;
+  padding: 11px;
+  font-size: 16px;
+}
+.live .primary {
+  background: #91c7ff;
+  color: #06122a;
+  width: 100%;
+  border-radius: 12px;
+  font-weight: 650;
+  padding: 10px;
+}
+.live h2 {
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 16px 0;
+}
+.live .wealth {
+  font-size: clamp(27px, 8vw, 42px);
+  letter-spacing: -0.04em;
+}
+.live .full {
+  width: 100%;
+  text-align: left;
+  padding: 9px 0;
+  border-bottom: 1px solid #263650;
+}
+.live .scroll {
+  max-height: 230px;
+  overflow: auto;
+}
+.live .warn {
+  color: #ffd18d;
+}
+.live-tabs {
+  position: sticky;
+  top: 0;
+  background: #050910;
+  z-index: 2;
+  margin: 14px 0;
+  border-bottom: 1px solid #213249;
+}
+.live-tabs button {
+  font-size: clamp(12px, 3.55vw, 16px);
+  color: #acbbcf;
+  padding: 0;
+}
+.live-tabs [aria-pressed="true"] {
+  color: white;
+  border-bottom: 2px solid #87bbff;
+}
+.live [role="status"] {
+  position: fixed;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 560px);
+  background: #193151;
+  border-radius: 14px;
+  padding: 12px;
+  pointer-events: none;
+}
+.live svg {
+  max-width: 100%;
+}

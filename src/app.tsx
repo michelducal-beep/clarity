@@ -1024,7 +1024,17 @@ function Settings() {
     </>
   );
 }
+import {Live} from "./Live"
 function App() {
+  const [live,set]=useState(location.hash==="#live")
+  useLayoutEffect(()=>{
+    const change=()=>{set(location.hash==="#live");window.scrollTo(0,0)}
+    window.addEventListener("hashchange",change)
+    return ()=>window.removeEventListener("hashchange",change)
+  },[])
+  return live?<Live/>:<DemoApp/>
+}
+function DemoApp() {
   const [page, route] = useState(location.hash.slice(1) || "home");
   const [error, warn] = useState("");
   const [book, setBook] = useState(selectedBook);
@@ -1167,9 +1177,9 @@ function App() {
           </button>
         </span>
       </header>
-      <div className="demo">
-        DEMO · {p.modelTotal ? "WŁASNE POZYCJE" : "PRZYKŁAD ANALIZY"} · CENY
-        SYNTETYCZNE
+      <div className="demo" style={{display:"flex",alignItems:"center",gap:6}}>
+        DEMO · CENY SYNTETYCZNE
+        <button style={{marginLeft:"auto",color:"#87bbff",fontSize:13}} onClick={()=>go("live")}>Rynek USD →</button>
       </div>
       {p.total > p.modelTotal && <p className="card">
         Portfel uwzględnia własne wyceny.

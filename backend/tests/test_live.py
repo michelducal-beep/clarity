@@ -118,6 +118,10 @@ def test_stale_and_rate_limit(client, monkeypatch):
     data = client.post("/live/refresh").json()
     assert data["status"] == "stale" and data["total_usd"] == 34
     assert data["quotes"]["NVDA"]["error"] == "rate_limited"
+    assert (
+        client.get("/live/portfolio").json()["quotes"]["NVDA"]["error"]
+        == "rate_limited"
+    )
     assert client.post("/live/risk").status_code == 409
     assert client.get("/live/quote?asset_id=BTC").json()["price_usd"] is None
 
@@ -177,3 +181,79 @@ def test_alert_limits(client):
     assert client.post("/live/alerts/" + alerts[0]["uid"] + "/read").json()["items"][0][
         "read"
     ]
+
+
+def test_prior_fx_only(client, monkeypatch):
+    calls = []
+
+    async def fetch(url, params):
+        calls.append(url)
+        assert url.endswith("/PLNUSD.FOREX")
+        assert params["to"] == "2024-01-07"
+        return [
+            {"date": "2024-01-08", "close": 9},
+            {"date": "2024-01-05", "close": 0.25},
+        ]
+
+    monkeypatch.setenv("EODHD_API_KEY", "fixture")
+    monkeypatch.setattr(m.providers, "fetch", fetch)
+    path = "/live/fx?currency=PLN&at=2024-01-08T10:00:00Z"
+    result = client.get(path).json()
+    assert result["fx_usd"] == 0.25 and result["session"] == "2024-01-05"
+    assert client.get(path).json() == result and len(calls) == 1
+    assert client.get(path[:-1]).status_code == 422
+    assert client.get(path.replace("PLN", "USD")).status_code == 422
+
+
+def test_network_probe_isolated(client, monkeypatch):
+    import asyncio
+    import runpy
+    from pathlib import Path
+    import live_features
+    import os
+
+    original = os.environ["CLARITY_DB"]
+
+    async def gateway(url, params, *args):
+        t = int(m.now().timestamp())
+        if url.endswith("/quote"):
+            return dict(
+                symbol="NVDA",
+                close="105",
+                currency="USD",
+                timestamp=t,
+                is_market_open=False,
+                mic_code="XNAS",
+            )
+        if url.endswith("simple/price"):
+            return {"bitcoin": dict(usd=80000, last_updated_at=t)}
+        raise AssertionError(url)
+
+    async def analyze(weights, registry):
+        return dict(
+            status="success",
+            observations=200,
+            metrics={"volatility": 0.5},
+            assets=list(weights),
+        )
+
+    monkeypatch.setattr(m.providers, "fetch", gateway)
+    monkeypatch.setattr(live_features, "analyze", analyze)
+    probe = runpy.run_path(
+        str(Path(__file__).resolve().parents[2] / "tests" / "probe_market.py")
+    )
+    with monkeypatch.context() as context:
+        for key in [
+            "DATABASE_URL",
+            "CLARITY_DB",
+            "CLARITY_TOKEN",
+            "LIVE_REFRESH_MINUTES",
+            "NEWS_INTERVAL_MINUTES",
+        ]:
+            context.setenv(key, os.environ.get(key, ""))
+        assert asyncio.run(probe["main"]()) == dict(
+            NVDA="success", BTC="success", valuation="success", risk="success"
+        )
+        assert os.environ["CLARITY_DB"] != original
+        assert not Path(os.environ["CLARITY_DB"]).exists()
+    assert client.get("/live/portfolio").json()["trades"] == []

@@ -1,0 +1,1011 @@
+import { useEffect, useRef, useState } from "react";
+import { api, authenticate, token } from "./services.js";
+import { Fork } from "./Stories";
+import "./live.css";
+
+type Listing = {
+  id: string;
+  ticker: string;
+  name: string;
+  exchange: string;
+  currency: string;
+};
+type Quote = {
+  asset_id: string;
+  status: string;
+  price_usd: number | null;
+  market: string;
+  source: string;
+  observed_at: string;
+  fx_at?: string;
+  error?: string;
+};
+type Holding = {
+  asset_id: string;
+  quantity: number;
+  cost_usd: number;
+  average_cost_usd: number;
+  value_usd: number | null;
+  unrealized_usd: number | null;
+};
+type Book = {
+  total_usd: number | null;
+  cash_usd: number;
+  dividends_usd: number;
+  fees_usd: number;
+  net_flows_usd: number;
+  realized_usd: number;
+  unrealized_usd: number | null;
+  status: string;
+  twr: number | null;
+  mwr: number | null;
+  holdings: Holding[];
+  quotes: Record<string, Quote>;
+  weights: Record<string, number>;
+  nav: { at: string; value: number }[];
+  trades: {
+    uid: string;
+    asset_id: string;
+    at: string;
+    kind: string;
+    quantity: string;
+    price?: string;
+    currency: string;
+    fee: string;
+    fx_usd: string;
+  }[];
+};
+type Metric = {
+  volatility: number;
+  diversification_score: number | null;
+  stress_score: number | null;
+  drawdown: number;
+  capital_hhi: number;
+  sentiment_proxy: number | null;
+  effective_holdings: number;
+  contributions: number[] | null;
+  correlation: (number | null)[][];
+};
+type Report = {
+  status: string;
+  as_of: string;
+  observations: number;
+  assets: string[];
+  metrics?: Metric;
+  charts: { index: number[]; dates: string[] };
+  after?: { metrics: Metric };
+  sensitivity?: { leader: string; shift: number; metrics: Metric };
+  proposed?: Record<string, number>;
+};
+type Item = {
+  id: string;
+  title: string;
+  published: string;
+  source: string;
+  exposure: number | null;
+  scenarios: string[];
+  stale: boolean;
+  symbols: string[];
+};
+type Alert = { uid: string; read: boolean; title: string; importance: number };
+type Rules = {
+  enabled: boolean;
+  minimum: number;
+  quiet_from: number;
+  quiet_until: number;
+  daily_limit: number;
+};
+type Profile = {
+  status: string;
+  observed_at: string;
+  source: string;
+  metrics: Record<string, { value: number; unit: string }>;
+};
+type Detail = {
+  status: string;
+  analysis?: {
+    summary: string;
+    mechanisms: string[];
+    scenarios: { title: string; conditions: string }[];
+    missing_data: string[];
+  };
+  context: {
+    historical_data: Record<
+      string,
+      Record<string, { count: number; benchmark: string; median?: number }>
+    >;
+  };
+};
+
+const date = (s: string) => (s ? new Date(s).toLocaleString("pl") : "—");
+const money = (n: number | null) =>
+  n == null
+    ? "—"
+    : new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: n !== 0 && Math.abs(n) < 1 ? 10 : 2,
+      }).format(n);
+const pct = (n: number | null | undefined) =>
+  n == null ? "—" : (n * 100).toFixed(2) + "%";
+const score = (n: number | null) => (n == null ? "—" : n.toFixed(1));
+const labels: Record<string, string> = {
+  invalid: "Nieobsługiwany instrument lub waluta historii",
+  out_of_order: "Odrzucono starsze notowanie",
+  success: "Dane dostępne",
+  partial: "Niepełne dane",
+  partial_data: "Dane częściowe",
+  stale: "Nieaktualne",
+  stale_data: "Archiwum",
+  no_matches: "Brak wyników",
+  missing: "Brak ceny",
+  rate_limited: "Limit zapytań",
+  invalid_response: "Błędna odpowiedź",
+  provider_unavailable: "Dostawca niedostępny",
+  insufficient_evidence: "Za mało danych",
+  open: "Sesja otwarta",
+  closed: "Rynek zamknięty",
+  continuous: "Rynek 24/7",
+  unknown: "Stan sesji nieznany",
+  unverified_interpretation: "Interpretacja AI do weryfikacji",
+  buy: "Kupno",
+  sell: "Sprzedaż",
+  withdraw: "Wypłata",
+  deposit: "Wpłata",
+  dividend: "Dywidenda",
+};
+function QuoteLine({ q }: { q?: Quote }) {
+  if (!q) return <small>Brak notowania</small>;
+  return (
+    <p className={q.status === "success" ? "muted" : "warn"}>
+      {money(q.price_usd)} · {labels[q.status]} {q.error && labels[q.error]}
+      <br />
+      {q.source} · {date(q.observed_at)} · {labels[q.market]}
+      {q.fx_at && " · FX " + date(q.fx_at)}
+    </p>
+  );
+}
+function Line({ values, dates }: { values: number[]; dates: string[] }) {
+  if (values.length < 2) return <small>Wykres wymaga dwóch obserwacji.</small>;
+  const lo = Math.min(...values),
+    hi = Math.max(...values);
+  return (
+    <>
+      <svg
+        role="img"
+        aria-label={"Minimum " + lo + " maksimum " + hi}
+        viewBox="0 0 310 96"
+      >
+        <polyline
+          fill="none"
+          stroke="#77baff"
+          strokeWidth="2"
+          points={values
+            .map((v, i) =>
+              [
+                (i * 308) / (values.length - 1) + 1,
+                90 - (84 * (v - lo)) / (hi - lo || 1),
+              ].join(","),
+            )
+            .join(" ")}
+        />
+      </svg>
+      <div className="row">
+        <small>{dates[0].slice(0, 10)}</small>
+        <small>{dates.at(-1)?.slice(0, 10)}</small>
+      </div>
+    </>
+  );
+}
+function Analytics({ report: r }: { report: Report }) {
+  const m = r.metrics,
+    after = r.after?.metrics;
+  if (!m) return <p>{labels[r.status] || "Brak wspólnej historii USD"}</p>;
+  const metrics: [string, (v: Metric) => string][] = [
+    ["Zmienność roczna", (v) => pct(v.volatility)],
+    ["Dywersyfikacja / 100", (v) => score(v.diversification_score)],
+    ["Koncentracja HHI", (v) => v.capital_hhi.toFixed(3)],
+    ["Efektywne pozycje", (v) => score(v.effective_holdings)],
+    ["Obsunięcie", (v) => pct(v.drawdown)],
+    ["Stres cenowy / 100", (v) => score(v.stress_score)],
+    ["Sentyment cenowy / 100", (v) => score(v.sentiment_proxy)],
+  ];
+  return (
+    <>
+      <h2>
+        {labels[r.status]} · {r.as_of}
+      </h2>
+      <p>
+        {r.observations} wspólnych zwrotów · historyczny indeks od 100 przy
+        stałych wagach, bez przepływów
+      </p>
+      <Line values={r.charts.index} dates={r.charts.dates} />
+      <small>Miary eksperymentalne. Ceny nie mierzą emocji inwestorów.</small>
+      {metrics.map(([k, f]) => (
+        <p className="row" key={k}>
+          {k}
+          <b>
+            {f(m)}
+            {after && " → " + f(after)}
+          </b>
+        </p>
+      ))}
+      {r.sensitivity && (
+        <article>
+          <h2>Test koncentracji</h2>
+          Co gdyby przenieść {pct(r.sensitivity.shift)} portfela z{" "}
+          {r.sensitivity.leader} po równo na pozostałe pozycje?
+          <p>
+            Zmienność {pct(m.volatility)} →{" "}
+            {pct(r.sensitivity.metrics.volatility)}
+          </p>
+          <p>
+            Dywersyfikacja {score(m.diversification_score)} →{" "}
+            {score(r.sensitivity.metrics.diversification_score)}
+          </p>
+          <small>
+            Wynik historyczny bez kosztów i podatków. To test wrażliwości.
+          </small>
+        </article>
+      )}
+      <details>
+        <summary>Wkład do zmienności i korelacje</summary>
+        {r.assets.map((k, i) => (
+          <div key={k}>
+            <b>
+              {k} · {pct(m.contributions?.[i])}
+            </b>
+            {r.assets.map(
+              (j, l) =>
+                i !== l && (
+                  <p key={j}>
+                    {j} · {m.correlation[i][l]?.toFixed(3) ?? "—"}
+                  </p>
+                ),
+            )}
+          </div>
+        ))}
+      </details>
+    </>
+  );
+}
+const tabs = ["Portfel", "Aktywa", "Ryzyko", "Wpływ", "Alerty"];
+export function Live() {
+  const [book, setBook] = useState<Book>(),
+    [tab, go] = useState(0),
+    [busy, wait] = useState(false),
+    [message, say] = useState("");
+  const [results, list] = useState<Listing[]>([]),
+    [selected, choose] = useState(""),
+    [quote, price] = useState<Quote>(),
+    [op, kind] = useState("buy");
+  const [profile, show] = useState<Profile>(),
+    [report, display] = useState<Report>(),
+    [news, feed] = useState<Item[]>([]),
+    [rules, change] = useState<Rules>(),
+    [alerts, inbox] = useState<Alert[]>([]);
+  const [detail, describe] = useState<{ id: string; data: Detail }>();
+  const pending = useRef<
+    { signature: string; uid: string; at: string } | undefined
+  >(undefined);
+  const [reference, setReference] = useState("");
+  const [currency, fx] = useState("USD");
+  async function run(fn: () => Promise<void>) {
+    if (busy) return;
+    wait(true);
+    say("");
+    try {
+      await fn();
+    } catch (e) {
+      say(
+        e instanceof Error && e.name === "Error"
+          ? e.message
+          : "Brak połączenia z prywatnym API. Ostatnie dane mogą być nieaktualne.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  async function load(refresh = false) {
+    const b = await api(
+      refresh ? "live/refresh" : "live/portfolio",
+      refresh ? {} : undefined,
+    );
+    setBook(b);
+    display(undefined);
+    feed([]);
+    describe(undefined);
+  }
+  useEffect(() => {
+    if (token) run(() => load());
+  }, []);
+  useEffect(() => {
+    if (!book || busy) return;
+    let disposed = false;
+    const timer = setInterval(async () => {
+      try {
+        const next = await api("live/portfolio");
+        if (disposed) return;
+        if (
+          next.total_usd !== book.total_usd ||
+          next.status !== book.status ||
+          JSON.stringify(next.weights) !== JSON.stringify(book.weights) ||
+          next.trades.length !== book.trades.length
+        ) {
+          setBook(next);
+          display(undefined);
+          feed([]);
+          describe(undefined);
+        }
+        if (quote && Date.now() - Date.parse(quote.observed_at) > 900000)
+          price({ ...quote, status: "stale" });
+      } catch {
+        if (!disposed) {
+          say("Brak łączności. Wycena wymaga ponownego sprawdzenia.");
+          setBook({ ...book, status: "stale" });
+          display(undefined);
+          price(undefined);
+        }
+      }
+    }, 60000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [book, busy, quote]);
+  async function pick(id: string) {
+    setReference("");
+    choose(id);
+    price(undefined);
+    show(undefined);
+    display(undefined);
+    go(1);
+    price(await api("live/quote?asset_id=" + encodeURIComponent(id)));
+  }
+  async function notifications(path = "live/alerts", body?: unknown) {
+    const data = await api(path, body);
+    change(data.rules);
+    inbox(data.items);
+  }
+  const cash = op === "deposit" || op === "withdraw";
+  const funded =
+    !!book && book.status === "success" && book.holdings.length > 0;
+  const submit = async (form: HTMLFormElement) => {
+    const data = new FormData(form);
+    const raw = Object.fromEntries(data.entries());
+    if (!raw.nav_before_usd) delete raw.nav_before_usd;
+    const signature = JSON.stringify([selected, op, raw]);
+    if (!pending.current || pending.current.signature !== signature)
+      pending.current = {
+        signature,
+        uid: crypto.randomUUID(),
+        at: new Date().toISOString(),
+      };
+    const t = {
+      ...raw,
+      asset_id: cash ? "CASH" : selected,
+      kind: op,
+      uid: pending.current.uid,
+      at: raw.at ? new Date(String(raw.at)).toISOString() : pending.current.at,
+    };
+    await api("live/trades", t);
+    pending.current = undefined;
+    go(0);
+    setBook(undefined);
+    choose("");
+    price(undefined);
+    try {
+      await load();
+      say("Operacja zapisana. Odśwież ceny, aby sprawdzić wycenę.");
+    } catch {
+      say("Zapis potwierdzony. Połącz ponownie, bez powtarzania operacji.");
+    }
+  };
+  return (
+    <div className="live">
+      <header>
+        <span>Clarity · USD</span>
+        <button onClick={() => (location.hash = "home")}>Wróć do demo</button>
+      </header>
+      <small>RYNEK · prywatna księga USD · bez cen demo</small>
+      {!book ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            authenticate(String(new FormData(e.currentTarget).get("token")));
+            run(() => load());
+          }}
+        >
+          <h2>Połącz z własnym serwerem</h2>
+          <label>
+            Token Clarity
+            <input name="token" autoComplete="off" type="password" required />
+          </label>
+          <button className="primary" disabled={busy}>
+            Otwórz portfel USD
+          </button>
+        </form>
+      ) : (
+        <>
+          <div className="live-tabs">
+            {tabs.map((name, i) => (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  go(i);
+                  say("");
+                  if (i === 4) run(() => notifications());
+                }}
+                key={name}
+                aria-pressed={tab === i}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <fieldset disabled={busy}>
+            {tab === 0 && (
+              <>
+                <h1 className="wealth">{money(book.total_usd)}</h1>
+                <p>
+                  {labels[book.status]} · gotówka {money(book.cash_usd)}
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => run(() => load(true))}
+                >
+                  Odśwież ceny z API
+                </button>
+                <small>
+                  Dane na żądanie · pamięć 5 min · opóźnienie źródła nieznane.
+                  Odświeżenie może zużyć limit API.
+                </small>
+                {book.nav.length > 0 && (
+                  <>
+                    <h2>Historia wycen USD</h2>
+                    <Line
+                      values={book.nav.map((x) => x.value)}
+                      dates={book.nav.map((x) => x.at)}
+                    />
+                    <small>
+                      Obserwacje po odświeżeniu. Wartość obejmuje wpłaty i
+                      wypłaty.
+                    </small>
+                  </>
+                )}
+                <p>
+                  Wynik zrealizowany {money(book.realized_usd)} ·
+                  niezrealizowany {money(book.unrealized_usd)}
+                </p>
+                <p>
+                  TWR {pct(book.twr)} · XIRR {pct(book.mwr)}
+                </p>
+                {!book.holdings.length && (
+                  <p>
+                    Portfel rynkowy jest pusty. Wybierz Aktywa i dodaj własny
+                    zakup.
+                  </p>
+                )}
+                {book.holdings.map((h) => (
+                  <article key={h.asset_id}>
+                    <button
+                      className="row full"
+                      onClick={() => run(() => pick(h.asset_id))}
+                    >
+                      <b>{h.asset_id} →</b>
+                      {money(h.value_usd)}
+                    </button>
+                    <small>
+                      {h.quantity} szt. · koszt {money(h.cost_usd)} · średnio{" "}
+                      {money(h.average_cost_usd)} · wynik{" "}
+                      {money(h.unrealized_usd)} · udział bez gotówki{" "}
+                      {pct(book.weights[h.asset_id])}
+                    </small>
+                    <QuoteLine q={book.quotes[h.asset_id]} />
+                  </article>
+                ))}
+                <p>
+                  Dywidendy netto {money(book.dividends_usd)} · prowizje{" "}
+                  {money(book.fees_usd)} · wpłaty netto{" "}
+                  {money(book.net_flows_usd)}
+                </p>
+                <details>
+                  <summary>Operacje · {book.trades.length}</summary>
+                  {[...book.trades].reverse().map((t) => (
+                    <p key={t.uid}>
+                      {labels[t.kind]} · {t.asset_id} · {t.quantity}{" "}
+                      {t.price && " × " + t.price} {t.currency} · prowizja{" "}
+                      {t.fee} · FX {t.fx_usd}
+                      <br />
+                      <small>{date(t.at)}</small>
+                    </p>
+                  ))}
+                </details>
+              </>
+            )}
+            {tab === 1 && (
+              <>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const d = new FormData(e.currentTarget);
+                    run(async () => {
+                      list([]);
+                      const r = await api(
+                        "live/search?q=" +
+                          encodeURIComponent(String(d.get("q"))) +
+                          "&kind=" +
+                          d.get("kind"),
+                      );
+                      list(r.items);
+                      if (!r.items.length)
+                        say(labels[r.status] || "Brak wyników");
+                    });
+                  }}
+                >
+                  <label>
+                    Instrument
+                    <input
+                      required
+                      name="q"
+                      maxLength={80}
+                      placeholder="np. NVDA lub Bitcoin"
+                    />
+                  </label>
+                  <select name="kind" aria-label="Źródło katalogu">
+                    <option value="registry">Mój katalog i SEC</option>
+                    <option value="equity">Akcje · Twelve Data</option>
+                    <option value="crypto">Krypto · CoinGecko</option>
+                  </select>
+                  <button className="primary">Znajdź instrument</button>
+                </form>
+                <div className="scroll">
+                  {results.map((a) => (
+                    <button
+                      className="full"
+                      key={a.id}
+                      onClick={() => run(() => pick(a.id))}
+                    >
+                      {a.name} · {a.ticker} · {a.exchange} · {a.currency}
+                    </button>
+                  ))}
+                </div>
+                {selected && (
+                  <>
+                    <h2>{selected}</h2>
+                    <QuoteLine q={quote} />
+                    <button
+                      className="card full"
+                      onClick={() =>
+                        run(async () =>
+                          show(
+                            await api(
+                              "live/profile?asset_id=" +
+                                encodeURIComponent(selected),
+                            ),
+                          ),
+                        )
+                      }
+                    >
+                      Profil i źródła
+                    </button>
+                    {profile && (
+                      <>
+                        <small>
+                          {labels[profile.status]} · {profile.source} ·{" "}
+                          {profile.observed_at}
+                        </small>
+                        {Object.entries(profile.metrics || {}).map(([k, v]) => (
+                          <p key={k}>
+                            {k} · {v.value} {v.unit}
+                          </p>
+                        ))}
+                      </>
+                    )}
+                    {funded && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const d = new FormData(e.currentTarget);
+                          run(async () => {
+                            display(undefined);
+                            display(
+                              await api("live/simulate", {
+                                asset_id: selected,
+                                amount_usd: Number(d.get("amount")),
+                                funding: d.get("funding"),
+                              }),
+                            );
+                          });
+                        }}
+                      >
+                        <input
+                          aria-label="Kwota symulacji USD"
+                          type="number"
+                          step="any"
+                          min=".01"
+                          name="amount"
+                          required
+                          placeholder="Kwota USD"
+                        />
+                        <select name="funding" aria-label="Finansowanie">
+                          <option value="additional">Nowe środki</option>
+                          <option value="cash">Gotówka</option>
+                          <option value="rebalance">Przesunięcie</option>
+                        </select>
+                        <button className="card full">
+                          Porównaj przed i po · bez zapisu
+                        </button>
+                        {report?.proposed && <Analytics report={report} />}
+                      </form>
+                    )}
+                  </>
+                )}
+                <h2>Operacja w księdze</h2>
+                <select
+                  aria-label="Rodzaj operacji"
+                  value={op}
+                  onChange={(e) => kind(e.target.value)}
+                >
+                  {["buy", "sell", "dividend", "deposit", "withdraw"].map(
+                    (x) => (
+                      <option key={x} value={x}>
+                        {labels[x]}
+                      </option>
+                    ),
+                  )}
+                </select>
+                {(selected || cash) && (
+                  <form
+                    key={selected + op}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const form = e.currentTarget;
+                      run(() => submit(form));
+                    }}
+                  >
+                    <label>
+                      {cash || op === "dividend" ? "Kwota" : "Jednostki"}
+                      <input
+                        name="quantity"
+                        type="number"
+                        step="any"
+                        min="0.000000000001"
+                        required
+                      />
+                    </label>
+                    {!cash && op !== "dividend" && (
+                      <label>
+                        Cena wykonania
+                        <input
+                          name="price"
+                          type="number"
+                          step="any"
+                          min="0.000000000001"
+                          required
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Waluta transakcji
+                      <input
+                        name="currency"
+                        value={currency}
+                        onChange={(e) => {
+                          setReference("");
+                          fx(e.target.value.toUpperCase());
+                        }}
+                        pattern="[A-Z]{3}"
+                        required
+                      />
+                    </label>
+                    <label>
+                      USD za jednostkę waluty w dniu operacji
+                      <input
+                        name="fx_usd"
+                        type="number"
+                        step="any"
+                        min="0.000000000001"
+                        key={currency}
+                        defaultValue={currency === "USD" ? "1" : ""}
+                        readOnly={currency === "USD"}
+                        required
+                      />
+                    </label>
+                    {currency !== "USD" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            const form = e.currentTarget.form!;
+                            const stamp = String(
+                              new FormData(form).get("at") || "",
+                            );
+                            setReference("");
+                            run(async () => {
+                              const when = stamp ? new Date(stamp) : new Date();
+                              const r = await api(
+                                "live/fx?" +
+                                  new URLSearchParams({
+                                    currency,
+                                    at: when.toISOString(),
+                                  }),
+                              );
+                              setReference(
+                                r.status === "success"
+                                  ? r.symbol +
+                                      " · " +
+                                      r.session +
+                                      " · " +
+                                      r.fx_usd +
+                                      " USD. Użyj kursu wykonania, jeśli go znasz."
+                                  : labels[r.status] || "Brak kursu",
+                              );
+                            });
+                          }}
+                        >
+                          Sprawdź poprzednie zamknięcie FX · EODHD
+                        </button>
+                        <small>{reference}</small>
+                      </>
+                    )}
+                    {!cash && (
+                      <label>
+                        Prowizja w walucie transakcji
+                        <input
+                          name="fee"
+                          type="number"
+                          step="any"
+                          min="0"
+                          defaultValue="0"
+                          required
+                        />
+                      </label>
+                    )}
+                    {(cash || op === "buy") && (
+                      <label>
+                        Wartość portfela USD przed przepływem · opcjonalna do
+                        TWR
+                        <input
+                          name="nav_before_usd"
+                          type="number"
+                          step="any"
+                          min="0"
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Data lokalna · domyślnie teraz
+                      <input
+                        type="datetime-local"
+                        name="at"
+                        onChange={() => setReference("")}
+                      />
+                    </label>
+                    <small>
+                      Brakująca gotówka przy kupnie zostanie dopisana jako
+                      wpłata. Zapis dotyczy tylko tej księgi.
+                    </small>
+                    <button className="primary">
+                      Zapisz · {cash ? "CASH" : selected}
+                    </button>
+                  </form>
+                )}
+              </>
+            )}
+            {tab === 2 && (
+              <>
+                <h2>Ryzyko portfela</h2>
+                {!funded ? (
+                  <p>
+                    Potrzebne otwarte pozycje i aktualne wyceny. Odśwież ceny w
+                    Portfelu.
+                  </p>
+                ) : (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      run(async () => {
+                        display(undefined);
+                        display(await api("live/risk", {}));
+                      })
+                    }
+                  >
+                    Pobierz historię i oblicz
+                  </button>
+                )}
+                {report && !report.proposed && <Analytics report={report} />}
+              </>
+            )}
+
+            {tab === 3 && (
+              <>
+                <h2>Wiadomości i ekspozycja</h2>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    run(async () => {
+                      feed([]);
+                      describe(undefined);
+                      const r = await api("live/news", {});
+                      feed(r.items);
+                      say(labels[r.status] || r.status);
+                    })
+                  }
+                >
+                  Pobierz wiadomości
+                </button>
+                <small>
+                  Ekspozycja to udział powiązanych aktywów. Scenariusze są
+                  hipotezami.
+                </small>
+                {news.map((x) => {
+                  const d = detail?.id === x.id ? detail.data : null;
+                  return (
+                    <article key={x.id}>
+                      <small>
+                        {x.source} · {date(x.published)}{" "}
+                        {x.stale && "· Archiwum"}
+                      </small>
+                      <h2>{x.title}</h2>
+                      <p>
+                        {x.symbols.join(", ")} · {pct(x.exposure)}
+                      </p>
+                      <Fork scenarios={x.scenarios} />
+                      {(["context", "local", "claude"] as const).map(
+                        (mode, i) => (
+                          <button
+                            key={mode}
+                            className="card full"
+                            onClick={() => {
+                              if (
+                                mode === "claude" &&
+                                !confirm(
+                                  "Wysłać kontekst zdarzenia i powiązane instrumenty do Anthropic? To pojedyncze żądanie może być płatne.",
+                                )
+                              )
+                                return;
+                              run(async () => {
+                                describe(undefined);
+                                describe({
+                                  id: x.id,
+                                  data: await api("live/explain", {
+                                    uid: x.id,
+                                    mode,
+                                    consent: mode === "claude",
+                                  }),
+                                });
+                              });
+                            }}
+                          >
+                            {
+                              [
+                                "Reakcje historyczne",
+                                "Analiza lokalna",
+                                "Rozwiń z Claude ↗",
+                              ][i]
+                            }
+                          </button>
+                        ),
+                      )}
+                      {d && (
+                        <>
+                          <p>{labels[d.status] || d.status}</p>
+                          <p>{d.analysis?.summary}</p>
+                          {d.analysis?.mechanisms.map((line, i) => (
+                            <p key={i}>{line}</p>
+                          ))}
+                          {d.analysis?.scenarios.map((x) => (
+                            <p key={x.title}>
+                              <b>{x.title}</b> {x.conditions}
+                            </p>
+                          ))}
+                          {d.analysis?.missing_data.map((line, i) => (
+                            <small key={i}>{line}</small>
+                          ))}
+                          {!Object.keys(d.context.historical_data).length && (
+                            <small>Brak danych historycznych.</small>
+                          )}
+                          {Object.entries(d.context.historical_data).map(
+                            ([k, v]) => (
+                              <div key={k}>
+                                {k}
+                                {Object.entries(v).map(([h, m]) => (
+                                  <p key={h}>
+                                    {h} · n={m.count} · mediana {pct(m.median)}{" "}
+                                    · {m.benchmark}
+                                  </p>
+                                ))}
+                              </div>
+                            ),
+                          )}
+                        </>
+                      )}
+                    </article>
+                  );
+                })}
+              </>
+            )}
+            {tab === 4 && rules && (
+              <>
+                <h2>Alerty w aplikacji</h2>
+                <small>
+                  Sprawdzane przy pobieraniu wiadomości. Godziny ciszy w UTC.
+                </small>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run(() => notifications("live/alerts", rules));
+                  }}
+                >
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={rules.enabled}
+                      onChange={(e) =>
+                        change({ ...rules, enabled: e.target.checked })
+                      }
+                    />{" "}
+                    Włącz alerty
+                  </label>
+                  {(
+                    [
+                      "minimum",
+                      "quiet_from",
+                      "quiet_until",
+                      "daily_limit",
+                    ] as const
+                  ).map((key, i) => (
+                    <label key={key}>
+                      {
+                        [
+                          "Próg ważności",
+                          "Cisza od",
+                          "Cisza do",
+                          "Limit dzienny",
+                        ][i]
+                      }
+                      <input
+                        type="number"
+                        min={i === 3 ? 1 : 0}
+                        max={[1, 23, 23, 20][i]}
+                        step={i ? 1 : 0.01}
+                        required
+                        value={rules[key]}
+                        onChange={(e) =>
+                          change({ ...rules, [key]: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                  ))}
+                  <button className="primary">Zapisz ustawienia</button>
+                </form>
+                {!alerts.length && <p>Brak alertów.</p>}
+                {alerts.map((x) => (
+                  <article key={x.uid}>
+                    {x.title} · {pct(x.importance)}
+                    {!x.read && (
+                      <button
+                        className="card full"
+                        onClick={() =>
+                          run(() =>
+                            notifications("live/alerts/" + x.uid + "/read", {}),
+                          )
+                        }
+                      >
+                        Oznacz jako przeczytane
+                      </button>
+                    )}
+                  </article>
+                ))}
+              </>
+            )}
+          </fieldset>
+        </>
+      )}
+      {(busy || message) && (
+        <p role="status">{busy ? "Pobieranie danych…" : message}</p>
+      )}
+    </div>
+  );
+}

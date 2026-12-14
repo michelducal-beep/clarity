@@ -163,6 +163,34 @@ def check(engine, width):
             == "rgb(5, 9, 16)"
         )
     page.wait_for_function("navigator.serviceWorker.controller !== null")
+    if width == 390 and engine.name == "chromium":
+        from unittest.mock import patch
+        import live_market
+
+        async def quote(asset):
+            stamp = live_market.now().isoformat()
+            return dict(asset_id=asset["id"], observed_at=stamp, retrieved_at=stamp,
+                        price_usd=125, market="open", fx_at=None, source="fixture")
+
+        with patch.object(live_market, "request", quote):
+            click("Rynek USD →")
+            click("Aktywa")
+            page.locator('input[name="q"]').fill("NVDA")
+            click("Znajdź instrument")
+            page.locator(".live .scroll button").first.click()
+            has("fixture")
+            page.locator('[name="quantity"]').fill("2")
+            page.locator('[name="price"]').fill("100")
+            click("Zapisz · NVDA")
+            has("Operacja zapisana")
+            click("Odśwież ceny z API")
+            has("Historia wycen USD")
+            has("$250.00")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            click("Alerty")
+            click("Zapisz ustawienia")
+            click("Wróć do demo")
+            has("Dywersyfikacja")
     server.should_exit = True
     thread.join(5)
     assert not thread.is_alive()

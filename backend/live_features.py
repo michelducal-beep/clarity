@@ -341,6 +341,23 @@ def compute(series, weights, after, registry, today):
         }
         for uid, col in zip(ids, r.T)
     }
+    if after is None and len(ids) > 1:
+        # Fixed, predeclared sensitivity check, no in-sample optimization.
+        leader = max(ids, key=weights.get)
+        excess = weights[leader] - 1 / len(ids)
+        if excess > 1e-8:
+            shift = min(0.05, excess)
+            alternative = {
+                k: v - shift if k == leader else v + shift / (len(ids) - 1)
+                for k, v in weights.items()
+            }
+            changed = summarize(r, ids, registry, alternative, days, annual)
+            report["sensitivity"] = dict(
+                leader=leader,
+                shift=shift,
+                weights=alternative,
+                metrics=changed["metrics"],
+            )
     if after is not None:
         report["after"] = summarize(r, ids, registry, after, days, annual)
         report["delta"] = {

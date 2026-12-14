@@ -107,3 +107,14 @@ def test_future_prices_ignored_and_euler_sum():
     )
     assert result["charts"]["sentiment"][79] is None
     assert 0 <= result["metrics"]["sentiment_proxy"] <= 100
+
+
+def test_sensitivity_conserves_capital():
+    prices = {str(d.date()): 100 + i for i, d in enumerate(days)}
+    weights = {"A": 0.8, "B": 0.2}
+    result = lf.compute({"A": prices, "B": prices}, weights, None, reg, today.date())
+    check = result["sensitivity"]
+    assert check["weights"] == pytest.approx({"A": 0.75, "B": 0.25})
+    assert weights["A"] == 0.8 and check["leader"] == "A"
+    assert check["metrics"]["capital_hhi"] < result["metrics"]["capital_hhi"]
+    assert check["metrics"]["diversification_score"] == pytest.approx(0)
