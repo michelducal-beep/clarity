@@ -23,7 +23,7 @@ Kanały ECB RSS i FRED DFF wymagają internetu i tokenu prywatnego API, bez doda
 
 Zainstaluj lokalnie Ollama. Po sprawdzeniu dostępnej pamięci i warunków modelu możesz wybrać np. `ollama pull qwen2.5:3b`. Uruchom usługę, sprawdź `ollama list` i wpisz `OLLAMA_MODEL=qwen2.5:3b`, jeśli to dokładnie zainstalowany model. Gdy kontener nie ma dostępu do usługi na komputerze, skorzystaj z wariantu bez Dockera. Nie otwieraj portu modelu w internecie.
 
-We Wpływie wybierz nagłówek lub wklej własny tekst, np. `NVDA reports quarterly results.`, po czym uruchom analizę. Model dostaje lokalne dopasowania rejestru i najwyżej trzy nagłówki o wspólnych słowach. Wynik wymaga cytatu obecnego w tekście oraz zgodności wymienionych symboli. To kontrola struktury i pochodzenia cytatu. Streszczenie nadal wymaga weryfikacji. Wynik modelu nie tworzy zweryfikowanych relacji i nie zmienia wag portfela.
+We Wpływie wybierz nagłówek lub wklej własny tekst, np. `NVDA reports quarterly results.`, po czym uruchom analizę. Połączenie z modelem pomija systemowe proxy. Model dostaje lokalne dopasowania rejestru i najwyżej trzy nagłówki o wspólnych słowach. Wynik wymaga cytatu obecnego w tekście oraz zgodności wymienionych symboli. To kontrola struktury i pochodzenia cytatu. Streszczenie nadal wymaga weryfikacji. Wynik modelu nie tworzy zweryfikowanych relacji i nie zmienia wag portfela.
 
 ## Dane badawcze
 

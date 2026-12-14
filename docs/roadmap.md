@@ -35,4 +35,4 @@ Testy przeglądarkowe domyślnie tworzą tymczasowy SQLite. Zmienna TEST_DATABAS
 
 ## Do weryfikacji zewnętrznej
 
-Sprawdzono pobranie danych SEC i parsowanie pobranych odpowiedzi ECB oraz FRED. Marketaux, EODHD, Ollama i dane o składach testowano z podstawionymi danymi. Nie potwierdzono sesji z płatnymi dostawcami, praw do danych, rzeczywistej jakości modelu, fizycznego iPhone'a ani prywatnego hostingu. Następnym etapem po integracji jest walidacja w przesuwanych oknach czasowych na licencjonowanej historii, z kontrolą zmian składu, rewizji, doboru benchmarku i błędów poza próbą.
+Sprawdzono pobranie danych SEC oraz rzeczywiste wywołania prywatnych tras ECB i FRED (HTTP 200 na SQLite). Marketaux, EODHD, Ollama i dane o składach testowano z podstawionymi danymi. Nie potwierdzono sesji z płatnymi dostawcami, praw do danych, rzeczywistej jakości modelu, fizycznego iPhone'a ani prywatnego hostingu. Następnym etapem po integracji jest walidacja w przesuwanych oknach czasowych na licencjonowanej historii, z kontrolą zmian składu, rewizji, doboru benchmarku i błędów poza próbą.
