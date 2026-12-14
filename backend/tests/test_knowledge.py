@@ -199,3 +199,23 @@ def test_reference_probes(client, monkeypatch):
     monkeypatch.setattr(knowledge, "spy", missing)
     data = client.post("/integrations/test/State%20Street").json()
     assert next(row for row in data if row["name"] == "State Street")["validated"] is False
+
+
+def test_nested_funds_conserve_exposure_and_stop_cycles(client):
+    proof = dict(verified=True, evidence="synthetic", observed_at="2025-01-01T00:00:00Z")
+    for fund, weights in [("SPY", {"VWCE": .5, "NVDA": .5}),
+                          ("VWCE", {"SPY": .2, "NVDA": .8})]:
+        assert client.post("/holdings", json=dict(proof, fund=fund, weights=weights)).is_success
+    result = client.post("/knowledge/lookthrough", json={"weights": {"SPY": .5, "VWCE": .25, "NVDA": .25}}).json()
+    assert result["coverage"] == pytest.approx(.925)
+    assert result["unresolved"]["cycle"] == pytest.approx(.075)
+    assert result["matrix"][0][1] == pytest.approx(.9)
+    assert len(result["exposures"][0]["via"]) == 3
+    assert result["partial"]
+
+
+def test_nested_missing_depth():
+    funds = {str(i): {str(i+1): 1} for i in range(10)}
+    result = knowledge.expand({"0": .6, "unknown": .4}, funds, set(funds) | {"unknown"})
+    assert result["unresolved"] == {"depth": .6, "missing": .4}
+    assert result["coverage"] == 0

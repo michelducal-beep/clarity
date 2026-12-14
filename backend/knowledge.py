@@ -516,25 +516,60 @@ def overlap(as_of: AwareDatetime | None = None):
 
 
 def expand(weights, funds, etfs):
-    """Single-level disclosure. An unknown sleeve stays unknown."""
+    """Expand only known positions. Preserve residuals, cycles and missing data."""
     names = defaultdict(float)
     via = defaultdict(list)
+    sleeves = {}
+    visited = set()
+    gaps = defaultdict(float)
+    remaining = 200_000
+
+    def walk(key, fraction, path, sleeve, allocation):
+        nonlocal remaining
+        if fraction <= 0:
+            return
+        remaining -= 1
+        if remaining < 0:
+            raise HTTPException(422, "Split the portfolio into smaller baskets")
+        if key not in etfs:
+            sleeve[key] += fraction
+            return
+        if key in path:
+            gaps["cycle"] += allocation * fraction
+        elif len(path) >= 8:
+            gaps["depth"] += allocation * fraction
+        elif key not in funds:
+            gaps["missing"] += allocation * fraction
+        else:
+            visited.add(key)
+            parts = funds[key]
+            gaps["partial"] += allocation * fraction * max(0, 1 - sum(parts.values()))
+            for child, share in parts.items():
+                walk(child, fraction * share, path + (key,), sleeve, allocation)
+
     for symbol, weight in weights.items():
-        for key, fraction in funds.get(
-            symbol, {} if symbol in etfs else {symbol: 1}
-        ).items():
-            if key not in etfs and weight * fraction > 0:
-                names[key] += weight * fraction
-                via[key].append(symbol)
-    ids = sorted(funds)
+        if not weight:
+            continue
+        sleeve = defaultdict(float)
+        walk(symbol, 1, (), sleeve, weight)
+        if symbol in funds:
+            sleeves[symbol] = sleeve
+        for key, fraction in sleeve.items():
+            names[key] += weight * fraction
+            via[key].append(symbol)
+    ids = sorted(sleeves)
+    if len(ids) * sum(map(len, sleeves.values())) > 5_000_000:
+        raise HTTPException(422, "Reduce the number of funds for comparison")
     return {
         "coverage": min(1, sum(names.values())),
+        "unresolved": {k: v for k, v in gaps.items() if v > 1e-10},
+        "expanded": sorted(visited),
         "exposures": [
             {"id": s, "weight": v, "via": via[s]}
             for s, v in sorted(names.items(), key=lambda x: -x[1])
         ],
         "funds": ids,
-        "matrix": [[common(funds[i], funds[j]) for j in ids] for i in ids],
+        "matrix": [[common(sleeves[i], sleeves[j]) for j in ids] for i in ids],
     }
 
 
@@ -553,10 +588,12 @@ def lookthrough(basket: Basket):
     ):
         raise HTTPException(422, "Supply listing IDs and normalized weights")
     etfs = {k for k, v in rows.items() if v["kind"] == "etf"}
-    latest = {r["fund"]: r for r in compositions(cutoff) if r["fund"] in basket.weights}
+    history = compositions(cutoff)
+    latest = {r["fund"]: r for r in history}
     out = expand(basket.weights, {k: r["weights"] for k, r in latest.items()}, etfs)
+    latest = {k: latest[k] for k in out["expanded"]}
     out["dates"] = {k: effective(r).date() for k, r in latest.items()}
-    out["partial"] = any(r.get("partial") for r in latest.values())
+    out["partial"] = bool(out["unresolved"]) or any(r.get("partial") for r in latest.values())
     out["history"] = [
         {
             "fund": r["fund"],
@@ -565,8 +602,8 @@ def lookthrough(basket: Basket):
             "count": len(r["weights"]),
             "source": r["evidence"],
         }
-        for r in compositions(cutoff)
-        if r["fund"] in basket.weights
+        for r in history
+        if r["fund"] in latest
     ][-100:]
     return out
 

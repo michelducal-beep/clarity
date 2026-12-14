@@ -39,7 +39,7 @@ Lista dla `POST /graph`. Pole source może oznaczać ticker lub frazę występuj
 
 ### Skład ETF
 
-Jeden obiekt na fundusz dla `POST /holdings`. Suma wag do 1. Nieznaną część pozostaw bez przypisania. Stosuj te same identyfikatory dla wspólnych pozycji, a dla aktywów demonstracyjnych ich ticker. Aby sprawdzić pokrycie, wczytaj osobno SPY i VWCE na tę samą datę UTC. Przy analizie nagłówka liczy się ostatni skład dostępny przed publikacją. Do aktualizacji użyj identycznego oznaczenia chwili.
+Jeden obiekt na fundusz dla `POST /holdings`. Suma wag do 1. Dla niepełnego składu wpisz `"partial":true`. Nieznaną część pozostaw bez przypisania. Stosuj te same identyfikatory dla wspólnych pozycji, a dla aktywów demonstracyjnych ich ticker. Aby sprawdzić pokrycie, wczytaj osobno SPY i VWCE na tę samą datę UTC. Przy analizie nagłówka liczy się ostatni skład dostępny przed publikacją. Do aktualizacji użyj identycznego oznaczenia chwili.
 
 ```json
 {"fund":"SPY","weights":{"AAPL":0.4,"NVDA":0.6},"evidence":"źródło pełnego składu","observed_at":"2025-01-10T12:00:00Z","verified":false}

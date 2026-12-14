@@ -57,7 +57,7 @@ Wersje i zależności przechodnie opisują package-lock.json i backend/linux-py3
 
 ## Weryfikacja
 
-Lokalnie przeszły TypeScript, build, 17 testów Node, 74 testy Python (dwa ostrzeżenia bibliotek) i 6 scenariuszy PostgreSQL 16.16 z WebKit i Chromium w 320, 390 i 1280 px. Sprawdzono także działanie offline po zatrzymaniu serwera. CI wykonuje testy przeglądarkowe z tymczasowym SQLite, następnie niezależną próbę Compose z odtworzeniem kopii. [Bieżące wyniki i artefakty](https://github.com/michelducal-beep/clarity/actions?query=branch%3Adevelop). Testy geometrii i stylów uzupełnia przegląd 20 zrzutów. Nie ma pikselowego porównania z zatwierdzonym wzorcem.
+Lokalnie przeszły TypeScript, build, 17 testów Node, 76 testów Python (dwa ostrzeżenia bibliotek) i 6 scenariuszy PostgreSQL 16.16 z WebKit i Chromium w 320, 390 i 1280 px. Sprawdzono także działanie offline po zatrzymaniu serwera. CI wykonuje testy przeglądarkowe z tymczasowym SQLite, następnie niezależną próbę Compose z odtworzeniem kopii. [Bieżące wyniki i artefakty](https://github.com/michelducal-beep/clarity/actions?query=branch%3Adevelop). Testy geometrii i stylów uzupełnia przegląd 20 zrzutów. Nie ma pikselowego porównania z zatwierdzonym wzorcem.
 
 Naprawiono wyścig obsługi hash po przeładowaniu w WebKit i kontrast natywnych pól wyboru. W arkuszu SPY uwzględniono stopki, metadane wydruku i gotówkę. Wcześniejsze próby potwierdziły HTTP 200 dla ECB i FRED. [Wynik importu SPY](knowledge.md). Usługi płatne i generacja lokalnego modelu wymagają weryfikacji na docelowych kontach oraz sprzęcie.
 

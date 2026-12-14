@@ -23,6 +23,7 @@ type Hold = {
   skipped?: number;
 };
 type Overview = {
+  unresolved: Record<string, number>;
   coverage: number;
   exposures: { id: string; weight: number; via: string[] }[];
   funds: string[];
@@ -375,6 +376,14 @@ export function Knowledge({ w }: { w: number[] }) {
         {summary && (
           <>
             <p>Pokrycie · {pct(summary.coverage)}</p>
+            {Object.entries(summary.unresolved).map(([reason, share]) => (
+              <p key={reason}>Poza analizą · {{
+                cycle: "cykl funduszy", partial: "niepełny skład",
+                missing: "brak składu", depth: "limit ośmiu warstw"
+              }[reason]} · {pct(share)}</p>
+            ))}
+            {Object.entries(summary.dates).filter(([id]) => !summary.funds.includes(id))
+              .map(([id, date]) => <p key={id}>Fundusz pośredni · {id} · {date}</p>)}
             <div className="scroll">
               {summary.exposures.map((x) => (
                 <p key={x.id}>
