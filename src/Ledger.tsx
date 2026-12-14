@@ -12,7 +12,7 @@ export type Trade = {
   id: string;
   quantity: number;
   at: string;
-  kind?: "trade" | "cash" | "dividend";
+  kind?: "trade" | "cash" | "dividend" | "mark";
   price?: number;
   currency?: string;
   fx?: number;
@@ -92,6 +92,7 @@ export function Entry({
 }) {
   const [op, set] = useState("buy"),
     [currency, change] = useState("PLN");
+  const mark = op === "mark";
   const trade = op === "buy" || op === "sell",
     cash = op === "in" || op === "out";
   const asset = catalog.find((a) => a.id === id)!;
@@ -106,15 +107,15 @@ export function Entry({
           : new Date().toISOString();
         const t: Trade = {
           at,
-          kind: cash ? "cash" : trade ? "trade" : "dividend",
+          kind: mark ? "mark" : cash ? "cash" : trade ? "trade" : "dividend",
           id: cash ? "CASH" : id,
-          quantity:
+          quantity: mark ? 1 :
             Number(data.get("qty")) * (op === "out" || op === "sell" ? -1 : 1),
           currency,
           fx: currency === "PLN" ? 1 : Number(data.get("fx")),
           fee: Number(data.get("fee") || 0),
         };
-        if (trade) t.price = Number(data.get("price"));
+        if (trade || mark) t.price = Number(data.get("price"));
         if (op === "buy") t.funding = data.get("strict") ? "cash" : "auto";
         if (data.get("nav")) t.nav = Number(data.get("nav"));
         save([...trades, t]);
@@ -126,12 +127,13 @@ export function Entry({
           <option value="buy">Kupno</option>
           <option value="sell">Sprzedaż</option>
           <option value="dividend">Dywidenda</option>
+          {!asset && <option value="mark">Wycena ręczna</option>}
           <option value="in">Wpłata</option>
           <option value="out">Wypłata</option>
         </select>
       </label>
       <div key={op}>
-        <label>
+        {!mark && <label>
           {trade ? "Ilość jednostek" : "Kwota łączna"}
           <input
             name="qty"
@@ -141,7 +143,7 @@ export function Entry({
             required
             inputMode="decimal"
           />
-        </label>
+        </label>}
         <label>
           Waluta rozliczenia
           <select value={currency} onChange={(e) => change(e.target.value)}>
@@ -164,7 +166,7 @@ export function Entry({
             />
           </label>
         )}
-        {trade && (
+        {(trade || mark) && (
           <label>
             Cena jednostki ({currency})
             <input
@@ -175,11 +177,11 @@ export function Entry({
               step="any"
               required
               inputMode="decimal"
-              defaultValue={currency === "PLN" ? asset.price : undefined}
+              defaultValue={currency === "PLN" ? asset?.price : undefined}
             />
           </label>
         )}
-        {!cash && (
+        {!cash && !mark && (
           <label>
             Prowizja ({currency})
             <input
@@ -249,7 +251,7 @@ const rate = (n: number | null) =>
 export function Results({ p }: { p: Ledger["p"] }) {
   return (
     <>
-      <small>Wartość portfela z gotówką · ceny demo</small>
+      <small>Wartość portfela z gotówką · {p.instruments.length > catalog.length ? "ceny demo i własne" : "ceny demo"}</small>
       <h1>{pln(p.equity)}</h1>
       <div className="row">
         <span>Instrumenty</span>
@@ -290,6 +292,7 @@ export function Results({ p }: { p: Ledger["p"] }) {
   );
 }
 function describe(t: Trade) {
+  if (t.kind === "mark") return "Wycena · " + t.id + " · " + t.price + " " + t.currency;
   if (t.kind === "cash")
     return (
       (t.quantity > 0 ? "Wpłata" : "Wypłata") +

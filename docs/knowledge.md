@@ -1,6 +1,6 @@
 # Rejestr, profil aktywa i ETF
 
-Zacznij od **ⓘ → Integracje**, wpisz token, a następnie przejdź do **Analiza → Profil aktywa i skład ETF**. Odczyty rejestru i importy wymagają lokalnego API. Wyszukiwarka transakcji offline nadal zawiera sześć instrumentów z cenami demo oraz osobny katalog informacyjny. Własne instrumenty służą do badań i analizy koszyków poza księgą demonstracyjną.
+Zacznij od **ⓘ → Integracje**, wpisz token, a następnie przejdź do **Analiza → Profil aktywa i skład ETF**. Odczyty rejestru i importy wymagają lokalnego API. Wyszukiwarka transakcji offline nadal zawiera sześć instrumentów z cenami demo oraz osobny katalog informacyjny. Własne instrumenty można też zaksięgować z ceną ręczną zgodnie z [instrukcją](portfolio.md).
 
 ## Rejestr
 

@@ -69,6 +69,8 @@ export function portfolio(trades, now = Date.now()) {
     Array.isArray(trades) && trades.length <= 10000,
     "Maksymalnie 10 000 operacji.",
   );
+  const instruments = catalog.map(({id, price}) => ({id, price, at: "", source: "demo"}));
+  const indices = new Map(instruments.map((a,i) => [a.id,i]));
   const units = catalog.map(() => 0),
     cost = catalog.map(() => 0),
     flows = [],
@@ -96,12 +98,22 @@ export function portfolio(trades, now = Date.now()) {
     );
     const legacy = t.kind === undefined;
     const kind = legacy ? "trade" : t.kind;
-    const i = catalog.findIndex((a) => a.id === t.id);
+    let i = indices.get(t.id) ?? -1;
+    const external = typeof t.id === "string" && /^(USR|SEC):[a-zA-Z0-9._: -]{1,96}$/.test(t.id);
+    if (external && i < 0 && kind === "trade") {
+      valid(instruments.length < catalog.length + 500, "Limit 500 dodatkowych instrumentów.");
+      i = instruments.length;
+      indices.set(t.id, i);
+      instruments.push({id:t.id, price:0, at:"", source:""});
+      units.push(0);
+      cost.push(0);
+    }
+    valid(!external || !legacy, "Podaj cenę i datę transakcji.");
     const q = t.quantity,
       fx = t.fx === undefined ? 1 : t.fx,
       fee = t.fee === undefined ? 0 : t.fee;
     valid(
-      ["cash", "trade", "dividend"].includes(kind) &&
+      ["cash", "trade", "dividend", "mark"].includes(kind) &&
         (kind === "cash" ? t.id === "CASH" : i >= 0),
       "Brak instrumentu lub nieprawidłowy typ.",
     );
@@ -147,12 +159,16 @@ export function portfolio(trades, now = Date.now()) {
       "Nieprawidłowy sposób finansowania.",
     );
     valid(
-      kind === "trade" || t.price === undefined,
+      kind === "trade" || kind === "mark" || t.price === undefined,
       "Cena dotyczy tylko transakcji.",
     );
     const before = units.some((x) => x > 0) ? t.nav : cash;
     let flow = 0;
-    if (kind === "cash") {
+    if (kind === "mark") {
+      valid(external && units[i] > 0 && q === 1 && !fee && t.nav === undefined &&
+        finite(t.price, 1e-8, 1e9), "Wycena wymaga otwartej pozycji i dodatniej ceny.");
+      instruments[i] = {id:t.id, price:t.price * fx, at:t.at, source:"mark"};
+    } else if (kind === "cash") {
       valid(!fee, "Wpisz kwotę przepływu netto.");
       flow = q * fx;
       cash += flow;
@@ -185,6 +201,7 @@ export function portfolio(trades, now = Date.now()) {
       }
       cash -= amount;
       units[i] = next;
+      if (external) instruments[i] = {id:t.id, price:price * fx, at:t.at, source:"trade"};
     }
     fees += fee * fx;
     valid(
@@ -205,11 +222,13 @@ export function portfolio(trades, now = Date.now()) {
     }
     timeline.push({ cash, flow });
   }
-  const values = units.map((n, i) => n * catalog[i].price);
+  const values = units.map((n, i) => n * instruments[i].price);
   check(
     values.every((v) => Number.isFinite(v) && v >= 0),
     "Brak poprawnej ceny.",
   );
+  const modeled = values.slice(0, catalog.length);
+  const modelTotal = sum(modeled);
   const total = sum(values),
     equity = total + cash;
   const twr =
@@ -221,7 +240,8 @@ export function portfolio(trades, now = Date.now()) {
     units,
     values,
     total,
-    w: total ? values.map((x) => x / total) : [0.25, 0.55, 0, 0, 0, 0.2],
+    instruments, modelTotal,
+    w: modelTotal ? modeled.map((x) => x / modelTotal) : [0.25, 0.55, 0, 0, 0, 0.2],
     cash,
     net,
     realized,

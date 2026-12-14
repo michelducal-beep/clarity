@@ -218,6 +218,9 @@ function Book({
 } & Props) {
   const [query, filter] = useState(""),
     [idx, choose] = useState(0);
+  const [external, pick] = useState("");
+  const [found, show] = useState<{id:string; name:string}[]>([]);
+  const [notice, notify] = useState("");
   const a = catalog[idx];
   const q = query.trim().toLowerCase();
   const matches = catalog.filter((x) =>
@@ -236,6 +239,7 @@ function Book({
           value={query}
           onChange={(e) => {
             const term = e.target.value.toLowerCase().trim();
+            pick("");
             filter(term);
             const i = catalog.findIndex((x) =>
               [x.id, x.name, x.isin].some((v) =>
@@ -252,7 +256,7 @@ function Book({
                 key={x.id}
                 aria-pressed={idx === i}
                 className={"row full card " + (idx === i ? "chosen" : "")}
-                onClick={() => choose(i)}
+                onClick={() => {pick(""); choose(i)}}
               >
                 <span>
                   {x.id} · {x.name}
@@ -275,11 +279,37 @@ function Book({
                 <small>
                   {x.exchange} · CIK {x.cik}
                 </small>
+                {!["1045810","320193"].includes(String(x.cik)) &&
+                  <button className="full" onClick={() => pick("SEC:"+x.cik+":"+x.exchange+":"+x.ticker)}>
+                    Wybierz {x.ticker} · cena własna
+                  </button>}
               </p>
             ))}
           </div>
         </details>
-        {matches.includes(a) && (
+        <details open={!!external || undefined}>
+          <summary>Własne instrumenty i wyceny</summary>
+          <p>Wycena według ostatniej transakcji lub wpisu ręcznego. Wybierz pozycję z historii albo przeszukaj rejestr serwera.</p>
+          {p.instruments.slice(catalog.length).map(x =>
+            <button className="full card" key={x.id} onClick={() => pick(x.id)}>{x.id}</button>)}
+          <button className="full card" onClick={async () => {
+            notify("Szukam…"); show([]);
+            try {
+              const result = await api("knowledge/registry?q="+encodeURIComponent(query.trim()));
+              const items = result.items.filter((x:{id:string}) => /^(USR|SEC):[a-zA-Z0-9._: -]{1,96}$/.test(x.id));
+              show(items);
+              notify(items.length ? "Wyniki dla "+(query || "całego rejestru") : "Brak dodatkowych instrumentów.");
+            } catch (e) {notify(e instanceof Error ? e.message : "Sprawdź połączenie.");}
+          }}>Szukaj w rejestrze serwera</button>
+          <small role="status">{notice}</small>
+          {found.map(x => <button key={x.id} className="full card" onClick={() => pick(x.id)}>{x.name} · {x.id}</button>)}
+        </details>
+        {external && <>
+          <h2 style={{overflowWrap:"anywhere"}}>{external}</h2>
+          <button className="full" onClick={() => pick("")}>Wróć do instrumentów demo</button>
+          <Entry key={external} id={external} trades={trades} save={save}/>
+        </>}
+        {!external && matches.includes(a) && (
           <>
             <h2>
               {a.id} · {a.exchange} · {a.currency}
@@ -300,31 +330,34 @@ function Book({
         + Dodaj transakcję
       </button>
       {p.total ? (
-        active(p.w).map((i) => (
-          <div key={i} className="row asset">
+        active(p.values).map((i) => (
+          <div key={i} className="row asset" style={{flexWrap:"wrap",overflowWrap:"anywhere"}}>
             <div>
-              {catalog[i].id}
+              {p.instruments[i].id}
               <p>{p.units[i]} szt.</p>
               <small>Śr. {pln(p.cost[i] / p.units[i])}</small>
             </div>
             <b>{pln(p.values[i])}</b>
-            <button
+            {i >= catalog.length ? <small>
+              {p.instruments[i].source === "mark" ? "Wycena ręczna" : "Cena transakcji"} · {pln(p.instruments[i].price)} · {new Date(p.instruments[i].at).toLocaleString("pl")}
+              <button className="full" onClick={() => go("search")}>Operacje i wyceny</button>
+            </small> : <button
               onClick={() =>
                 save([
                   ...trades,
                   {
-                    id: catalog[i].id,
+                    id: p.instruments[i].id,
                     quantity: -p.units[i],
                     kind: "trade",
                     currency: "PLN",
-                    price: catalog[i].price,
+                    price: p.instruments[i].price,
                     at: new Date().toISOString(),
                   },
                 ])
               }
             >
               Zamknij
-            </button>
+            </button>}
           </div>
         ))
       ) : (
@@ -487,7 +520,7 @@ function Analyze({ p }: { p: Position }) {
         run={async () => {
           const x = await api("research", {
             ...req,
-            units: p.total ? ids.map((i) => p.units[i]) : undefined,
+            units: p.modelTotal ? ids.map((i) => p.units[i]) : undefined,
           });
           return (
             "EODHD · " +
@@ -595,7 +628,7 @@ function Sim({ p }: { p: Position }) {
       </p>
       <h2>Nowa struktura</h2>
       <Structure w={next} />
-      <Future w={p.w} total={p.total || 124580} />
+      <Future w={p.w} total={p.modelTotal || 124580} />
     </>
   );
 }
@@ -1096,7 +1129,7 @@ function App() {
       warn("Nie udało się odczytać tego portfela.");
     }
   }
-  const inbox = useInbox(book, p.w, !!p.total);
+  const inbox = useInbox(book, p.w, !!p.modelTotal);
   function save(t: Trade[]) {
     try {
       portfolio(t);
@@ -1157,7 +1190,7 @@ function App() {
         <News p={p} alerts />
       </>,
     ],
-    knowledge: ["Rejestr", <Knowledge w={p.w} />],
+    knowledge: ["Rejestr", <Knowledge p={p} />],
     info: ["Integracje", <Settings />],
   };
   events.forEach(
@@ -1206,9 +1239,14 @@ function App() {
         </span>
       </header>
       <div className="demo">
-        DEMO · {p.total ? "WŁASNE POZYCJE" : "PRZYKŁAD ANALIZY"} · CENY
+        DEMO · {p.modelTotal ? "WŁASNE POZYCJE" : "PRZYKŁAD ANALIZY"} · CENY
         SYNTETYCZNE
       </div>
+      {p.total > p.modelTotal && <p className="card">
+        Portfel uwzględnia własne wyceny.
+        Wykres, ryzyko, wpływ, alerty i symulacje dotyczą {p.modelTotal ?
+          "wyłącznie pozycji demo (" + pct(p.modelTotal / p.total) + " wartości instrumentów)." : "portfela przykładowego."}
+      </p>}
       {error && (
         <p role="alert" className="red">
           {error}

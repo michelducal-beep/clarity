@@ -129,9 +129,11 @@ def check(engine, width):
         if width == 390 and route != "info" and os.getenv("CLARITY_SHOTS"):
             folder = Path(os.environ["CLARITY_SHOTS"])
             folder.mkdir(parents=True, exist_ok=True)
-            page.screenshot(
+            from visual import compare
+            png = page.screenshot(
                 path=str(folder / f"{engine.name}-{route}.png"), animations="disabled"
             )
+            compare(page, png, engine.name, route)
         assert page.evaluate(
             "document.querySelector('nav.bottom').getBoundingClientRect().bottom<=innerHeight+1"
         )

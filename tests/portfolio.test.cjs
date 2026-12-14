@@ -42,3 +42,25 @@ test("bootstrap reproducible, ordered, flat series", () => {
   );
   assert.deepEqual(scenarios(Array(30).fill(0), 21), [0, 0, 0]);
 });
+
+test("external trades, FX marks, sales and CSV stay separate from the demo model", () => {
+  const {toCSV, fromCSV} = require("../src/portfolio.js");
+  const buy = {id:"USR:WAW", kind:"trade", price:10, quantity:3, currency:"USD", fx:4, at:"2025-01-01T10:00:00.000Z"};
+  const mark = {...buy, kind:"mark", quantity:1, price:12};
+  const rows = [buy, mark];
+  const p = portfolio(fromCSV(toCSV(rows)));
+  assert.equal(p.total,144);
+  assert.equal(p.unrealized,24);
+  assert.equal(p.net,120);
+  assert.equal(p.modelTotal,0);
+  assert.equal(p.w.length,6);
+  assert.ok(Math.abs(p.twr - .2)<1e-10);
+  const mixed = portfolio([...rows,{...buy,quantity:-1,price:11},{...buy,id:"NVDA",quantity:1}]);
+  assert.equal(mixed.realized,4);
+  assert.equal(mixed.modelTotal,520);
+  assert.equal(mixed.total,608);
+  assert.equal(mixed.w[0],1);
+  for(const change of [{quantity:2},{fee:1},{id:"NVDA"},{price:0},{id:"USR:a,b"}])
+    assert.throws(()=>portfolio([buy,{...mark,...change}]));
+  assert.throws(()=>portfolio([mark]));
+});

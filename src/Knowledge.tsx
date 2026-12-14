@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "./services.js";
-import { catalog } from "./risk.js";
+import type { portfolio } from "./portfolio.js";
 type Listing = {
   id: string;
   ticker: string;
@@ -40,7 +40,7 @@ async function encode(file: File) {
     reader.readAsDataURL(file);
   });
 }
-export function Knowledge({ w }: { w: number[] }) {
+export function Knowledge({ p }: { p: ReturnType<typeof portfolio> }) {
   const [query, filter] = useState(""),
     [found, list] = useState<Listing[]>([]);
   const [active, select] = useState("NVDA");
@@ -51,13 +51,12 @@ export function Knowledge({ w }: { w: number[] }) {
   const [summary, report] = useState<Overview | null>(null);
   const [file, pick] = useState<File | null>(null);
   const [percent, scale] = useState(false);
-  const [basket, edit] = useState(
-    JSON.stringify(
-      Object.fromEntries(
-        catalog.flatMap((x, i) => (w[i] > 0 ? [[x.id, w[i]]] : [])),
-      ),
-    ),
-  );
+  const weights = Object.fromEntries(p.instruments.flatMap((x,i) => {
+    const weight = p.total ? p.values[i]/p.total : p.w[i];
+    return weight > 0 ? [[x.id, weight]] : [];
+  }));
+  const [basket, edit] = useState(JSON.stringify(weights));
+  const [useBook, applyBook] = useState(false);
   const [date, asOf] = useState("");
   async function run(fn: () => Promise<unknown>) {
     wait(true);
@@ -337,6 +336,10 @@ export function Knowledge({ w }: { w: number[] }) {
           )}
         </details>
         <h2>Ekspozycja przez fundusze</h2>
+        <p>{p.total ? "Bieżące wagi instrumentów bez gotówki, w tym własne wyceny." : "Przykładowy koszyk demo."} Data dotyczy składu funduszy.</p>
+        <button className="card full" onClick={() => {edit(JSON.stringify(weights)); report(null);}}>
+          Przywróć wagi {p.total ? "portfela" : "przykładu"}
+        </button>
         <label>
           Wagi według ID · suma 1
           <textarea
@@ -407,6 +410,10 @@ export function Knowledge({ w }: { w: number[] }) {
             Jedna waluta i ceny skorygowane. Format w docs/knowledge.md.
             Wczytanie poprawnego pliku zapisuje raport o podanej nazwie.
           </p>
+          {p.total > 0 && <label>
+            <input type="checkbox" checked={useBook} onChange={e => applyBook(e.target.checked)}/>
+            Użyj bieżących wag portfela zamiast wag pliku. Wymaga pełnego zestawu serii w PLN. Wynik pokazuje historyczne zachowanie obecnego koszyka.
+          </label>}
           <input
             type="file"
             aria-label="Macierz cen"
@@ -416,10 +423,12 @@ export function Knowledge({ w }: { w: number[] }) {
               if (f)
                 run(async () => {
                   if (f.size > 10000000) throw Error("Limit 10 MB");
-                  const x = await api(
-                    "knowledge/analyze",
-                    JSON.parse(await f.text()),
-                  );
+                  const input = JSON.parse(await f.text());
+                  if (useBook) {
+                    if (input.currency !== "PLN") throw Error("Przelicz wszystkie szeregi na PLN.");
+                    input.weights = weights;
+                  }
+                  const x = await api("knowledge/analyze", input);
                   return [
                     x.synthetic ? "Symulacja" : "Import użytkownika",
                     x.name,

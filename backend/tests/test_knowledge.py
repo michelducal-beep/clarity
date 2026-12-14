@@ -219,3 +219,15 @@ def test_nested_missing_depth():
     result = knowledge.expand({"0": .6, "unknown": .4}, funds, set(funds) | {"unknown"})
     assert result["unresolved"] == {"depth": .6, "missing": .4}
     assert result["coverage"] == 0
+
+
+def test_external_book_restoration_and_valuation(client):
+    buy = dict(id="SEC:789019:Nasdaq:MSFT", kind="trade", quantity=2, price=10,
+               currency="USD", fx=4, at="2025-02-01T00:00:00.000Z")
+    mark = dict(buy, kind="mark", quantity=1, price=15)
+    path = "/snapshots?book=External"
+    for rows in [[mark], [buy, dict(mark, quantity=2)], [dict(buy, id="USR:missing")]]:
+        assert client.post(path, json={"trades": rows}).status_code == 422
+    rows = [buy, mark, dict(buy, quantity=-1)]
+    assert client.post(path, json={"trades": rows}).is_success
+    assert client.get(path).json()["trades"] == rows
