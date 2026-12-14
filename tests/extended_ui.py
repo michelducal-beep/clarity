@@ -20,8 +20,10 @@ def ledger(page):
     page.evaluate("location.hash='notifications'")
     page.get_by_role("button", name="Oznacz wszystkie jako przeczytane").click()
     expect(page.locator("body")).to_contain_text("Nieprzeczytane · 0")
-    page.evaluate("location.hash='home';localStorage.clear()")
+    page.evaluate("localStorage.clear()")
+    page.goto(page.url.split("#")[0]+"#home")
     page.reload()
+    page.locator("section[data-page=home]").wait_for()
 
 
 def knowledge(page):

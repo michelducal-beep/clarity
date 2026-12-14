@@ -4,7 +4,7 @@ import { Center } from "./Center";
 import { Quant, Future } from "./Quant";
 import { Research } from "./Research";
 import sec from "../backend/sec.json";
-import { useState, useEffect, useMemo, ReactNode } from "react";
+import { useState, useLayoutEffect, useMemo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   beta,
@@ -1075,7 +1075,7 @@ function App() {
       return null;
     }
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const change = () => {
       route(location.hash.slice(1) || "home");
       warn("");

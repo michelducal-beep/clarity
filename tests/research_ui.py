@@ -12,4 +12,5 @@ def check_research(page):
     expect(page.get_by_role("button", name="Eksportuj raport JSON")).to_be_enabled()
     page.locator("select[name=horizon]").select_option("1")
     expect(page.get_by_text("Kroczący", exact=True)).to_have_count(0)
-    page.evaluate("location.hash='home'")
+    page.locator("nav").get_by_role("button",name="Start",exact=True).click()
+    page.locator("section[data-page=home]").wait_for()

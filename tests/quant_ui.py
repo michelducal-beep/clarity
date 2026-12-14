@@ -2,7 +2,7 @@ from playwright.sync_api import expect
 
 
 def check_quant(page):
-    page.evaluate("location.hash='analysis'")
+    page.locator("nav").get_by_role("button",name="Analiza",exact=True).click()
     page.get_by_text("Clarity Diversification Score", exact=True).wait_for()
     page.get_by_text("Składniki i wagi", exact=True).click()
     page.get_by_role("slider", name="Kapitał i ryzyko").fill("60")
@@ -20,4 +20,5 @@ def check_quant(page):
     ).click()
     expect(page.locator("body")).to_contain_text("Wyczerpanie środków")
     expect(page.locator("body")).to_contain_text("500 wspólnych")
-    page.evaluate("location.hash='home'")
+    page.locator("nav").get_by_role("button",name="Start",exact=True).click()
+    page.locator("section[data-page=home]").wait_for()
