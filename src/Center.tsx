@@ -24,6 +24,8 @@ const uses: Record<string, string> = {
   ECB: "Komunikaty EBC",
   Fed: "Polityka pieniężna",
   FRED: "Stopa DFF",
+  OpenFIGI: "Mapowanie ISIN na FIGI",
+  "State Street": "Arkusz składu SPY",
   GLEIF: "Identyfikatory podmiotów",
 };
 export function Center() {
@@ -89,6 +91,11 @@ export function Center() {
                     : "Bez testu"}
           </summary>
           <p>{uses[x.name]}</p>
+          <p>Dostęp · {!x.configured ? "wymaga konfiguracji"
+            : x.http === 401 || x.http === 403 ? "odmowa dostępu"
+            : x.error ? "niepotwierdzony"
+            : x.validated ? "potwierdzony dla testowanego zapytania"
+            : "jeszcze nie sprawdzono"}</p>
           <small>
             {x.variable
               ? "Ustaw " +
@@ -107,7 +114,7 @@ export function Center() {
             HTTP · {x.http ?? "—"} · pozostały limit · {x.remaining ?? "—"}
           </p>
           <p>
-            Zapytania GET · {x.calls ?? 0} · z pamięci · {x.hits ?? 0}
+            Zapytania · {x.calls ?? 0} · z pamięci · {x.hits ?? 0}
           </p>
           {x.error && <p className="red">{x.error}</p>}
           {x.configured && (

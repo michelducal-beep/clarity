@@ -40,6 +40,12 @@ python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 
 ## Przekazanie
 
+- [Stan modułów i punkt wznowienia](TASK_STATUS.md)
+- [Instalacja, diagnostyka, kopie i aktualizacja](docs/setup.md)
+- [Czynności właściciela](FINAL_INTEGRATION_CHECKLIST.md)
+- [Księga i rentowność](docs/portfolio.md) · [Katalog i ETF](docs/knowledge.md)
+- [Ryzyko i symulacje](docs/quant.md) · [Research Lab](docs/research.md) · [Wpływ](docs/news.md)
+
 - [Integracje, pola konfiguracji i importy](docs/integrations.md)
 - [Metody, ograniczenia i testy](docs/roadmap.md)
 - [PWA, iPhone i wersja statyczna](docs/frontend.md)

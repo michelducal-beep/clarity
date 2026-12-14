@@ -248,18 +248,7 @@ async def enrich(key: str, source: Literal["sec", "gleif", "openfigi"]):
             if not item.get("isin"):
                 raise HTTPException(422, "ISIN required")
             url = "https://api.openfigi.com/v3/mapping"
-            lookup = ("figi", item["isin"])
-            if lookup not in providers.cache:
-                async with httpx.AsyncClient(timeout=12) as client:
-                    res = await client.post(
-                        url, json=[{"idType": "ID_ISIN", "idValue": item["isin"]}]
-                    )
-                    res.raise_for_status()
-                    payload = res.json()[0]
-                    if "error" in payload:
-                        raise ValueError()
-                    providers.cache[lookup] = payload.get("data", [])[:20]
-            candidates = providers.cache[lookup]
+            candidates = await figi_candidates(item["isin"])
     except (
         ValueError,
         TypeError,
@@ -878,3 +867,32 @@ def parse_spy(blob):
 async def spy():
     blob = await providers.fetch(SPY_SOURCE, {}, raw=True)
     return parse_spy(blob)
+
+async def figi_candidates(isin):
+    from transport import events, record, charge
+    key = ("figi", isin)
+    name = "OpenFIGI"
+    if key in providers.cache:
+        events[name]["hits"] = events[name].get("hits", 0) + 1
+        return providers.cache[key]
+    charge(name)
+    try:
+        async with httpx.AsyncClient(timeout=12) as client:
+            response = await client.post(
+                "https://api.openfigi.com/v3/mapping",
+                json=[{"idType": "ID_ISIN", "idValue": isin}],
+            )
+            events[name]["http"] = response.status_code
+            response.raise_for_status()
+            payload = response.json()[0]
+            rows = payload.get("data", [])
+            if "error" in payload or not isinstance(rows, list) or not all(
+                isinstance(row, dict) and row.get("figi") for row in rows
+            ):
+                raise ValueError()
+    except (httpx.HTTPError, ValueError, IndexError, KeyError, TypeError, AttributeError):
+        record(name, "Niepoprawna odpowiedź OpenFIGI")
+        raise providers.IntegrationUnavailable("Invalid mapping") from None
+    providers.cache[key] = rows[:20]
+    record(name)
+    return providers.cache[key]

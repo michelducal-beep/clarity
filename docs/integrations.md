@@ -6,7 +6,7 @@ Po zmianie ustawień uruchom ponownie proces Uvicorn lub wykonaj `docker compose
 
 | Pole w backend/.env | Miejsce i zakres |
 |---|---|
-| CLARITY_TOKEN | Jedyny token wklejany do interfejsu w sekcji ⓘ. Minimum 32 znaki. Jeden użytkownik, jedna wspólna historia kopii. |
+| CLARITY_TOKEN | Jedyny token wklejany do interfejsu w sekcji ⓘ. Minimum 32 znaki. Jeden użytkownik, wspólny dostęp do historii wszystkich ksiąg. |
 | POSTGRES_PASSWORD | Generowane lokalnie. Baza Compose działa tylko w sieci kontenerów. |
 | DATABASE_URL | Zostaw puste dla SQLite poza Dockerem. Compose ustawia adres automatycznie. |
 | EODHD_API_KEY | Analiza → Historia EODHD. Wymaga dostępu do serii instrumentów i USDPLN.FOREX lub EURPLN.FOREX. Mapowanie w backend/registry.json. |
@@ -31,7 +31,7 @@ W **ⓘ → Import danych badawczych** wybierz typ i plik JSON do 10 MB. Poniżs
 
 ### Relacje aktywów
 
-Lista dla `POST /graph`. Pole source może oznaczać ticker lub frazę występującą w nagłówku, w tym nazwę branży, regionu, waluty, kontrahenta lub czynnika makro. Target to jeden z sześciu instrumentów. Klucz składa się ze źródła, celu, relacji i chwili obserwacji.
+Lista dla `POST /graph`. Pole source może oznaczać ticker lub frazę występującą w nagłówku, w tym nazwę branży, regionu, waluty, kontrahenta lub czynnika makro. Do analizy portfela demo użyj jako celu jednego z sześciu instrumentów. Klucz składa się ze źródła, celu, relacji i chwili obserwacji.
 
 ```json
 [{"source":"nazwa czynnika","target":"SPY","relationship":"opis ekspozycji","evidence":"adres i fragment dokumentu","observed_at":"2025-01-10T12:00:00Z","verified":false}]
@@ -39,7 +39,7 @@ Lista dla `POST /graph`. Pole source może oznaczać ticker lub frazę występuj
 
 ### Skład ETF
 
-Jeden obiekt na fundusz dla `POST /holdings`. Wymagana pełna suma wag 1. Stosuj te same identyfikatory dla wspólnych pozycji, a dla aktywów demonstracyjnych ich ticker. Aby sprawdzić pokrycie, wczytaj osobno SPY i VWCE na tę samą datę UTC. Przy analizie nagłówka liczy się ostatni skład dostępny przed publikacją. Do aktualizacji użyj identycznego oznaczenia chwili.
+Jeden obiekt na fundusz dla `POST /holdings`. Suma wag do 1. Nieznaną część pozostaw bez przypisania. Stosuj te same identyfikatory dla wspólnych pozycji, a dla aktywów demonstracyjnych ich ticker. Aby sprawdzić pokrycie, wczytaj osobno SPY i VWCE na tę samą datę UTC. Przy analizie nagłówka liczy się ostatni skład dostępny przed publikacją. Do aktualizacji użyj identycznego oznaczenia chwili.
 
 ```json
 {"fund":"SPY","weights":{"AAPL":0.4,"NVDA":0.6},"evidence":"źródło pełnego składu","observed_at":"2025-01-10T12:00:00Z","verified":false}

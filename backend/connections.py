@@ -23,6 +23,8 @@ fields = {
     "Fed": "",
     "ECB": "",
     "GLEIF": "",
+    "OpenFIGI": "",
+    "State Street": "",
 }
 lock = asyncio.Lock()
 
@@ -73,6 +75,13 @@ async def validate(name):
                 raise ValueError()
     elif name == "FRED":
         return str((await p.fred())["date"])
+    elif name == "State Street":
+        from knowledge import spy
+        return (await spy())["report_date"].isoformat()
+    elif name == "OpenFIGI":
+        from knowledge import figi_candidates
+        if not await figi_candidates("US0378331005"):
+            raise ValueError()
     elif name == "GLEIF":
         doc = await p.fetch(
             "https://api.gleif.org/api/v1/lei-records", {"page[size]": 1}

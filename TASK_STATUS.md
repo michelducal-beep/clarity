@@ -1,7 +1,25 @@
-# Clarity · stan sesji
+# Clarity Demo · stan na 14 grudnia 2026
 
-Gałąź develop, bez merge lub wdrożenia. Punktem odniesienia był 9b628a1. Zabezpieczenia prywatnego serwera dodano w b8479c6.
+**Prywatne demo do integracji i odbioru.** Gałąź develop. Bez połączenia z main, publikacji aplikacji i zakupów. Nie potwierdzono pełnego kryterium Integration Ready dla wszystkich wymagań. Gotowość poszczególnych funkcji poniżej.
 
-Włączono rozszerzone obliczenia ryzyka, symulacje, wielowalutowy rejestr portfeli, graf, katalog, importy, zaplecze wiadomości, Research Lab i diagnostykę. Testy lokalne objęły 65 przypadków Pythona, 15 Node i 6 scenariuszy przeglądarkowych. Trwają prace nad interfejsem grafu, alertami, testami integracji, CI i dokumentacją. Nie oznaczać jako zakończone przed sprawdzeniem ostatniego commitu.
+| Zakres | Stan i granica |
+|---|---|
+| 1–5 audyt i architektura | [Raport](docs/roadmap.md) oraz [pełna lista zmienionych plików](https://github.com/michelducal-beep/clarity/compare/9b628a1...develop) |
+| 6–7, 10 rejestr, graf i ETF | Działają identyfikatory, własne aktywa badawcze, datowane relacje, profile, import i ekspozycje. Rozwinięcie funduszy jest jednopoziomowe. SPY sprawdzono na rzeczywistym pliku, VWCE wymaga dostarczenia składu. [Formaty](docs/knowledge.md) |
+| 8–9, 16–17 ryzyko, dywersyfikacja i symulatory | Działają obliczenia offline i API, porównania, wrażliwość i symulacje przepływów. [Metoda](docs/quant.md). Wyniki syntetyczne bez kalibracji rynkowej |
+| 11–13 wiadomości, AI i wpływ | Pobieranie, harmonogram, reguły, cytaty i powiązania z portfelem. Testy AI z atrapami. Wymagany rzeczywisty model i próba jakości. [Ograniczenia](docs/news.md) |
+| 14–15 zdarzenia i Research Lab | [Import, analogie i badanie kroczące](docs/research.md). Brak niezależnej walidacji na licencjonowanej historii. Przy braku podstaw nie określamy prawdopodobieństwa kierunku |
+| 18 portfele | Wiele ksiąg, gotówka, dywidendy, prowizje, waluty, TWR, MWR, CSV i ręczne kopie. [Metoda](docs/portfolio.md). Transakcje w sześciu instrumentach demo, własne szeregi analizowane oddzielnie |
+| 19 powiadomienia | Wewnętrzne alerty i preferencje działają lokalnie. Web Push obejmuje adapter connectPush w src/services.js i odbiór w service workerze. Brak usługi nadawczej i subskrypcji na fizycznym telefonie |
+| 20, 24 PWA | Offline i sześć konfiguracji Playwright. [Odbiór iOS](docs/frontend.md) i ręczna ocena dostępności pozostają otwarte |
+| 21–23 integracje i instalacja | Centrum dla 12 usług, test zbiorczy, kalkulator kosztu, wspólne skrypty dla powłoki i PowerShell. Windows i macOS nie były uruchamiane natywnie. [Start i diagnostyka](docs/setup.md) |
+| 25–29 baza, bezpieczeństwo i CI | Migracje v2, rewizje, retencja, kopie, testy, artefakty i pomiary. Jednoosobowy dostęp, brak izolacji kont. Porównanie zrzutów jest ręczne |
+| 30–33 przekazanie | [Zadania właściciela](FINAL_INTEGRATION_CHECKLIST.md), [instrukcja](README.md), [API](backend/README.md), [pomiary i licencje](docs/roadmap.md) |
 
-Kolejny etap obejmuje obsługę składu State Street, panel grafu, reguły alertów, plik zależności Linux Python 3.12, audyty i pomiary. Kontrola pierwszego etapu https://github.com/michelducal-beep/clarity/actions/runs/49310189867 przeszła. Lokalnie 73 testy Python i 17 Node. Przed przekazaniem wymagane sprawdzenie pełnej rozszerzonej kontroli CI.
+## Historia i wznowienie
+
+1. b8479c6 ograniczył dostęp i wielkość żądań. 1304e09 połączył główne moduły i instalację. [CI](https://github.com/michelducal-beep/clarity/actions/runs/49310189867).
+2. 1ee3851 dodał interfejsy grafu, ETF, alerty i rozszerzony CI. Po błędzie WebKit, 33e070b poprawił nawigację. [Zielona kontrola z odtworzeniem PostgreSQL](https://github.com/michelducal-beep/clarity/actions/runs/49312501104).
+3. Zmiana zawierająca ten dokument dodaje kontrast formularzy, kontrolę stylów i testy dwóch kolejnych usług. Lokalnie 74 testy Python, 17 Node, TypeScript, wybrane reguły Ruff i build. [Sprawdź przebieg dla bieżącego SHA](https://github.com/michelducal-beep/clarity/actions/workflows/checks.yml?query=branch%3Adevelop). Artefakty Clarity-PWA i Clarity-QA mają retencję 14 dni.
+4. Wznów od `git status -sb`, `git log -5 --oneline` i `python setup_demo.py doctor`. Przy nowej instalacji najpierw użyj setup. Powtórz procedurę z raportu na osobnej bazie. Sprawdź najpierw integracje bez kluczy, potem dostępne źródła prywatne. Nie oznaczaj danych jako zweryfikowane bez potwierdzenia pochodzenia i czasu dostępności.
+5. Przy dalszym rozwoju priorytetem jest ujednolicenie rejestru badawczego i księgi z wersjonowanymi cenami, rozszerzenie wielopoziomowych składów z kontrolą cykli i porównanie obrazów ze wzorcem zatwierdzonym na iOS. To zadania programistyczne. Odbiór modelu i walidacja wyników wymagają docelowych danych. Nie podłączaj automatycznie płatnych usług.

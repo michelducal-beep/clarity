@@ -172,3 +172,30 @@ def test_issuer_fixture(client):
     result = knowledge.parse_spy(file.getvalue())
     assert result["coverage"] == 0.99 and result["weights"]["CASH:USD"] == 0.01
     assert result["verified"] is False
+
+
+def test_reference_probes(client, monkeypatch):
+    original = httpx.AsyncClient
+    calls = []
+    providers.cache.clear()
+
+    def handler(req):
+        calls.append(req.url.host)
+        return httpx.Response(200, json=[{"data": [{"figi": "example"}]}])
+
+    monkeypatch.setattr(
+        httpx, "AsyncClient",
+        lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+    )
+    for _ in range(2):
+        data = client.post("/integrations/test/OpenFIGI").json()
+        assert next(row for row in data if row["name"] == "OpenFIGI")["validated"]
+    assert calls == ["api.openfigi.com"]
+    providers.cache.clear()
+
+    async def missing():
+        raise ValueError()
+
+    monkeypatch.setattr(knowledge, "spy", missing)
+    data = client.post("/integrations/test/State%20Street").json()
+    assert next(row for row in data if row["name"] == "State Street")["validated"] is False

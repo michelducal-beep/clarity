@@ -121,6 +121,11 @@ def check(engine, width):
         page.evaluate("window.scrollTo(0,0)")
         if route=="home":has("Dywersyfikacja")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), route
+        assert page.locator("select:visible").evaluate_all("""nodes => nodes.every(node => {
+            const style = getComputedStyle(node);
+            return style.appearance === "none" && style.backgroundColor === "rgb(16, 24, 38)"
+                && style.color !== style.backgroundColor;
+        })"""), route
         if width == 390 and route != "info" and os.getenv("CLARITY_SHOTS"):
             folder = Path(os.environ["CLARITY_SHOTS"])
             folder.mkdir(parents=True, exist_ok=True)

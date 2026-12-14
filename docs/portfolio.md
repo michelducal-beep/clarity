@@ -1,0 +1,8 @@
+# Portfele i wyniki
+
+Wybierz portfel, zaksięguj wpłatę i kup instrument. Wybierz finansowanie z gotówki, żeby ograniczyć dostępne środki. Opcja automatyczna dopisuje brakującą wpłatę. W historii sprawdź saldo po operacji. Dla wpłaty lub wypłaty w trakcie inwestycji podaj wartość całego portfela wraz z gotówką **przed** przepływem. Wyeksportuj CSV przed importem. Zachowaj nagłówek i format dat z eksportu, testuj w osobnym portfelu. Kopię na serwerze zapisuj oddzielnie dla każdej księgi.
+
+- Kwota transakcji to (cena × ilość ze znakiem + prowizja) × kurs do PLN. Sprzedaż rozlicza proporcjonalną część średniego kosztu. Dywidenda netto zasila saldo. PLN ma kurs 1, USD i EUR wymagają kursu. Brak krótkiej sprzedaży, kredytu, rozliczeń podatkowych i automatycznego uzgadniania z brokerem.
+- TWR mnoży ilorazy wartości przed kolejnym przepływem do wartości tuż po poprzednim. Uwzględnia końcową wycenę i odejmuje 1. Brak wymaganej wyceny lub datowania wyłącza wynik. Wpłata 100, wzrost do 110, wpłata 90 i końcowe 220 dają 1,10 × 1,10 − 1 = 21%.
+- MWR to roczny XIRR przy roku 365 dni. Wpłaty mają znak ujemny, wypłaty i wycena końcowa dodatni. Po agregacji dni algorytm wymaga jednoznacznego przejścia od ujemnych do dodatnich przepływów i pierwiastka w zakresie wyszukiwania. Brak wyniku nie oznacza zera.
+- Bieżące wartości korzystają z demonstracyjnych cen katalogu. Wagi analityczne dotyczą zainwestowanej części bez gotówki. Po zamknięciu pozycji ekran ryzyka może pokazać portfel przykładowy. Wykres modelowy stosuje stałe wagi do syntetycznej historii i nie odtwarza rzeczywistej wartości rachunku.
