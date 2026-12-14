@@ -1,4 +1,9 @@
-# Research API
+# Clarity API
 
-Run from backend: `pip install -r requirements.txt` then `uvicorn main:app --reload`.
-POST /risk accepts long-only normalized weights and aligned daily decimal returns (rows dates, columns assets). Caller must align dates, currencies and corporate actions. Sample covariance baseline only; not yet connected to frontend or providers. No authentication; local research only.
+Uruchomienie i konfiguracja są opisane w [README](../README.md) oraz [instrukcji integracji](../docs/integrations.md). Schemat OpenAPI po uruchomieniu jest dostępny pod http://127.0.0.1:8000/openapi.json.
+
+- `GET /health` i analizy obliczeniowe `POST /risk`, `/risk/advanced`, `/simulate`, `/future`, `/demo/risk` oraz `GET /studies/{index}` działają lokalnie bez tokenu. Podawaj dzienne zwroty dziesiętne w wierszach i aktywa w kolumnach. `/simulate` przyjmuje dodatkową serię nowego instrumentu. Symulator przeglądarkowy agreguje także istniejące pozycje.
+- Pozostałe trasy danych wymagają nagłówka `Authorization: Bearer <CLARITY_TOKEN>`. Kontrola dostępu jest wspólna dla jednej osoby. Serwer nie obsługuje publicznej rejestracji.
+- `store.py` tworzy idempotentnie tabele snapshots i archive przy pierwszym użyciu. Starszy schema.sql pozostaje szkieletem relacyjnym dla nowego wolumenu PostgreSQL. Obecne API zapisuje dokumenty w archive i nie przenosi automatycznie danych z tabel szkieletu.
+- `pipeline.py` odpowiada za wspólne daty, waluty, deduplikację i graf. `evidence.py` przyjmuje materiały badawcze. `providers.py` odpowiada za zapytania zewnętrzne, cache odpowiedzi GET przez pięć minut, limit trzech równoległych zapytań GET i maksymalnie trzy próby dla błędów przejściowych. Limity planu u dostawcy nadal obowiązują.
+- `tests/test_api.py` zawiera przykłady kontraktów i oczekiwanych odmów. Testy nie potrzebują kluczy zewnętrznych.

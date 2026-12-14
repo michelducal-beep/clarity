@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, AwareDatetime
 from providers import assets, ecb, fred
-from pipeline import feed
+from pipeline import ingest, feed
 from impact import historical_analogues
 import store
 
@@ -120,3 +120,16 @@ async def headlines(req: Allocation):
 @router.get("/fred")
 async def rate():
     return await fred()
+
+
+@router.post("/notifications")
+def notifications(req: Allocation):
+    if abs(sum(req.weights) - 1) > 1e-8:
+        raise HTTPException(422)
+    rows = [dict(r, published_at=r["published"]) for r in store.records("news")]
+    items = ingest(rows, req.weights, store.records("edges"), store.records("holdings"))
+    return sorted(
+        (x for x in items.values() if x["share"] > 0),
+        key=lambda x: datetime.fromisoformat(x["published"]),
+        reverse=True,
+    )[:30]

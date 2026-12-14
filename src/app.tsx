@@ -775,63 +775,85 @@ function EventView({ p, index }: Props & { index: number }) {
     </>
   );
 }
-function News({ p }: Props) {
+type Headline = {
+  title: string;
+  source: string;
+  url: string;
+  published: string;
+  share: number;
+  score: number;
+  evidence: Record<
+    string,
+    { kind: string; evidence: string; fraction?: number }
+  >;
+};
+function News({ p, alerts = false }: Props & { alerts?: boolean }) {
   const [article, write] = useState("");
+  const [items, show] = useState<Headline[]>([]);
   return (
     <>
       <Feed p={p} />
-      <h2>Wiadomości zewnętrzne</h2>
-      {["feed", "ecb"].map((source) => (
+      <h2>
+        {alerts ? "Archiwum · powiązane wiadomości" : "Wiadomości zewnętrzne"}
+      </h2>
+      {(alerts ? ["notifications"] : ["feed", "ecb"]).map((source) => (
         <Action
           key={source}
           name={
-            "Pobierz wiadomości · " + (source === "feed" ? "Marketaux" : "ECB")
+            source === "notifications"
+              ? "Pokaż powiadomienia z serwera"
+              : "Pobierz wiadomości · " +
+                (source === "feed" ? "Marketaux" : "ECB")
           }
           run={async () => {
             const x = await api(source, { weights: p.w });
-            if (!x.length) return "Brak wiadomości";
-            write(x[0].title);
-            return x
-              .map(
-                (a: {
-                  title: string;
-                  source: string;
-                  published: string;
-                  assets: string[];
-                  share: number;
-                  score: number;
-                  url: string;
-                  evidence: Record<string, { kind: string; evidence: string }>;
-                }) =>
-                  a.title +
-                  "\n" +
-                  a.source +
-                  " · " +
-                  a.published +
-                  "\n" +
-                  (a.assets.length
-                    ? a.assets.join(", ") +
-                      " · ekspozycja " +
-                      pct(a.share) +
-                      " · " +
-                      a.score +
-                      "/100" +
-                      Object.entries(a.evidence)
-                        .map(
-                          ([id, e]) =>
-                            "\n" +
-                            id +
-                            " · " +
-                            (e.kind === "direct" ? "wzmianka" : e.evidence),
-                        )
-                        .join("")
-                    : "Brak powiązań") +
-                  "\n" +
-                  a.url,
-              )
-              .join("\n\n");
+            show(x);
+            return x.length ? "" : "Brak wiadomości";
           }}
         />
+      ))}
+      {!!items.length && (
+        <p className="muted">
+          Znaczenie uwzględnia wagi pozycji. Dla połączeń pośrednich stosujemy
+          połowę wagi i znany udział w funduszu. Brak prognozy kierunku.
+        </p>
+      )}
+      {items.map((a, i) => (
+        <article key={i} className="card scenario">
+          <small>
+            {a.source} · {new Date(a.published).toLocaleString("pl")}
+          </small>
+          <h2>{a.title}</h2>
+          {Object.keys(a.evidence).length ? (
+            <>
+              <p>
+                Powiązane pozycje · {pct(a.share)} · {a.score}/100
+              </p>
+              {Object.entries(a.evidence).map(([id, e]) => (
+                <p key={id}>
+                  {id} · {e.kind === "direct" ? "wzmianka" : e.evidence}
+                  {e.fraction != null ? " · udział " + pct(e.fraction) : ""}
+                </p>
+              ))}
+            </>
+          ) : (
+            <p>Brak potwierdzonych powiązań</p>
+          )}
+          {/^https:\/\//i.test(a.url) && (
+            <a target="_blank" rel="noopener noreferrer" href={a.url}>
+              Źródło ↗
+            </a>
+          )}
+          <button
+            className="full"
+            onClick={() => {
+              write(a.title);
+              document.querySelector("textarea")?.focus();
+            }}
+          >
+            Przenieś do analizy lokalnej ↓
+          </button>
+        </article>
       ))}
       <Action
         name="Stopa efektywna Fed · FRED"
@@ -844,7 +866,7 @@ function News({ p }: Props) {
         Tekst do analizy lokalnej
         <textarea
           maxLength={16000}
-          placeholder="Wklej treść lub pobierz pierwszy nagłówek"
+          placeholder="Wklej treść lub wybierz nagłówek"
           value={article}
           onChange={(e) => write(e.target.value)}
         />
@@ -868,6 +890,57 @@ function News({ p }: Props) {
         }}
       />
     </>
+  );
+}
+function ImportData() {
+  const [path, choose] = useState("graph");
+  const [file, select] = useState<File | null>(null);
+  return (
+    <details>
+      <summary>Import danych badawczych</summary>
+      <p>
+        Wybierz zweryfikowany plik JSON zgodny z docs/integrations.md. Import
+        aktualizuje rekordy o tych samych identyfikatorach.
+      </p>
+      <label>
+        Typ danych
+        <select
+          value={path}
+          onChange={(e) => {
+            choose(e.target.value);
+            select(null);
+          }}
+        >
+          <option value="graph">Relacje aktywów</option>
+          <option value="holdings">Skład ETF</option>
+          <option value="outcomes">Wyniki wydarzeń</option>
+        </select>
+      </label>
+      <input
+        key={path}
+        aria-label="Plik danych"
+        type="file"
+        accept=".json,application/json"
+        onChange={(e) => select(e.target.files?.[0] ?? null)}
+      />
+      <Action
+        key={path + (file?.name ?? "")}
+        name="Importuj do bazy"
+        run={async () => {
+          if (!file || file.size > 10000000) return "Wybierz plik do 10 MB.";
+          let payload;
+          try {
+            payload = JSON.parse(await file.text());
+          } catch {
+            return "Niepoprawny JSON";
+          }
+          if (!payload || typeof payload !== "object")
+            return "Sprawdź strukturę pliku";
+          const x = await api(path, payload);
+          return "Zapisano rekordów: " + x.stored;
+        }}
+      />
+    </details>
   );
 }
 function Settings() {
@@ -931,6 +1004,7 @@ function Settings() {
           );
         }}
       />
+      <ImportData />
       <p>
         Ceny z integracji wyświetlane są osobno. Nie zastępują cen
         demonstracyjnych.
@@ -985,7 +1059,7 @@ function App() {
     analysis: ["Analiza", <Analyze p={p} />],
     sim: ["Symulator", <Sim p={p} />],
     impact: ["Wpływ", <News p={p} />],
-    notifications: ["Powiadomienia", <Feed p={p} />],
+    notifications: ["Powiadomienia", <News p={p} alerts />],
     info: ["Integracje", <Settings />],
   };
   events.forEach(

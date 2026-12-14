@@ -5,6 +5,12 @@ import os, threading, socket, sys, time, uvicorn
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+import tempfile, secrets
+
+scratch = tempfile.TemporaryDirectory()
+os.environ["CLARITY_DB"] = str(Path(scratch.name) / "test.sqlite3")
+os.environ["CLARITY_TOKEN"] = secrets.token_urlsafe(32)
+os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", "")
 from main import app
 
 
@@ -65,6 +71,16 @@ def check(engine, width):
     page.get_by_label("Token prywatnego API").fill(os.environ["CLARITY_TOKEN"])
     click("Sprawdź połączenie")
     has("Serwer działa")
+    page.get_by_text("Import danych badawczych").click()
+    page.get_by_label("Plik danych").set_input_files(
+        {
+            "name": "test.json",
+            "mimeType": "application/json",
+            "buffer": b'[{"source":"NVDA","target":"SPY","verified":true,"relationship":"test","observed_at":"2024-01-01T10:00:00Z","evidence":"fixture"}]',
+        }
+    )
+    click("Importuj do bazy")
+    has("Zapisano rekord")
     click("Portfel")
     click("Zapisz kopię na serwerze")
     has("Kopia nr")

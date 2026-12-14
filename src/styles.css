@@ -393,3 +393,11 @@ th {
     font-size: 19px;
   }
 }
+a {
+  color: #adbcff;
+}
+summary {
+  padding: 12px 0;
+  color: #b5c3ff;
+  cursor: pointer;
+}

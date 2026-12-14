@@ -196,3 +196,73 @@ def test_fx_valuation(client, monkeypatch):
         "/research", json=dict(assets=["SPY", "GLD"], weights=[0.5, 0.5], units=[3, 1])
     ).json()
     assert x["valuation"] == 1600 and x["weights"] == [0.75, 0.25]
+
+
+def test_archived_notifications(client, monkeypatch):
+    async def news():
+        return {
+            "data": [dict(title="NVDA reports", published_at="2025-01-01T00:00:00Z")]
+        }
+
+    monkeypatch.setattr(pipeline, "news", news)
+    body = {"weights": [0, 1, 0, 0, 0, 0]}
+    client.post("/feed", json=body)
+    assert client.post("/notifications", json=body).json() == []
+    for year, w in [(2024, 0.2), (2026, 0.6)]:
+        client.post(
+            "/holdings",
+            json=dict(
+                fund="SPY",
+                observed_at=f"{year}-01-01T00:00:00Z",
+                verified=True,
+                evidence="test data",
+                weights={"NVDA": w, "AAPL": 1 - w},
+            ),
+        )
+    assert client.post("/notifications", json=body).json()[0]["score"] == 10
+
+
+def test_ollama_transport(client, monkeypatch):
+    import httpx, json, providers
+
+    original = httpx.AsyncClient
+    monkeypatch.setenv("OLLAMA_MODEL", "fixture")
+    monkeypatch.setenv("OLLAMA_URL", "http://127.0.0.1:11434")
+    store.archive(
+        "news",
+        {"1": {"title": "NVDA reports prior quarter", "published": "2024-01-01"}},
+    )
+
+    def respond(request):
+        body = json.loads(request.content)
+        assert request.url.path == "/api/chat" and body["model"] == "fixture"
+        assert json.loads(body["messages"][1]["content"])["context"] == [
+            "NVDA reports prior quarter"
+        ]
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        dict(
+                            summary="Test",
+                            event_type="report",
+                            mentioned_assets=["NVDA"],
+                            evidence="NVDA",
+                        )
+                    )
+                }
+            },
+        )
+
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **kw: original(transport=httpx.MockTransport(respond), **kw),
+    )
+    assert (
+        client.post("/news/extract", json={"text": "NVDA reports revenue"}).json()[
+            "status"
+        ]
+        == "unverified_extraction"
+    )

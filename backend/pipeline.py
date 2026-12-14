@@ -93,7 +93,10 @@ def mentions(text):
     ]
 
 
-def ingest(rows, weights, edges):
+def ingest(rows, weights, edges, compositions=()):
+    history = sorted(
+        compositions, key=lambda row: datetime.fromisoformat(row["observed_at"])
+    )
     unique = {}
     for row in rows:
         try:
@@ -119,10 +122,30 @@ def ingest(rows, weights, edges):
                 ],
             )
             links = {k: v for k, v in links.items() if k in assets}
+            current = {
+                r["fund"]: r
+                for r in history
+                if datetime.fromisoformat(r["observed_at"]) <= published
+            }
+            for fund, record in current.items():
+                names = [s for s in direct if s in record["weights"]]
+                if names and fund not in links:
+                    links[fund] = {
+                        "kind": "indirect",
+                        "relationship": "holdings",
+                        "evidence": record["evidence"],
+                        "observed_at": record["observed_at"],
+                        "fraction": sum(record["weights"][s] for s in names),
+                    }
             symbols = list(links)
             share = sum(w for w, s in zip(weights, assets) if s in links)
             score = sum(
-                w * (1 if links[s]["kind"] == "direct" else 0.5)
+                w
+                * (
+                    1
+                    if links[s]["kind"] == "direct"
+                    else 0.5 * links[s].get("fraction", 1)
+                )
                 for w, s in zip(weights, assets)
                 if s in links
             )
@@ -155,7 +178,7 @@ async def feed(weights, rows=None):
     raw = await news() if rows is None else {"data": rows}
     if not isinstance(raw, dict) or not isinstance(raw.get("data"), list):
         raise IntegrationUnavailable("Invalid news")
-    items = ingest(raw["data"], weights, records("edges"))
+    items = ingest(raw["data"], weights, records("edges"), records("holdings"))
     archive(
         "news",
         {
