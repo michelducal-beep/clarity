@@ -1,3 +1,4 @@
+import {BacktestPaths} from "./Stories"
 import { useState } from "react";
 import { api } from "./services.js";
 type Metrics = {
@@ -157,7 +158,7 @@ export function Research() {
       </form>
       <p role="status">{message}</p>
       {result && (
-        <div aria-live="polite">
+        <div aria-live="polite"><BacktestPaths data={result}/>
           <h2>
             {result.source === "synthetic"
               ? "Dane syntetyczne"

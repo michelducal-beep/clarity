@@ -1,5 +1,7 @@
 # Clarity Demo
 
+
+[Przebudowa interfejsu i zrzuty przed i po](docs/DESIGN.md)
 Prywatna aplikacja PWA do analizy portfela. Gałąź `develop`. Ceny i scenariusze na głównych ekranach są syntetyczne. Wyniki opisują założenia modelu i nie stanowią rekomendacji.
 
 ## Uruchomienie na komputerze

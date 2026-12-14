@@ -27,3 +27,7 @@
 ## Kontynuacja po 2a8eb2f
 
 Dołączono identyfikator kompilacji PWA, kontrolę zgodności z serwerem i diagnostykę w Compose. Analiza Ollama używa daty publikacji i klucza cache uwzględniającego kontekst. Testy korzystają z lokalnych odpowiedzi kontrolnych. Pozostaje odbiór modelu i integracji właściciela według checklisty. Wersję porównaj w ⓘ z SHA przebiegu Actions. Wcześniejsze artefakty nie aktualizują się automatycznie.
+
+## Przebudowa interfejsu po 44ed4fc
+
+[Widoki przed i po, sposób działania i ograniczenia](docs/DESIGN.md). Dodano pięć pozycji nawigacji, wizualizacje portfela i ryzyka, profile, kwoty USD, analizę dopłat, jakościowe scenariusze i wskaźnik stresu. Zachowano wcześniejsze prywatne trasy Intelligence. Stan testów po zmianie obejmuje 78 przypadków Python, 20 Node oraz 8 konfiguracji przeglądarkowych. Aktualny przebieg na develop sprawdź w Actions. Dane z rynku, model lokalny i iOS nadal wymagają osobnego odbioru.

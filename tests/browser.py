@@ -56,6 +56,22 @@ def check(engine, width):
         check_quant(page)
         check_research(page)
         has("Dywersyfikacja")
+    if width == 430:
+        page.locator(".ticker").first.click()
+        expect(page.get_by_role("dialog")).to_be_visible()
+        click("Zamknij profil")
+        click("Szukaj")
+        click("Wybierz BTC")
+        click("Kwota USD")
+        page.locator('[name=qty]').fill("1000")
+        page.locator('[name=price]').fill("95000")
+        page.locator('[name=fx]').fill("4")
+        has("0,010526")
+        click("Analiza")
+        click("Mapa udziałów")
+        for view in ["Sektory", "Geografia", "Waluty", "Ryzyko", "Korelacje"]:
+            page.locator(".at-views").get_by_role("button", name=view).click()
+        page.locator("nav").get_by_role("button",name="Start").click()
     for name in ("1D", "1T", "1M", "1R", "2R"):
         click(name)
     click("Szukaj")
@@ -72,6 +88,7 @@ def check(engine, width):
     click("Symulator aktywa →")
     page.get_by_role("slider").first.fill("35")
     has("35%")
+    has("Zmienność po zmianie ·")
     click("Wpływ")
     page.get_by_text("Decyzja Fed w sprawie stóp").click()
     click("Zbadaj próbę syntetyczną · API")
@@ -117,6 +134,7 @@ def check(engine, width):
         "research",
         "knowledge",
         "notifications",
+        "stress",
         "info",
     ]:
         page.evaluate("(r)=>location.hash=r", route)
@@ -165,5 +183,5 @@ def check(engine, width):
 
 with sync_playwright() as pw:
     for engine in os.getenv("ENGINES", "chromium").split(","):
-        for width in (320, 390, 1280):
+        for width in (320, 390, 430, 1440):
             check(getattr(pw, engine), width)

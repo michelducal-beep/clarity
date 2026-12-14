@@ -1,4 +1,5 @@
-import { useState } from "react";
+import "./entry.css";
+import { useState, useRef } from "react";
 import { catalog } from "./risk.js";
 import {
   selectedKey,
@@ -36,6 +37,8 @@ export function Accounts({
   name: string;
   select: (s: string) => void;
 }) {
+  const modal = useRef<HTMLDialogElement>(null);
+  const [problem, feedback] = useState("");
   const prefix = bookKey("");
   const names = Object.keys(localStorage)
     .filter((k) => k.startsWith(prefix + ".book."))
@@ -53,191 +56,197 @@ export function Accounts({
           <option key={n}>{n}</option>
         ))}
       </select>
-      <button
-        onClick={() => {
-          const label = prompt("Nazwa nowego portfela, do 40 znaków")?.trim();
-          if (!label) return;
-          if (
-            !/^[\p{L}\p{N} _-]{1,40}$/u.test(label) ||
-            label === "Główny" ||
-            names.includes(label)
-          ) {
-            alert(
-              "Wybierz unikalną nazwę. Użyj liter, cyfr, spacji, łącznika lub podkreślenia.",
-            );
+      <button className="book-add" onClick={() => {
+        feedback("");
+        modal.current?.showModal();
+      }}>+ Nowy</button>
+      <dialog className="book-sheet" ref={modal} aria-labelledby="book-title">
+        <form onSubmit={e => {
+          e.preventDefault();
+          const label = String(new FormData(e.currentTarget).get("name") || "").trim();
+          if (!/^[\p{L}\p{N} _-]{1,40}$/u.test(label) || !label || label === "Główny") {
+            feedback("Użyj liter, cyfr, spacji, łącznika lub podkreślenia.");
             return;
           }
           try {
+            if (localStorage.getItem(bookKey(label)) !== null) {
+              feedback("Portfel o tej nazwie już istnieje.");
+              return;
+            }
             localStorage.setItem(bookKey(label), "[]");
+            modal.current?.close();
+            e.currentTarget.reset();
             select(label);
           } catch {
-            alert("Zapis portfela nie powiódł się.");
+            feedback("Zapis portfela nie powiódł się.");
           }
-        }}
-      >
-        + Nowy
-      </button>
+        }}>
+          <h2 id="book-title">Nowy portfel</h2>
+          <label>Nazwa portfela
+            <input name="name" required maxLength={40} autoComplete="off" placeholder="np. Długoterminowy" />
+          </label>
+          {problem && <p className="red" role="alert">{problem}</p>}
+          <button className="primary">Utwórz portfel</button>
+          <button type="button" className="full" onClick={() => modal.current?.close()}>Anuluj</button>
+        </form>
+      </dialog>
     </div>
   );
 }
 
-export function Entry({
-  id,
-  trades,
-  save,
-}: {
-  id: string;
-  trades: Trade[];
-  save: Save;
-}) {
-  const [op, set] = useState("buy"),
-    [currency, change] = useState("PLN");
-  const mark = op === "mark";
-  const trade = op === "buy" || op === "sell",
-    cash = op === "in" || op === "out";
-  const asset = catalog.find((a) => a.id === id)!;
+const usd = (plnValue: number) =>
+  new Intl.NumberFormat("pl-PL", {style: "currency", currency: "USD"}).format(plnValue / 4);
+
+// Decimal division avoids losing a micro-unit to binary rounding (0.3 / 0.1).
+function unitsFor(value: string, price: string) {
+  function decimal(raw: string) {
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) || raw.length > 32) return;
+    return [BigInt(raw.replace(".", "")), 10n ** BigInt(raw.split(".")[1]?.length || 0)];
+  }
+  const a = decimal(value), b = decimal(price);
+  if (!a || !b || !b[0]) return 0;
+  return Number((a[0] * b[1] * 1000000n) / (a[1] * b[0])) / 1e6;
+}
+
+export function Entry({ id, trades, save }: Omit<Ledger, "p"> & {id: string}) {
+  const asset = catalog.find((a) => a.id === id);
+  const [op, set] = useState("buy");
+  const [currency, change] = useState("PLN");
+  const [amount, byAmount] = useState(false);
+  const [value, enter] = useState("");
+  const [price, quote] = useState(asset ? String(asset.price) : "");
+  const [commission, charge] = useState("");
+  const [exchange, convert] = useState("");
+  const [strict, restrict] = useState(false);
+  const mark = op === "mark", trade = op === "buy" || op === "sell";
+  const cash = op === "in" || op === "out";
+  const fee = cash || mark ? 0 : Number(commission);
+  const fx = currency === "PLN" ? 1 : Number(exchange);
+  const quantity = mark ? 1 : trade && amount ? unitsFor(value, price) : Number(value);
+  const gross = quantity * (trade || mark ? Number(price) : 1);
+  const net = gross + (op === "buy" ? fee : -fee);
+  const ready = net > 0 && Number.isFinite(net) && quantity > 0;
+  const money = (n: number) => new Intl.NumberFormat("pl-PL", {
+    style:"currency", currency, maximumFractionDigits: 6,
+  }).format(n);
+  function settle(next: string) {
+    if (currency === next) return;
+    change(next);
+    convert("");
+    charge("");
+    quote(asset && next === "PLN" ? String(asset.price) : "");
+    if (amount || !trade) enter("");
+  }
+  function toggle(next: boolean) {
+    if (next === amount) return;
+    if (next) settle("USD");
+    enter(next ? "" : quantity > 0 ? String(quantity) : "");
+    byAmount(next);
+  }
   return (
-    <form
+    <form className="deal"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         const time = String(data.get("date") || "");
-        const at = time
-          ? new Date(time).toISOString()
-          : new Date().toISOString();
         const t: Trade = {
-          at,
+          at: time ? new Date(time).toISOString() : new Date().toISOString(),
           kind: mark ? "mark" : cash ? "cash" : trade ? "trade" : "dividend",
           id: cash ? "CASH" : id,
-          quantity: mark ? 1 :
-            Number(data.get("qty")) * (op === "out" || op === "sell" ? -1 : 1),
-          currency,
-          fx: currency === "PLN" ? 1 : Number(data.get("fx")),
-          fee: Number(data.get("fee") || 0),
+          quantity: quantity * (op === "out" || op === "sell" ? -1 : 1),
+          currency, fx, fee,
         };
-        if (trade || mark) t.price = Number(data.get("price"));
-        if (op === "buy") t.funding = data.get("strict") ? "cash" : "auto";
+        if (trade || mark) t.price = Number(price);
+        if (op === "buy") t.funding = strict ? "cash" : "auto";
         if (data.get("nav")) t.nav = Number(data.get("nav"));
         save([...trades, t]);
       }}
     >
-      <label>
-        Operacja
-        <select value={op} onChange={(e) => set(e.target.value)}>
-          <option value="buy">Kupno</option>
-          <option value="sell">Sprzedaż</option>
-          <option value="dividend">Dywidenda</option>
-          {!asset && <option value="mark">Wycena ręczna</option>}
-          <option value="in">Wpłata</option>
-          <option value="out">Wypłata</option>
-        </select>
-      </label>
-      <div key={op}>
-        {!mark && <label>
-          {trade ? "Ilość jednostek" : "Kwota łączna"}
-          <input
-            name="qty"
-            type="number"
-            min=".000001"
-            step=".000001"
-            required
-            inputMode="decimal"
-          />
-        </label>}
-        <label>
-          Waluta rozliczenia
-          <select value={currency} onChange={(e) => change(e.target.value)}>
-            {["PLN", "USD", "EUR"].map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+      <div className="deal-pair">
+        <label>Operacja
+          <select value={op} onChange={(e) => {
+            set(e.target.value);
+            enter("");
+            charge("");
+            byAmount(false);
+            restrict(false);
+          }}>
+            <option value="buy">Kupno</option>
+            <option value="sell">Sprzedaż</option>
+            <option value="dividend">Dywidenda</option>
+            {!asset && <option value="mark">Wycena ręczna</option>}
+            <option value="in">Wpłata</option>
+            <option value="out">Wypłata</option>
           </select>
         </label>
-        {currency !== "PLN" && (
-          <label>
-            Kurs PLN za 1 {currency}
-            <input
-              name="fx"
-              key={currency}
-              type="number"
-              min="0.00000001"
-              step="any"
-              inputMode="decimal"
-              required
-            />
-          </label>
-        )}
-        {(trade || mark) && (
-          <label>
-            Cena jednostki ({currency})
-            <input
-              key={currency}
-              name="price"
-              type="number"
-              min=".00000001"
-              step="any"
-              required
-              inputMode="decimal"
-              defaultValue={currency === "PLN" ? asset?.price : undefined}
-            />
-          </label>
-        )}
-        {!cash && !mark && (
-          <label>
-            Prowizja ({currency})
-            <input
-              name="fee"
-              type="number"
-              min="0"
-              step="any"
-              inputMode="decimal"
-              defaultValue={0}
-            />
-          </label>
-        )}
-        {op === "buy" && (
-          <>
-            <label>
-              <input
-                name="strict"
-                type="checkbox"
-                style={{
-                  width: 18,
-                  display: "inline",
-                  verticalAlign: "middle",
-                }}
-              />{" "}
-              Tylko dostępna gotówka
-            </label>
-            <small>Domyślnie brakującą kwotę księgujemy jako wpłatę.</small>
-          </>
-        )}
-        <label>
-          Data lokalna · domyślnie teraz
+        <label>Waluta rozliczenia
+          <select value={currency} onChange={(e) => settle(e.target.value)}>
+            {["USD", "PLN", "EUR"].map(c => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+      </div>
+      {trade && <div className="deal-modes" role="group" aria-label="Sposób rozliczenia">
+        <button type="button" aria-pressed={amount} onClick={() => toggle(true)}>Kwota {amount ? currency : "USD"}</button>
+        <button type="button" aria-pressed={!amount} onClick={() => toggle(false)}>Jednostki</button>
+      </div>}
+      {!mark && <label className="deal-amount">
+        {trade && !amount ? "Ilość jednostek" : "Kwota łączna"}
+        <span>
+          <input name="qty" type="number" min=".000001" step={amount ? "any" : ".000001"}
+            required inputMode="decimal" placeholder="0,00" value={value}
+            onChange={e => enter(e.target.value)} />
+          <b aria-hidden="true">{trade && !amount ? "szt." : currency}</b>
+        </span>
+      </label>}
+      {(trade || mark) && <label>Cena jednostki ({currency})
+        <input name="price" type="number" min=".00000001" step="any"
+          required inputMode="decimal" value={price} placeholder="0,00" onChange={e => quote(e.target.value)} />
+      </label>}
+      {currency !== "PLN" && <label>Kurs PLN za 1 {currency}
+        <input name="fx" type="number" min=".00000001" step="any" inputMode="decimal"
+          required placeholder="Wpisz kurs z rozliczenia" value={exchange} onChange={e => convert(e.target.value)} />
+      </label>}
+      <div key={op}>
+        <label>Data lokalna · domyślnie teraz
           <input type="datetime-local" name="date" />
         </label>
+        {!cash && !mark && <label>Prowizja ({currency})
+          <input name="fee" type="number" min="0" step="any" inputMode="decimal"
+            placeholder="0,00" value={commission} onChange={e => charge(e.target.value)} />
+        </label>}
+        {op === "buy" && <>
+          <label className="deal-check">
+            <input name="strict" type="checkbox" checked={strict} onChange={e => restrict(e.target.checked)} />
+            Tylko dostępna gotówka
+          </label>
+          {!strict && <small>Brakująca kwota zostanie zapisana jako wpłata.</small>}
+        </>}
         {(op === "buy" || cash) && (
           <details>
             <summary>Wycena dla TWR</summary>
-            <label>
-              Cały portfel tuż przed przepływem (PLN)
-              <input
-                type="number"
-                step="any"
-                name="nav"
-                min="0"
-                inputMode="decimal"
-              />
+            <label>Cały portfel tuż przed przepływem (PLN)
+              <input type="number" step="any" name="nav" min="0" inputMode="decimal" />
             </label>
-            <small>
-              Wymagana do TWR, jeśli masz otwarte pozycje i operacja zmienia
-              wpłacony kapitał.
-            </small>
+            <small>Wymagana do TWR, jeśli masz otwarte pozycje i operacja zmienia wpłacony kapitał.</small>
           </details>
         )}
-        <button className="primary">
-          Zapisz transakcję · {cash ? "Gotówka" : id}
-        </button>
       </div>
+      <div className="deal-summary" aria-live="polite">
+        {trade && <div><span>Jednostki</span><strong>{quantity > 0 ? quantity.toLocaleString("pl-PL",{maximumFractionDigits:6}) : "—"}</strong></div>}
+        {fee > 0 && <div><span>Prowizja</span><strong>{money(fee)}</strong></div>}
+        <div><span>{op === "buy" ? "Koszt z prowizją" : op === "sell" || op === "dividend" ? "Wpływ netto" : mark ? "Wycena za szt." : "Kwota"}</span>
+          <strong>{ready ? money(net) : "—"}</strong>
+        </div>
+        {ready && fx > 0 && <div><span>{currency === "PLN" ? "USD · demo 4 PLN/USD" : "W księdze"}</span>
+          <strong>{currency === "PLN" ? usd(net) : pln(net * fx)}</strong>
+        </div>}
+        {amount && <small>Kwota przed prowizją. Jednostki zaokrąglamy w dół do sześciu miejsc. Zapisujemy faktyczną wartość.</small>}
+        {amount && value && price && !quantity && <small role="alert">Sprawdź kwotę i cenę. Minimum 0,000001 szt. Podaj liczby bez wykładnika.</small>}
+        {gross > 0 && net <= 0 && <small role="alert">Prowizja wyczerpuje kwotę. Sprawdź dane.</small>}
+      </div>
+      <button className="primary" disabled={!ready || fx <= 0}>
+        Zapisz transakcję · {cash ? "Gotówka" : id}
+      </button>
     </form>
   );
 }
@@ -252,7 +261,8 @@ export function Results({ p }: { p: Ledger["p"] }) {
   return (
     <>
       <small>Wartość portfela z gotówką · {p.instruments.length > catalog.length ? "ceny demo i własne" : "ceny demo"}</small>
-      <h1>{pln(p.equity)}</h1>
+      <h1>{usd(p.equity)}</h1>
+      <small>{pln(p.equity)} · kurs demo 4 PLN/USD</small>
       <div className="row">
         <span>Instrumenty</span>
         {pln(p.total)}
@@ -348,7 +358,7 @@ export function History({ trades, p, save }: Ledger) {
         </button>
       )}
       <details>
-        <summary>Import i eksport CSV</summary>
+        <summary>Narzędzia · Import i eksport CSV</summary>
         <p>
           Wczytanie pliku po potwierdzeniu zastępuje historię wybranego
           portfela. Zapisz najpierw kopię.

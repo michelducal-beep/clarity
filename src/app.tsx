@@ -1,3 +1,7 @@
+import {RiskCheck, Asset, Mark, Mix, Spark, Strip, Trend, Compare, usd} from "./Market"
+import {Stress, Pulse} from "./Stress"
+import {Atlas} from "./Atlas"
+import {Fork, Artwork, ImpactMap, HistoryBand} from "./Stories"
 import { Knowledge } from "./Knowledge";
 import { useInbox } from "./Alerts";
 import { Center } from "./Center";
@@ -33,6 +37,7 @@ const pct = (x: number) =>
 const nav = [
   ["home", "Start", "M3 10L12 3L21 10V21H3ZM9 21V13H15V21"],
   ["portfolio", "Portfel", "M3 6H21V20H3ZM8 6V3H16V6M3 12H21"],
+  ["sim","Symulator","M3 18L9 10L14 14L21 5M14 5H21V12"],
   ["impact", "Wpływ", "M2 12H6L10 3L14 21L18 12H22"],
   ["analysis", "Analiza", "M4 20V10M10 20V4M16 20V7M22 20V15"],
 ];
@@ -53,8 +58,8 @@ function Icon({ d }: { d: string }) {
     </svg>
   );
 }
-function Action({ name, run }: { name: string; run: () => Promise<string> }) {
-  const [result, set] = useState(""),
+function Action({ name, run }: { name: string; run: () => Promise<ReactNode> }) {
+  const [result, set] = useState<ReactNode>(""),
     [busy, wait] = useState(false);
   return (
     <>
@@ -84,124 +89,34 @@ function Action({ name, run }: { name: string; run: () => Promise<string> }) {
     </>
   );
 }
-function Chart({ daily }: { daily: number[] }) {
-  const [period, choose] = useState(63);
-  const data = [1];
-  daily.slice(-period).forEach((x) => data.push(data.at(-1)! * (1 + x)));
-  const lo = Math.min(...data),
-    hi = Math.max(...data);
-  const path = data
-    .map(
-      (v, i) =>
-        (i ? "L" : "M") +
-        (i * 285) / period +
-        " " +
-        (155 - (140 * (v - lo)) / (hi - lo || 1)),
-    )
-    .join(" ");
-  const change = data.at(-1)! - 1;
-  return (
-    <>
-      <p className={change >= 0 ? "green" : "red"}>
-        {pct(change)} · {period} sesji · symulacja
-      </p>
-      <svg
-        role="img"
-        aria-label={"Skumulowana zmiana " + pct(change)}
-        viewBox="0 0 350 175"
-      >
-        <defs>
-          <linearGradient id="area" x2="0" y2="1">
-            <stop stopColor="#8296ff" stopOpacity=".45" />
-            <stop offset="1" stopColor="#8296ff" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <g key={i}>
-            <path stroke="#202937" d={"M0 " + (15 + 35 * i) + "h285"} />
-            <text
-              x="349"
-              textAnchor="end"
-              y={19 + 35 * i}
-              fontSize="11"
-              fill="#aab1bf"
-            >
-              {pct(hi - (i * (hi - lo)) / 4 - 1)}
-            </text>
-          </g>
-        ))}
-        <path d={path + "L285 168H0Z"} fill="url(#area)" />
-        <path d={path} fill="none" stroke="#9baaff" strokeWidth="2" />
-      </svg>
-      <div className="period">
-        {[1, 5, 21, 63, 252, 504].map((n, i) => (
-          <button
-            key={n}
-            aria-pressed={period === n}
-            className={period === n ? "active" : ""}
-            onClick={() => choose(n)}
-          >
-            {["1D", "1T", "1M", "3M", "1R", "2R"][i]}
-          </button>
-        ))}
-      </div>
-    </>
-  );
+function Home({p}:{p:Position}) {
+ const [hide,toggle]=useState(false)
+ const r=stats(p.w), example=!p.timeline.length, value=example?124580:p.equity
+ const order=p.w.map((v:number,i:number)=>({v,i})).filter(({v})=>v>0).sort((a,b)=>b.v-a.v)
+ return <div className="overview">
+ <div>
+ <div className="row balance"><button onClick={()=>toggle(!hide)} aria-label="Ukryj lub pokaż wartość">{example?"Portfel przykładowy":"Wartość portfela"} <Icon d="M2 12Q12 -3 22 12Q12 27 2 12M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12"/></button><small>USD · 4 PLN demo</small></div>
+ <h1 className="wealth">{hide?"••••••":usd(value)}</h1>
+ {!example&&<small>Wynik księgi · {hide?"—":usd(p.equity-p.net)}</small>}
+ <Trend daily={r.daily} end={p.modelTotal||124580} hide={hide}/>
+ <small className="caption">Symulacja · {p.modelTotal?"pozycje demo bez gotówki":"przykładowy koszyk"} · stałe wagi</small>
+ <div className="quick">
+ <button onClick={()=>go("search")}><Icon d="M12 4v16M4 12h16"/>Transakcja</button>
+ <button onClick={()=>go("sim")}><Icon d="M3 19L10 12L14 16L21 6M14 6H21V13"/>Symulator</button>
+ <button onClick={()=>go("research")}><Icon d="M4 4v16h16M8 16v-4M13 16V6M18 16V9"/>Badania</button>
+ </div>
+ <Mix w={p.w}/>
+ <Pulse w={p.w}/>
+ </div>
+ <div>
+ <h2 className="row">Wpływ na portfel <button onClick={()=>go("impact")}>Wszystkie →</button></h2>
+ <Feed p={p} limit={2}/>
+ <h2 className="row">Notowania demo <small>1 sesja</small></h2>
+ {order.map(({i})=><Asset key={i} i={i} p={p}/>)}
+ </div></div>
 }
-function Home({ p }: { p: Position }) {
-  const [hide, toggle] = useState(false);
-  const r = stats(p.w);
-  return (
-    <>
-      <div className="tabs">
-        {[
-          ["home", "Portfel"],
-          ["impact", "Wpływ"],
-          ["analysis", "Analiza"],
-          ["sim", "Symulator"],
-        ].map(([s, t]) => (
-          <button
-            key={s}
-            onClick={() => go(s)}
-            className={s === "home" ? "active" : ""}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <div className="row muted">
-        Wartość instrumentów
-        <button
-          aria-label="Ukryj lub pokaż wartość"
-          onClick={() => toggle(!hide)}
-        >
-          ◉
-        </button>
-      </div>
-      <h1>{hide ? "••••••" : pln(p.total || 124580)}</h1>
-      <Chart daily={r.daily} />
-      <div className="row metrics">
-        <button className="card" onClick={() => go("analysis")}>
-          <small>Dywersyfikacja</small>
-          <strong>{r.effective.toFixed(2)}</strong>efektywnych pozycji
-        </button>
-        <button className="card" onClick={() => go("analysis")}>
-          <small>Zmienność roczna</small>
-          <strong>{pct(r.vol)}</strong>504 sesje
-        </button>
-      </div>
-      <p className="muted">
-        Stałe bieżące wagi na syntetycznej historii. Wykres nie uwzględnia wpłat
-        ani dat transakcji.
-      </p>
-      <h2 className="row">
-        Ostatnie wydarzenia
-        <button onClick={() => go("notifications")}>Wszystkie →</button>
-      </h2>
-      <Feed p={p} limit={2} />
-    </>
-  );
-}
+let pendingAsset=0
+window.addEventListener("pickasset",e=>{pendingAsset=(e as CustomEvent<number>).detail})
 function Book({
   p,
   trades,
@@ -217,13 +132,23 @@ function Book({
   search: boolean;
 } & Props) {
   const [query, filter] = useState(""),
-    [idx, choose] = useState(0);
+    [idx, choose] = useState(pendingAsset);
+  const [category,group]=useState("Wszystkie")
+  const [recent,remember]=useState<number[]>(()=>{try{return JSON.parse(sessionStorage.getItem("recent")||"[]").filter((n:number)=>catalog[n])}catch{return []}})
+  function selectAsset(i:number){
+    pick("");choose(i);pendingAsset=i
+    const list=[i,...recent.filter(j=>i!==j)].slice(0,4)
+    remember(list)
+    try {sessionStorage.setItem("recent",JSON.stringify(list))}catch{}
+    requestAnimationFrame(()=>document.querySelector(".deal")?.scrollIntoView({block:"start"}))
+  }
   const [external, pick] = useState("");
   const [found, show] = useState<{id:string; name:string}[]>([]);
   const [notice, notify] = useState("");
   const a = catalog[idx];
   const q = query.trim().toLowerCase();
   const matches = catalog.filter((x) =>
+    (category==="Wszystkie"||category===(x.id==="BTC"?"Krypto":x.id==="NVDA"||x.id==="AAPL"?"Akcje":"Fundusze")) &&
     [x.name, x.id, x.isin].some((v) => v?.toLowerCase().includes(q)),
   );
   const profiles = sec.profiles.filter((x) =>
@@ -249,22 +174,12 @@ function Book({
             if (i >= 0) choose(i);
           }}
         />
-        {catalog.map(
-          (x, i) =>
-            matches.includes(x) && (
-              <button
-                key={x.id}
-                aria-pressed={idx === i}
-                className={"row full card " + (idx === i ? "chosen" : "")}
-                onClick={() => {pick(""); choose(i)}}
-              >
-                <span>
-                  {x.id} · {x.name}
-                </span>
-                {pln(x.price)}
-              </button>
-            ),
-        )}
+        <div className="filterbar">{["Wszystkie","Akcje","Fundusze","Krypto"].map(c=><button key={c} aria-pressed={c===category} onClick={()=>group(c)}>{c}</button>)}</div>
+        {!q&&recent.length>0&&<div className="filterbar"><small>Ostatnie</small>{recent.map(i=><button key={i} onClick={()=>{group("Wszystkie");selectAsset(i)}}>{catalog[i].id}</button>)}</div>}
+        {catalog.map((x,i)=>matches.includes(x)&&<div className="pickasset" key={x.id}>
+          <Asset i={i} p={p} onChoose={()=>selectAsset(i)}/>
+          <button aria-label={"Wybierz "+x.id} aria-pressed={!external&&idx===i} onClick={()=>selectAsset(i)}>＋</button>
+        </div>)}
         {!matches.length && <p>Brak instrumentu w portfelu demo.</p>}
         <details key={q} open={!!q && !matches.length}>
           <summary>Katalog SEC · {profiles.length} wyników</summary>
@@ -329,15 +244,18 @@ function Book({
       <button className="primary" onClick={() => go("search")}>
         + Dodaj transakcję
       </button>
+      {p.total>0&&<Strip w={p.values.map((v:number)=>v/p.total)}/>}
       {p.total ? (
         active(p.values).map((i) => (
           <div key={i} className="row asset" style={{flexWrap:"wrap",overflowWrap:"anywhere"}}>
-            <div>
-              {p.instruments[i].id}
+            <Mark id={p.instruments[i].id}/>
+            <div style={{flex:1,minWidth:0}}>
+              <b>{p.instruments[i].id}</b> {catalog[i]?.name}
               <p>{p.units[i]} szt.</p>
               <small>Śr. {pln(p.cost[i] / p.units[i])}</small>
             </div>
-            <b>{pln(p.values[i])}</b>
+            <div><b>{usd(p.values[i])}</b><br/><small>{pct(p.values[i]/p.total)}</small><br/><small className={p.values[i]>=p.cost[i]?"green":"red"}>{usd(p.values[i]-p.cost[i])}</small></div>
+            {catalog[i]&&<button aria-label={"Profil "+catalog[i].id} onClick={()=>go("profile"+i)}><Spark i={i}/></button>}
             {i >= catalog.length ? <small>
               {p.instruments[i].source === "mark" ? "Wycena ręczna" : "Cena transakcji"} · {pln(p.instruments[i].price)} · {new Date(p.instruments[i].at).toLocaleString("pl")}
               <button className="full" onClick={() => go("search")}>Operacje i wyceny</button>
@@ -544,10 +462,15 @@ function Analyze({ p }: { p: Position }) {
   );
 }
 function Sim({ p }: { p: Position }) {
-  const [id, choose] = useState("GLD"),
+  const [id, choose] = useState(catalog[pendingAsset]?.id || "GLD"),
     [weight, adjust] = useState(10),
     [days, horizon] = useState(63);
+  const [funding,fund]=useState(false)
+  const [draft,setDraft]=useState<string|null>(null)
+  const base=(p.modelTotal||124580)/4
+  const maxAmount=base*(funding?99:1)
   const next = allocate(p.w, id, weight / 100);
+  const amount=base*weight/(funding?100-weight:100)
   const rows = useMemo(
     () =>
       [p.w, next].map((w) => {
@@ -572,20 +495,22 @@ function Sim({ p }: { p: Position }) {
           ))}
         </select>
       </label>
-      <label>
-        Przesunięcie kapitału · {weight}%
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={weight}
-          onChange={(e) => adjust(+e.target.value)}
-        />
+      <div className="filterbar">{["Przeniesienie","Nowe środki"].map((x,i)=><button key={x} aria-pressed={funding===!!i} onClick={()=>{fund(!!i);setDraft(null);adjust(Math.min(weight,99))}}>{x}</button>)}</div>
+      <label>Kwota modelowa · USD
+        <input type="number" step="any" min="0" max={maxAmount} value={draft??amount.toFixed(2)}
+          onBlur={()=>setDraft(null)}
+          onChange={e=>{
+            setDraft(e.target.value)
+            const n=Math.min(maxAmount,Math.max(0,+e.target.value))
+            adjust(100*n/(base+(funding?n:0)))
+          }}/>
       </label>
-      <p className="muted">
-        Zmniejszamy każdą wagę o {weight}% jej wartości i przenosimy uwolniony
-        kapitał do {id}.
-      </p>
+      {draft!==null && (+draft<0 || +draft>maxAmount) && <small role="alert">Zakres symulacji od 0 do {usd(maxAmount*4)}. Zastosowano wartość graniczną.</small>}
+      <label>Alokacja · {+weight.toFixed(2)}% · {usd(amount*4)}
+        <input type="range" min="0" max={funding?99:100} step="any" value={weight} onChange={e=>{setDraft(null);adjust(+e.target.value)}}/>
+      </label>
+      <small>{funding?"Udział dopłaty po inwestycji":"Część obecnego kapitału przenoszona proporcjonalnie"} · bez zapisu transakcji</small>
+      <RiskCheck w={next} id={id}></RiskCheck><Compare w={p.w} next={next}/>
       <h2>Future Lab</h2>
       <select
         aria-label="Horyzont"
@@ -628,7 +553,7 @@ function Sim({ p }: { p: Position }) {
       </p>
       <h2>Nowa struktura</h2>
       <Structure w={next} />
-      <Future w={p.w} total={p.modelTotal || 124580} />
+      <Future w={next} total={(base+(funding?amount:0))*4} />
     </>
   );
 }
@@ -684,10 +609,10 @@ function Feed({ p, limit = 3 }: Props & { limit?: number }) {
       {events.slice(0, limit).map((e, i) => (
         <button
           key={i}
-          className="card row full"
+          className="story row full"
           onClick={() => go("event" + i)}
         >
-          <span>
+          <Artwork index={i}/><span>
             <small>Clarity Demo · {e.time}</small>
             <p>{e.title}</p>
           </span>
@@ -703,40 +628,10 @@ function EventView({ p, index }: Props & { index: number }) {
   return (
     <>
       <small>Clarity Demo · dzień symulacji · {e.time}</small>
-      <h1>{e.title}</h1>
+      <Artwork index={index} wide/><h1>{e.title}</h1>
       <p>{e.summary}</p>
-      <div className="card">
-        <small>Znaczenie dla portfela · eksperymentalne</small>
-        <h1>{r.score}/100</h1>
-        <div className="bar">
-          <i style={{ width: r.score + "%" }} />
-        </div>
-        <p>Powiązane pozycje · {pct(r.share)}</p>
-        {active(p.w)
-          .filter((i) => r.links[i])
-          .map((i) => (
-            <p className="row" key={i}>
-              {catalog[i].id} ·{" "}
-              {r.links[i] === 1 ? "bezpośrednio" : "pośrednio"}
-              <b>{pct(p.w[i])}</b>
-            </p>
-          ))}
-        <small>
-          Wagi bezpośrednie + połowa pośrednich. Powiązania testowe ·{" "}
-          {index === 0
-            ? "czynnik stóp"
-            : index === 1
-              ? "przykładowy skład ETF"
-              : "wzmianka BTC"}
-          . Wynik nie określa kierunku ani prawdopodobieństwa.
-        </small>
-      </div>
-      <h2>Scenariusze warunkowe</h2>
-      {e.cases.map((c) => (
-        <p key={c} className="scenario card">
-          {c}
-        </p>
-      ))}
+      <ImpactMap links={r.links} w={p.w} score={r.score}/>
+      <h2>Scenariusze warunkowe</h2><Fork scenarios={e.cases}/>
       <h2>Historyczne analogie</h2>
       <p>
         Reakcja i pewność nieoszacowane. Próbki historyczne mają charakter
@@ -746,7 +641,7 @@ function EventView({ p, index }: Props & { index: number }) {
         name="Sprawdź zaimportowane analogie"
         run={async () => {
           const x = await api("analogues/" + index);
-          return (
+          return (<><HistoryBand data={x}/>{
             x.asset +
             " względem " +
             x.benchmark +
@@ -758,7 +653,7 @@ function EventView({ p, index }: Props & { index: number }) {
               : "mediana " +
                 pct(x.median) +
                 " · P10–P90 " +
-                x.range_10_90.map(pct).join(" do "))
+                x.range_10_90.map(pct).join(" do "))}</>
           );
         }}
       />
@@ -766,7 +661,7 @@ function EventView({ p, index }: Props & { index: number }) {
         name="Zbadaj próbę syntetyczną · API"
         run={async () => {
           const x = await api("studies/" + index);
-          return (
+          return (<><HistoryBand data={x}/>{
             x.asset +
             " / " +
             x.benchmark +
@@ -779,7 +674,7 @@ function EventView({ p, index }: Props & { index: number }) {
                 pct(x.median) +
                 " · P10–P90 " +
                 x.range_10_90.map(pct).join(" do ")) +
-            " · dane symulowane"
+            " · dane symulowane"}</>
           );
         }}
       />
@@ -865,9 +760,7 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
           {a.scenarios && (
             <details>
               <summary>Scenariusze warunkowe</summary>
-              {a.scenarios.map((msg) => (
-                <p key={msg}>{msg}</p>
-              ))}
+              <Fork scenarios={a.scenarios}/>
               <small>
                 Reakcja i pewność nieoszacowane. Scenariusze według kategorii.
               </small>
@@ -1210,10 +1103,11 @@ function App() {
         <button className="card full" onClick={() => go("knowledge")}>
           Profil aktywa i skład ETF →
         </button>
-        <Quant w={p.w} />
+        <Atlas w={p.w}/><Quant w={p.w} />
         <Analyze p={p} />
       </>,
     ],
+    stress:["Stres cenowy",<Stress w={p.w}/>],
     research: ["Badania", <Research />],
     sim: ["Symulator", <Sim p={p} />],
     impact: ["Wpływ", <News p={p} />],
@@ -1227,6 +1121,7 @@ function App() {
     knowledge: ["Rejestr", <Knowledge p={p} />],
     info: ["Integracje", <Settings />],
   };
+  catalog.forEach((a,i)=>screens["profile"+i]=[a.id,<><Asset i={i} p={p}/><Trend daily={market.map(r=>r[i])} end={a.price}/><button className="primary" onClick={()=>{pendingAsset=i;go("sim")}}>Symuluj wpływ</button></>])
   events.forEach(
     (_, i) =>
       (screens["event" + i] = [
@@ -1241,7 +1136,7 @@ function App() {
     <>
       <header>
         {page === "home" ? (
-          <span>
+          <span className="wordmark">
             <Icon d="M3 19L13 5M11 19L21 5" /> Clarity
           </span>
         ) : (
@@ -1304,6 +1199,7 @@ function App() {
     </>
   );
 }
+import "./theme.css";
 createRoot(document.getElementById("app")!).render(<App />);
 if ("serviceWorker" in navigator)
   navigator.serviceWorker

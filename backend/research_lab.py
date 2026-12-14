@@ -357,6 +357,7 @@ def evaluate(rows, k):
         if annotated >= MIN_SAMPLE
         else None,
         "trace": trace,
+        "trace_actual": actual,
     }
 
 
