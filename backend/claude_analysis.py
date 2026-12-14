@@ -32,7 +32,7 @@ async def analyze(evidence: dict) -> dict:
             response = await client.post(
                 "https://api.anthropic.com/v1/messages",
                 headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
-                json={"model": model, "max_tokens": 1800, "temperature": 0,
+                json={"model": model, "max_tokens": 1800,
                       "system": SYSTEM, "messages": [{"role": "user", "content": payload}]},
             )
             response.raise_for_status()
@@ -42,7 +42,11 @@ async def analyze(evidence: dict) -> dict:
             result = json.loads("".join(b["text"] for b in raw["content"] if b["type"] == "text"))
             validate(result, evidence)
         except httpx.HTTPStatusError as exc:
-            raise RuntimeError(f"Claude HTTP status {exc.response.status_code}") from None
+            try:
+                error_type = exc.response.json().get("error", {}).get("type", "unknown")
+            except (ValueError, AttributeError):
+                error_type = "unknown"
+            raise RuntimeError(f"Claude HTTP status {exc.response.status_code} ({error_type})") from None
         except httpx.RequestError as exc:
             raise RuntimeError(f"Claude transport error: {type(exc).__name__}") from None
         except (ValueError, KeyError, TypeError) as exc:
