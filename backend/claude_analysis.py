@@ -1,6 +1,7 @@
 """Opt-in cloud analysis; never called automatically by news ingestion."""
 import json
 import os
+import re
 import httpx
 
 PROMPT_VERSION = "1.0"
@@ -32,14 +33,14 @@ async def analyze(evidence: dict) -> dict:
             response = await client.post(
                 "https://api.anthropic.com/v1/messages",
                 headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
-                json={"model": model, "max_tokens": 1800,
+                json={"model": model, "max_tokens": 4096,
                       "system": SYSTEM, "messages": [{"role": "user", "content": payload}]},
             )
             response.raise_for_status()
             raw = response.json()
             if raw.get("stop_reason") != "end_turn":
-                raise ValueError("Incomplete response")
-            result = json.loads("".join(b["text"] for b in raw["content"] if b["type"] == "text"))
+                raise RuntimeError("Claude incomplete response: " + str(raw.get("stop_reason")))
+            result = parse_response("".join(b["text"] for b in raw["content"] if b["type"] == "text"))
             validate(result, evidence)
         except httpx.HTTPStatusError as exc:
             try:
@@ -49,10 +50,22 @@ async def analyze(evidence: dict) -> dict:
             raise RuntimeError(f"Claude HTTP status {exc.response.status_code} ({error_type})") from None
         except httpx.RequestError as exc:
             raise RuntimeError(f"Claude transport error: {type(exc).__name__}") from None
-        except (ValueError, KeyError, TypeError) as exc:
-            raise RuntimeError(f"Claude response validation failed: {type(exc).__name__}") from None
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"Claude invalid JSON at line {exc.lineno}, column {exc.colno}") from None
+        except ValueError as exc:
+            raise RuntimeError(f"Claude response validation failed: {exc}") from None
+        except (KeyError, TypeError) as exc:
+            raise RuntimeError(f"Claude response envelope invalid: {type(exc).__name__}") from None
     return {"analysis": result, "model": model, "prompt_version": PROMPT_VERSION,
             "usage": {k: raw.get("usage", {}).get(k) for k in ("input_tokens", "output_tokens")}}
+
+def parse_response(text):
+    text = text.strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*\n?(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
+    if fenced:
+        text = fenced.group(1).strip()
+    return json.loads(text)
+
 
 def validate(result, evidence):
     keys = {"summary", "mechanisms", "scenarios", "missing_data", "evidence_ids"}
