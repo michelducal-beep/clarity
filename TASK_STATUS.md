@@ -31,3 +31,7 @@ Dołączono identyfikator kompilacji PWA, kontrolę zgodności z serwerem i diag
 ## Przebudowa interfejsu po 44ed4fc
 
 [Widoki przed i po, sposób działania i ograniczenia](docs/DESIGN.md). Dodano pięć pozycji nawigacji, wizualizacje portfela i ryzyka, profile, kwoty USD, analizę dopłat, jakościowe scenariusze i wskaźnik stresu. Zachowano wcześniejsze prywatne trasy Intelligence. Stan testów po zmianie obejmuje 78 przypadków Python, 20 Node oraz 8 konfiguracji przeglądarkowych. Aktualny przebieg na develop sprawdź w Actions. Dane z rynku, model lokalny i iOS nadal wymagają osobnego odbioru.
+
+## Silnik USD po d39bca8
+
+Pierwszy etap obejmuje osobny rejestr i księgę /live, pobieranie notowań, szeregi USD, profile, analizę zdarzeń i zgodę na AI. 115 testów pytest przeszło lokalnie z kontrolowanymi odpowiedziami. Nie potwierdzono sesji dostawców na komputerze właściciela. Instrukcja Windows bez Dockera w docs/live-setup.md. Kolejny krok to podłączenie widoku rynkowego i pełna kontrola E2E.

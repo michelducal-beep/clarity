@@ -1,0 +1,122 @@
+import concurrent.futures
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from fastapi import HTTPException
+from pydantic import ValidationError
+
+import live_book as book
+import store
+
+
+@pytest.fixture(autouse=True)
+def database(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("CLARITY_DB", str(tmp_path / "live.db"))
+
+
+def trade(identifier, **fields):
+    data = {
+        "uid": identifier,
+        "asset_id": "AAPL",
+        "kind": "buy",
+        "quantity": 2,
+        "price": 100,
+        "at": "2024-01-02T10:00:00Z",
+    }
+    return book.Trade(**{**data, **fields})
+
+
+def calc(price=120, status="success"):
+    return book.value(
+        book.trades("main"), {"AAPL": {"price_usd": price, "status": status}}
+    )
+
+
+def test_partial_sales_with_fx_and_fees():
+    book.append("main", trade("first", price=80, currency="EUR", fx_usd=1.25, fee=2))
+    book.append("main", trade("second", price=150, nav_before_usd=300))
+    book.append("main", trade("third", kind="sell", price=140, quantity=1, fee=1))
+    book.append("main", trade("fourth", kind="dividend", price=None, quantity=5, fee=1))
+    r = calc()
+    assert book.positions(book.trades("main")) == {"AAPL": 3}
+    assert r["realized_usd"] == 139 - 502.5 / 4
+    assert r["cost_usd"] == 502.5 * 3 / 4
+    assert r["unrealized_usd"] == 360 - r["cost_usd"]
+    assert r["dividends_usd"] == 4 and r["fees_usd"] == 4.5
+    assert r["total_usd"] == 503
+    assert r["twr"] == pytest.approx((300 / 202.5) * (503 / 600) - 1)
+    assert r["net_flows_usd"] == 502.5
+    assert r["weights"] == {"AAPL": 1.0}
+
+
+def test_deposit_sell_close_and_withdraw():
+    book.append(
+        "main", trade("fund", asset_id="CASH", kind="deposit", price=None, quantity=250)
+    )
+    book.append("main", trade("trade"))
+    assert calc()["cash_usd"] == 50
+    for v in [None, float("nan"), -1, True]:
+        r = calc(v)
+        assert (
+            r["total_usd"] is None and r["weights"] == {} and r["status"] == "partial"
+        )
+    assert calc(status="stale")["status"] == "stale"
+    assert calc(status="stale")["twr"] is None
+    book.append("main", trade("sell", kind="sell", price=120))
+    book.append(
+        "main",
+        trade("withdraw", asset_id="CASH", kind="withdraw", price=None, quantity=290),
+    )
+    assert calc()["total_usd"] == 0
+    assert calc()["twr"] == pytest.approx(0.16)
+    assert book.positions(book.trades("main")) == {}
+
+
+def test_concurrent_idempotency_rollback_and_isolation():
+    store.save([{"old": 1}], "main")
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: book.append("main", trade("key")), range(8)))
+    assert store.latest("main") == [{"old": 1}]
+    assert book.trades("other") == []
+    with pytest.raises(HTTPException) as e:
+        book.append("main", trade("key", price=125))
+    assert e.value.status_code == 409
+    with pytest.raises(HTTPException):
+        book.append("main", trade("bad", kind="sell", quantity=3))
+    with pytest.raises(HTTPException):
+        book.append("main", trade("early", kind="sell", at="2024-01-01T10:00:00Z"))
+    assert len(book.trades("main")) == 1
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"currency": "EUR"},
+        {"quantity": -1},
+        {"quantity": True},
+        {"at": "2023-01-01"},
+        {"at": "2099-12-01T00:00:00Z"},
+        {"fx_usd": 2},
+        {"price": 0},
+        {"uid": ""},
+        {"fee": "NaN"},
+        {"price": "1e-5000000"},
+        {"asset_id": "CASH"},
+    ],
+)
+def test_bad_input(fields):
+    with pytest.raises(ValidationError):
+        trade("trade", **fields)
+
+
+def test_xirr_and_absent_nav():
+    now = datetime.now(UTC)
+    assert book._xirr(
+        [(now - timedelta(days=365), Decimal(100))], Decimal(110), now.date()
+    ) == pytest.approx(0.1)
+    assert book._xirr([(now, Decimal(100))], Decimal(110), now.date()) is None
+    book.append("main", trade("a"))
+    book.append("main", trade("b"))
+    assert calc()["twr"] is None

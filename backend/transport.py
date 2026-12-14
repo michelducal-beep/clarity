@@ -93,7 +93,7 @@ async def fetch(url, params, headers=None, raw=False):
                         if code == 200:
                             data = bytearray()
                             async for chunk in res.aiter_bytes():
-                                if len(data) + len(chunk) > 8_000_000:
+                                if len(data) + len(chunk) > (24_000_000 if parsed.netloc == "data.sec.gov" and parsed.path.startswith("/api/xbrl/companyfacts/") else 8_000_000):
                                     raise ValueError()
                                 data.extend(chunk)
                             value = bytes(data) if raw else json.loads(data)

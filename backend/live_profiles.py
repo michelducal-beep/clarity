@@ -1,0 +1,316 @@
+"""Reviewed-universe issuer facts and coin profiles; no imputed fundamentals."""
+
+import asyncio
+import math
+import re
+from datetime import datetime, date, timedelta, timezone
+
+import httpx
+
+import providers
+import store
+
+UTC = timezone.utc
+ANNUAL = {
+    "revenue": (
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "Revenues",
+        "SalesRevenueNet",
+    ),
+    "net_income": ("NetIncomeLoss",),
+    "gross_profit": ("GrossProfit",),
+    "operating_income": ("OperatingIncomeLoss",),
+    "operating_cash_flow": ("NetCashProvidedByUsedInOperatingActivities",),
+    "capex": ("PaymentsToAcquirePropertyPlantAndEquipment",),
+}
+BALANCE = {
+    "assets": ("Assets",),
+    "liabilities": ("Liabilities",),
+    "equity": ("StockholdersEquity",),
+    "long_term_debt": ("LongTermDebtNoncurrent",),
+    "cash": ("CashAndCashEquivalentsAtCarryingValue",),
+}
+COIN = {
+    "price": "current_price",
+    "market_cap": "market_cap",
+    "volume_24h": "total_volume",
+    "fully_diluted_valuation": "fully_diluted_valuation",
+}
+SUPPLIES = ("circulating_supply", "max_supply", "total_supply")
+
+
+def number(x):
+    return type(x) in (float, int) and abs(x) <= 1e30 and math.isfinite(x)
+
+
+def metric(value, unit, quality, **details):
+    return dict(value=value, unit=unit, quality=quality, **details)
+
+
+def ratio(metrics, key, a, b):
+    if b > 0 and math.isfinite(a / b):
+        metrics[key] = metric(a / b, "fraction", "derived")
+
+
+def sec_history(doc, cik, as_of):
+    """Use only dated USD annual disclosures already available by the cutoff.
+
+    Treat filing dates as available at the start of the *following* UTC day.
+    Restatements replace earlier disclosures only after their own filing dates.
+    """
+    if str(doc["cik"]).zfill(10) != cik:
+        raise ValueError("Issuer mismatch")
+    gaap = doc["facts"]["us-gaap"]
+    by_period = {}
+    for key, tags in (ANNUAL | BALANCE).items():
+        for priority, tag in enumerate(tags):
+            for row in gaap.get(tag, {}).get("units", {}).get("USD", []):
+                if row.get("form") not in ("10-K", "10-K/A") or row.get("fp") != "FY":
+                    continue
+                try:
+                    end = date.fromisoformat(row["end"])
+                    filed = date.fromisoformat(row["filed"])
+                    if not end <= filed < as_of.astimezone(UTC).date():
+                        continue
+                    if key in ANNUAL:
+                        start = date.fromisoformat(row["start"])
+                        if not 350 <= (end - start).days <= 378:
+                            continue
+                    elif row.get("start"):
+                        continue
+                except (KeyError, ValueError, TypeError):
+                    continue
+                value = row.get("val")
+                if not number(value) or (key == "capex" and value < 0):
+                    continue
+                rank = (filed, -priority)
+                bucket = by_period.setdefault(end, {})
+                if key in bucket and bucket[key][0] > rank:
+                    continue
+                item = metric(
+                    value,
+                    "USD",
+                    "reported",
+                    tag=tag,
+                    filed=str(filed),
+                    accession=row.get("accn"),
+                    start=row.get("start"),
+                )
+                if key in bucket and bucket[key][0] == rank:
+                    prior = bucket[key][1]
+                    if (
+                        not prior
+                        or prior["value"] != value
+                        or prior["start"] != item["start"]
+                    ):
+                        item = None  # unresolved conflict within reporting date
+                bucket[key] = rank, item
+    history = []
+    for end, bucket in sorted(by_period.items()):
+        m = {key: pair[1] for key, pair in bucket.items() if pair[1]}
+        if not m:
+            continue
+        available = max(date.fromisoformat(i["filed"]) for i in m.values()) + timedelta(
+            days=1
+        )
+        if "revenue" in m:
+            rev = m["revenue"]
+            for field, name in (
+                ("net_income", "net_margin"),
+                ("gross_profit", "gross_margin"),
+                ("operating_income", "operating_margin"),
+            ):
+                if field in m and m[field]["start"] == rev["start"]:
+                    ratio(m, name, m[field]["value"], rev["value"])
+            if (
+                history
+                and 350 <= (end - date.fromisoformat(history[-1]["end"])).days <= 378
+            ):
+                old = history[-1]["metrics"].get("revenue")
+                if old and old["tag"] == rev["tag"] and old["value"] > 0:
+                    ratio(m, "revenue_yoy", rev["value"] - old["value"], old["value"])
+                    available = max(
+                        available, date.fromisoformat(old["filed"]) + timedelta(days=1)
+                    )
+        if (
+            "operating_cash_flow" in m
+            and "capex" in m
+            and m["operating_cash_flow"]["start"] == m["capex"]["start"]
+        ):
+            m["free_cash_flow"] = metric(
+                m["operating_cash_flow"]["value"] - m["capex"]["value"],
+                "USD",
+                "derived",
+            )
+        history.append(
+            dict(end=str(end), available_at=f"{available}T00:00:00+00:00", metrics=m)
+        )
+    return history[-10:]
+
+
+def coin_metrics(doc, key, ticker, now):
+    if doc["id"] != key or doc["symbol"].upper() != ticker.upper():
+        raise ValueError("Asset mismatch")
+    market = doc["market_data"]
+    when = datetime.fromisoformat(market.get("last_updated") or doc["last_updated"])
+    if when.tzinfo is None or when > now:
+        raise ValueError("Invalid source timestamp")
+    m = {}
+    for name, field in COIN.items():
+        value = (market.get(field) or {}).get("usd")
+        if number(value) and (value > 0 or name == "volume_24h" and value == 0):
+            m[name] = metric(
+                value, "USD", "provider_estimate" if name != "price" else "reported"
+            )
+    for field in SUPPLIES:
+        value = market.get(field)
+        if number(value) and value > 0:
+            m[field] = metric(value, ticker, "provider_estimate")
+    supplies = [
+        m[name]["value"]
+        for name in ("circulating_supply", "total_supply", "max_supply")
+        if name in m
+    ]
+    if supplies != sorted(supplies):
+        raise ValueError("Inconsistent supply")
+    if "volume_24h" in m and "market_cap" in m:
+        ratio(m, "turnover_24h", m["volume_24h"]["value"], m["market_cap"]["value"])
+    if "circulating_supply" in m and "max_supply" in m:
+        ratio(
+            m,
+            "circulating_fraction",
+            m["circulating_supply"]["value"],
+            m["max_supply"]["value"],
+        )
+    return m, when.astimezone(UTC)
+
+
+async def profile(asset: dict):
+    identifier = asset["id"]
+    mapping = asset.get("providers") or {}
+    crypto = asset.get("kind") == "crypto"
+    key = str(mapping.get("coingecko" if crypto else "sec") or "")
+    source = "CoinGecko" if crypto else "SEC companyfacts"
+    method = "coin_market_v1" if crypto else "us_gaap_annual_usd_v1"
+    base = dict(
+        asset_id=identifier,
+        source=source,
+        method=method,
+        provider_id=key,
+        metrics={},
+        history=[],
+        observed_at=None,
+        available_at=None,
+        retrieved_at=None,
+        registry={
+            k: asset.get(k)
+            for k in (
+                "ticker",
+                "name",
+                "exchange",
+                "kind",
+                "sector",
+                "industry",
+                "country",
+                "source",
+                "updated",
+            )
+        },
+    )
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,99}" if crypto else r"[0-9]{1,10}", key):
+        return dict(base, status="insufficient_evidence", missing=["provider_id"])
+    if not crypto and asset.get("kind") not in ("equity", "unknown"):
+        return dict(base, status="insufficient_evidence", missing=["unsupported_class"])
+
+    previous = await asyncio.to_thread(store.get_record, "live_profiles", identifier)
+    if previous and (
+        previous.get("provider_id") != key
+        or previous.get("method") != method
+        or previous["registry"]["ticker"] != asset["ticker"]
+    ):
+        previous = None
+    try:
+        if crypto:
+            url = "https://api.coingecko.com/api/v3/coins/" + key
+            params = {
+                name: "false"
+                for name in (
+                    "localization",
+                    "tickers",
+                    "community_data",
+                    "developer_data",
+                    "sparkline",
+                )
+            }
+            headers = {"x-cg-demo-api-key": providers.config("COINGECKO_API_KEY")}
+        else:
+            url = (
+                "https://data.sec.gov/api/xbrl/companyfacts/CIK"
+                + key.zfill(10)
+                + ".json"
+            )
+            params = {}
+            headers = {"User-Agent": providers.config("SEC_USER_AGENT")}
+        doc = await providers.fetch(url, params, headers)
+        now = datetime.now(UTC)
+        if crypto:
+            metrics, observed = coin_metrics(doc, key, asset["ticker"], now)
+            history = []
+            available = now.isoformat()
+            stale = now - observed > timedelta(hours=1)
+            expected = set(COIN) | set(SUPPLIES)
+            end = observed.isoformat()
+        else:
+            history = await asyncio.to_thread(sec_history, doc, key.zfill(10), now)
+            if not history:
+                raise ValueError("Missing supported annual filings")
+            latest = history[-1]
+            metrics = latest["metrics"]
+            available, end = latest["available_at"], latest["end"]
+            stale = (now.date() - date.fromisoformat(end)).days > 550
+            expected = set(ANNUAL) | set(BALANCE)
+        if not metrics:
+            raise ValueError("Missing measurements")
+    except (
+        providers.IntegrationUnavailable,
+        httpx.HTTPError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OverflowError,
+    ) as exc:
+        status = "insufficient_evidence"
+        if isinstance(exc, (providers.IntegrationUnavailable, httpx.HTTPError)):
+            status = (
+                "rate_limited"
+                if "429" in str(exc) or "Local provider limit" in str(exc)
+                else "provider_unavailable"
+            )
+        if previous:
+            return dict(previous, status="stale", refresh_status=status)
+        return dict(base, status=status, missing=["validated_response"])
+    missing = sorted(expected - set(metrics))
+    result = dict(
+        base,
+        status="stale" if stale else "partial" if missing else "success",
+        observed_at=end,
+        available_at=available,
+        retrieved_at=now.isoformat(),
+        metrics=metrics,
+        history=history,
+        missing=missing,
+    )
+    if previous:
+        if previous["observed_at"] > end:
+            return dict(previous, status="stale", refresh_status="out_of_order")
+        # Cache hits must not advance first availability or churn DB revisions.
+        if all(
+            previous.get(field) == result[field]
+            for field in ("observed_at", "metrics", "history", "registry", "status")
+        ):
+            return previous
+        if crypto and previous["observed_at"] == end and previous["metrics"] == metrics:
+            result["available_at"] = previous["available_at"]
+    await asyncio.to_thread(store.archive, "live_profiles", {identifier: result})
+    return result

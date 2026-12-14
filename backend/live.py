@@ -1,0 +1,302 @@
+"""Private, explicitly requested live USD data. No demo fallbacks."""
+
+import asyncio
+import hashlib
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field, StrictBool
+
+import live_book as ledger
+import live_context
+import live_features
+import live_market as market
+import live_profiles
+import store
+
+Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
+UTC = timezone.utc
+
+
+class Request(BaseModel, extra="forbid", allow_inf_nan=False):
+    pass
+
+
+class Candidate(Request):
+    asset_id: str = Field(min_length=1, max_length=100)
+    amount_usd: float = Field(gt=0, le=1e12)
+    funding: Literal["additional", "rebalance", "cash"] = "additional"
+
+
+class Explanation(Request):
+    uid: str = Field(min_length=1, max_length=120)
+    mode: Literal["context", "local", "claude"] = "context"
+    consent: StrictBool = False
+
+
+class Rules(Request):
+    enabled: StrictBool = False
+    minimum: float = Field(default=0.15, ge=0, le=1)
+    quiet_from: int = Field(default=22, ge=0, le=23)
+    quiet_until: int = Field(default=6, ge=0, le=23)
+    daily_limit: int = Field(default=5, ge=1, le=20)
+
+
+def preferences(book):
+    return Rules.model_validate(store.get_record("live_rules", book) or {})
+
+
+def notify(book, items):
+    rules = preferences(book)
+    now = datetime.now(UTC)
+    a, b = rules.quiet_from, rules.quiet_until
+    quiet = a <= now.hour < b if a <= b else now.hour >= a or now.hour < b
+    if not rules.enabled or quiet:
+        return
+    kind = "live_alerts:" + book
+    history = store.records(kind, limit=100)
+    remaining = rules.daily_limit - sum(
+        x["at"][:10] == now.date().isoformat() for x in history
+    )
+    fresh = {}
+    for item in sorted(items, key=lambda x: x.get("importance") or 0, reverse=True):
+        if len(fresh) >= remaining:
+            break
+        if (
+            not item.get("importance")
+            or item["importance"] < rules.minimum
+            or item.get("stale")
+        ):
+            continue
+        if (now - datetime.fromisoformat(item["published"])).total_seconds() > 86400:
+            continue
+        group = item["published"][:10] + item["category"] + str(sorted(item["symbols"]))
+        key = hashlib.sha256(group.encode()).hexdigest()
+        if key in fresh or store.get_record(kind, key):
+            continue
+        fresh[key] = dict(
+            uid=key,
+            event=item["id"],
+            title=item["title"],
+            at=now.isoformat(),
+            source=item["source"],
+            importance=item["importance"],
+            read=False,
+        )
+    if fresh:
+        store.archive(kind, fresh)
+
+
+async def dashboard(book, refresh=False):
+    rows = await asyncio.to_thread(ledger.trades, book)
+    ids = ledger.positions(rows)
+    assets = await asyncio.to_thread(market.registry)
+    quotes = await market.batch(ids, assets, refresh)
+    report = ledger.value(rows, quotes)
+    report.update(quotes=quotes, book=book, mode="live", trades=rows)
+    if refresh and ids and report["status"] == "success":
+        stamp = report["as_of"]
+        store.archive(
+            "live_nav:" + book,
+            {
+                stamp[:16]: dict(
+                    at=stamp,
+                    value=report["total_usd"],
+                    net=report["net_flows_usd"],
+                    source="live_quote",
+                    method=report["method"],
+                )
+            },
+        )
+    report["nav"] = sorted(
+        store.records("live_nav:" + book, limit=500), key=lambda r: r["at"]
+    )
+    return report
+
+
+async def scheduled(minutes, cap):
+    # Explicitly enabled, single process, main book only. No AI or cloud generation.
+    while True:
+        try:
+            rows = ledger.trades("main")
+            count = len(ledger.positions(rows))
+            if 0 < count <= cap:
+                report = await dashboard("main", True)
+                status = report["status"]
+                if status == "success" and preferences("main").enabled:
+                    news = await live_context.headlines(
+                        report["weights"], market.registry()
+                    )
+                    notify("main", news["items"])
+            else:
+                status = "empty" if not count else "over_limit"
+            store.archive(
+                "live_schedule",
+                {"main": dict(status=status, at=market.now().isoformat())},
+            )
+        except Exception:
+            # Next cycle restarts from the persisted trades, quotes and articles.
+            import logging
+
+            logging.getLogger(__name__).warning("Live refresh failed")
+        await asyncio.sleep(minutes * 60)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    try:
+        minutes = int(os.getenv("LIVE_REFRESH_MINUTES", "0"))
+        cap = int(os.getenv("LIVE_MAX_ASSETS", "0"))
+    except ValueError:
+        minutes = cap = 0
+    task = (
+        asyncio.create_task(scheduled(minutes, cap))
+        if minutes >= 15 and 1 <= cap <= 50
+        else None
+    )
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+router = APIRouter(prefix="/live", tags=["Live USD"], lifespan=lifespan)
+
+
+@router.get("/search")
+async def search(
+    q: str = Query(min_length=1, max_length=80),
+    kind: Literal["registry", "equity", "crypto"] = "registry",
+):
+    if not q.strip():
+        raise HTTPException(422, "Enter search term")
+    try:
+        items = await market.discover(q.strip(), kind)
+        return dict(status="success" if items else "no_matches", items=items)
+    except market.IntegrationUnavailable as exc:
+        return dict(
+            status="rate_limited" if "429" in str(exc) else "provider_unavailable",
+            items=[],
+        )
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return dict(status="invalid_response", items=[])
+
+
+def listing(asset_id):
+    row = market.registry().get(asset_id)
+    if not row:
+        raise HTTPException(404, "Unknown listing")
+    return row
+
+
+@router.get("/quote")
+async def quote(asset_id: str):
+    return await market.get_quote(listing(asset_id))
+
+
+@router.get("/profile")
+async def profile(asset_id: str):
+    return await live_profiles.profile(listing(asset_id))
+
+
+@router.get("/portfolio")
+async def portfolio(book: Book = "main"):
+    return await dashboard(book)
+
+
+@router.post("/refresh")
+async def refresh(book: Book = "main"):
+    return await dashboard(book, True)
+
+
+@router.post("/trades")
+def record(trade: ledger.Trade, book: Book = "main"):
+    if trade.asset_id != "CASH":
+        listing(trade.asset_id)
+    ledger.append(book, trade)
+    return dict(status="success", uid=trade.uid)
+
+
+async def current(book):
+    p = await dashboard(book)
+    if p["status"] != "success" or not p["weights"]:
+        raise HTTPException(409, "Refresh all open holdings first")
+    return p
+
+
+@router.post("/risk")
+async def risk(book: Book = "main"):
+    p = await current(book)
+    return await live_features.analyze(p["weights"], market.registry())
+
+
+@router.post("/simulate")
+async def simulate(c: Candidate, book: Book = "main"):
+    p = await current(book)
+    rows = market.registry()
+    if c.asset_id not in rows:
+        raise HTTPException(404, "Unknown listing")
+    amount = c.amount_usd
+    invested = sum(x["value_usd"] for x in p["holdings"])
+    if (c.funding == "cash" and amount > p["cash_usd"]) or (
+        c.funding == "rebalance" and amount > invested
+    ):
+        raise HTTPException(422, "Insufficient funds")
+    fraction = amount / (invested if c.funding == "rebalance" else invested + amount)
+    after = {k: v * (1 - fraction) for k, v in p["weights"].items()}
+    after[c.asset_id] = after.get(c.asset_id, 0) + fraction
+    result = await live_features.analyze(p["weights"], rows, after=after)
+    result.update(funding=c.funding, amount_usd=amount, proposed=after)
+    return result
+
+
+@router.post("/news")
+async def news(book: Book = "main"):
+    p = await dashboard(book)
+    weights = p["weights"] if p["status"] == "success" else {}
+    result = await live_context.headlines(weights, market.registry())
+    if weights:
+        notify(book, result["items"])
+    return result
+
+
+@router.post("/explain")
+async def explain(req: Explanation, book: Book = "main"):
+    if req.mode == "claude" and not req.consent:
+        raise HTTPException(403, "Explicit cloud consent required")
+    p = await dashboard(book)
+    return await live_context.explain(
+        req.uid,
+        p["weights"] if p["status"] == "success" else {},
+        market.registry(),
+        req.mode,
+    )
+
+
+@router.get("/alerts")
+def alerts(book: Book = "main"):
+    return dict(
+        rules=preferences(book),
+        items=store.records("live_alerts:" + book, limit=100),
+        schedule=store.get_record("live_schedule", book),
+    )
+
+
+@router.post("/alerts")
+def rules(data: Rules, book: Book = "main"):
+    store.archive("live_rules", {book: data.model_dump()})
+    return alerts(book)
+
+
+@router.post("/alerts/{uid}/read")
+def read(uid: str, book: Book = "main"):
+    row = store.get_record("live_alerts:" + book, uid)
+    if not row:
+        raise HTTPException(404)
+    store.archive("live_alerts:" + book, {uid: dict(row, read=True)})
+    return alerts(book)

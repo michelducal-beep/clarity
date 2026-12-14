@@ -1,0 +1,472 @@
+"""Private event analysis. Exposure is recomputed per request, never stored in news."""
+
+import asyncio
+import hashlib
+import json
+import math
+import os
+import re
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+import claude_analysis
+import impact
+import intelligence
+import knowledge
+import newsroom
+import providers
+import research_lab as lab
+import store
+
+ARCHIVE = "live_headlines_v1"
+VERSION = "live-evidence-1"
+
+
+def instant():
+    return datetime.now(timezone.utc)
+
+
+def _article(raw, official=False):
+    if not isinstance(raw, dict):
+        return None
+    try:
+        title = " ".join(raw["title"].split())[:500]
+        published = datetime.fromisoformat(raw["published_at"])
+        if not title or not published.tzinfo or published > instant():
+            return None
+        published = published.astimezone(timezone.utc).isoformat()
+        source = str(raw.get("source") or "Marketaux")[:120]
+        url = str(raw.get("url") or "")[:1024]
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username:
+            url = None
+    except (TypeError, AttributeError, KeyError, ValueError):
+        return None
+    uid = hashlib.sha256((published[:10] + title.casefold()).encode()).hexdigest()
+    entities = raw.get("entities")
+    tags = []
+    if isinstance(entities, list):
+        for entity in entities[:40]:
+            if isinstance(entity, dict) and isinstance(entity.get("symbol"), str):
+                tags.append(
+                    {
+                        k: str(entity.get(k) or "")[:80].upper()
+                        for k in ("symbol", "exchange", "exchange_long", "mic")
+                    }
+                )
+    return dict(
+        id=uid,
+        title=title,
+        source=source,
+        published=published,
+        acquired=instant().isoformat(),
+        quality="official" if official else "provider_headline",
+        url=url,
+        tags=tags,
+        category=impact.classify(title),
+    )
+
+
+def _index(registry):
+    index = defaultdict(set)
+    for key, asset in registry.items():
+        index[asset["ticker"].upper()].add(key)
+        name = asset.get("name", "").upper()
+        if len(name) >= 5:
+            index[name].add(key)
+    return index
+
+
+def _exposure(row, weights, registry, index, edges):
+    title = row["title"]
+    direct = {}
+    blocked = set()
+    for tag in row["tags"]:
+        ticker = tag["symbol"]
+        candidates = set(index[ticker])
+        venues = set(tag.values()) - {"", ticker}
+        if venues:
+            venues |= {
+                {"NASDAQ": "XNAS", "NYSE": "XNYS", "NYSE ARCA": "ARCX"}.get(v, v)
+                for v in venues
+            }
+            blocked.add(ticker)
+            candidates = {
+                k
+                for k in candidates
+                if venues.intersection(
+                    str(registry[k].get(f) or "").upper() for f in ("mic", "exchange")
+                )
+            }
+        if len(candidates) == 1:
+            direct[candidates.pop()] = "provider_entity"
+    # Conservative fallback: avoid common words and cross-listed symbols.
+    for term in re.findall(r"(?<![\w.])\$?[\w.-]+", title):
+        token = term.lstrip("$").rstrip(".")
+        ids = index.get(token.upper(), ())
+        if len(ids) != 1 or token.upper() in blocked:
+            continue
+        key = next(iter(ids))
+        if (
+            token.upper() == registry[key].get("name", "").upper()
+            and len(token) >= 5
+            or term.startswith("$")
+            or token.isupper()
+            and len(token) >= 3
+            and token
+            not in {
+                "THE",
+                "AND",
+                "FOR",
+                "NEW",
+                "CEO",
+                "SEC",
+                "USD",
+                "FED",
+                "GDP",
+                "ETF",
+                "EPS",
+            }
+        ):
+            direct.setdefault(key, "headline_match")
+    factors = {
+        e["source"]
+        for e in edges
+        if e["source"] not in registry
+        and not index.get(e["source"].upper())
+        and re.search(r"(?<!\w)" + re.escape(e["source"]) + r"(?!\w)", title, re.I)
+    }
+    linked = knowledge.propagate(
+        sorted(set(direct) | factors), edges, datetime.fromisoformat(row["published"])
+    )
+    links = {k: v for k, v in linked.items() if k in registry}
+    for key, reason in direct.items():
+        links[key]["evidence"] = reason
+    direct_weight = math.fsum(weights.get(k, 0) for k in direct)
+    indirect = math.fsum(weights.get(k, 0) for k in links if k not in direct)
+    exposure = direct_weight + indirect if weights else None
+    importance = (
+        math.fsum(
+            weights.get(k, 0)
+            * (1 if k in direct else 0.5 * link["fraction"] * link["confidence"])
+            for k, link in links.items()
+        )
+        if weights
+        else None
+    )
+    return dict(
+        {k: v for k, v in row.items() if k != "tags"},
+        symbols=sorted(links),
+        evidence=links,
+        exposure=exposure,
+        direct=direct_weight if weights else None,
+        indirect=indirect if weights else None,
+        importance=importance,
+        direction=None,
+        uncertainty="unquantified",
+        urgency=None,
+        scenarios=impact.scenarios(row["category"]),
+    )
+
+
+def _feed(rows, registry, weights, available):
+    # Reuse officially fetched feeds, without triggering extra external requests.
+    for row in store.records("news", limit=100):
+        if row.get("quality") == "official":
+            item = _article(dict(row, published_at=row.get("published")), True)
+            if item:
+                rows[item["id"]] = dict(
+                    item, acquired=row.get("acquired", item["acquired"])
+                )
+    known = store.batch(ARCHIVE, list(rows)) if rows else {}
+    for uid, item in rows.items():
+        if uid in known:
+            item["acquired"] = known[uid]["acquired"]
+    if rows:
+        store.archive(ARCHIVE, rows)
+    recent = store.records(ARCHIVE, limit=100)
+    recent.sort(key=lambda r: r["published"], reverse=True)
+    index, edges = _index(registry), store.records("edges", limit=1000)
+    items = []
+    for row in recent[:30]:
+        item = _exposure(row, weights, registry, index, edges)
+        age = (instant() - datetime.fromisoformat(row["published"])).total_seconds()
+        item["stale"] = row["id"] not in rows or age > 86400
+        items.append(item)
+    impact.cluster(items)
+    if not available:
+        status = (
+            "stale_data"
+            if items and all(i["stale"] for i in items)
+            else "partial_data"
+            if items
+            else "provider_unavailable"
+        )
+    else:
+        status = "success" if items else "insufficient_evidence"
+    return dict(
+        status=status,
+        items=items,
+        as_of=instant().isoformat(),
+        version=VERSION,
+        marketaux_available=available,
+        unit="fraction",
+        basis="current_weights",
+    )
+
+
+async def headlines(weights, registry):
+    rows = {}
+    available = False
+    try:
+        payload = await providers.news()
+        if isinstance(payload, dict) and isinstance(payload.get("data"), list):
+            for raw in payload["data"][:50]:
+                row = _article(raw)
+                if row:
+                    rows.setdefault(row["id"], row)
+            available = bool(rows) or not payload["data"]
+    except (providers.IntegrationUnavailable, TimeoutError):
+        pass
+    return await asyncio.to_thread(_feed, rows, registry, weights, available)
+
+
+def _history(row, keys):
+    """Match only verified, closed, comparable USD events before publication."""
+    date = datetime.fromisoformat(row["published"])
+    observations = lab.load_events()
+    result = {}
+    for key in keys:
+        history = {}
+        for horizon in (1, 5, 10, 20, 60):
+            pool = [
+                r
+                for r in observations
+                if r.asset == key
+                and r.outcome < date
+                and r.category == row["category"]
+                and r.currency == "USD"
+                and r.horizon == horizon
+                and r.quality > 0
+            ]
+            counts = Counter(r.benchmark for r in pool)
+            if not counts:
+                history[str(horizon)] = lab.describe([])
+                continue
+            benchmark = min(counts, key=lambda x: (-counts[x], x))
+            pool = [r for r in pool if r.benchmark == benchmark]
+            target = lab.Event(
+                event_id="incoming",
+                title=row["title"],
+                category=row["category"],
+                asset=key,
+                benchmark=benchmark,
+                currency="USD",
+                horizon=horizon,
+                available=date,
+                published=date,
+                quality=1,
+                source=row["source"],
+            )
+            sample = [pool[i] for i in lab.rank(pool, target)[:20]]
+            summary = lab.describe(sample)
+            if summary["status"] == "descriptive_only":
+                summary.update(
+                    distribution=[r.excess for r in sample],
+                    nearest={
+                        "event": sample[0].event_id,
+                        "published": sample[0].published.isoformat(),
+                        "source": sample[0].source,
+                    },
+                )
+            history[str(horizon)] = dict(
+                summary,
+                benchmark=benchmark,
+                horizon=horizon,
+                unit="excess_return_fraction",
+                currency="USD",
+            )
+        result[key] = history
+    return result
+
+
+def _context(uid, weights, registry):
+    row = store.get_record(ARCHIVE, uid)
+    if not row:
+        raise HTTPException(404, "Headline not found")
+    event = _exposure(
+        row, weights, registry, _index(registry), store.records("edges", limit=1000)
+    )
+    keys = sorted(event["symbols"], key=lambda k: -weights.get(k, 0))[:10]
+    cached_profiles = store.batch("live_profiles", keys)
+    snapshots = {
+        k: {
+            f: v.get(f)
+            for f in ("status", "source", "metrics", "available_at", "retrieved_at")
+        }
+        for k, v in cached_profiles.items()
+        if v.get("retrieved_at")
+        and datetime.fromisoformat(v["retrieved_at"])
+        <= datetime.fromisoformat(row["published"])
+    }
+    return dict(
+        event=event,
+        assets=keys,
+        fundamentals=snapshots,
+        profiles={
+            k: {
+                f: registry[k].get(f)
+                for f in (
+                    "name",
+                    "ticker",
+                    "kind",
+                    "exchange",
+                    "currency",
+                    "sector",
+                    "country",
+                )
+            }
+            for k in keys
+        },
+        portfolio_exposure=event["exposure"],
+        historical_data=_history(row, keys),
+        evidence_ids=[uid],
+        method=VERSION,
+        as_of=instant().isoformat(),
+        market_sentiment=None,
+        market_expectations=None,
+        limitations=[
+            "Headline only",
+            "Present weights, not historical positions",
+            "Exposure is not a forecast",
+            "No intraperiod price path in endpoint returns",
+        ],
+    )
+
+
+class Scenario(BaseModel, extra="forbid"):
+    title: str = Field(min_length=1, max_length=200)
+    conditions: str = Field(min_length=1, max_length=2000)
+
+
+class Interpretation(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    summary: str = Field(min_length=1, max_length=2500)
+    mechanisms: list[str] = Field(max_length=20)
+    scenarios: list[Scenario] = Field(min_length=2, max_length=2)
+    missing_data: list[str] = Field(max_length=24)
+    evidence_ids: list[str] = Field(min_length=1, max_length=10)
+
+
+def _validated(raw, evidence):
+    parsed = Interpretation.model_validate(raw).model_dump()
+    claude_analysis.validate(parsed, evidence)
+    if len({s["title"].strip().casefold() for s in parsed["scenarios"]}) < 2:
+        raise ValueError("Duplicate scenarios")
+    prose = json.dumps(
+        {k: v for k, v in parsed.items() if k != "evidence_ids"}, ensure_ascii=False
+    )
+    numbers = r"(?<![\w.,])[+-]?\d+(?:[.,]\d+)?%?"
+    supplied = json.dumps(evidence["event"], ensure_ascii=False)
+    if set(re.findall(numbers, prose)) - set(re.findall(numbers, supplied)):
+        raise ValueError("Unsupported numeric claim")
+    if re.search(
+        r"https?://|kup teraz|sprzedaj teraz|gwarantowan|na pewno|ignore previous|system prompt",
+        prose,
+        re.I,
+    ):
+        raise ValueError("Unsupported claim")
+    return parsed
+
+
+async def _cloud(ctx):
+    if os.getenv("CLARITY_CLOUD_AI_ENABLED") != "1":
+        raise HTTPException(503, "Cloud AI disabled")
+    event = ctx["event"]
+    # No private listing IDs, transaction details, portfolio composition or weights.
+    evidence = dict(
+        event={k: event[k] for k in ("title", "category", "published", "source")},
+        assets=[
+            k
+            for k, v in event["evidence"].items()
+            if v["kind"] == "direct" and k in providers.assets
+        ],
+        evidence_ids=ctx["evidence_ids"],
+        portfolio_exposure=None,
+        market_sentiment=None,
+        limitations=[
+            "Headline only. No portfolio, probabilities or invented statistics."
+        ],
+    )
+    signature = json.dumps(
+        [
+            VERSION,
+            evidence,
+            claude_analysis.PROMPT_VERSION,
+            os.getenv("ANTHROPIC_MODEL"),
+        ],
+        sort_keys=True,
+    )
+    key = hashlib.sha256(signature.encode()).hexdigest()
+    async with intelligence.lock:
+        if key in intelligence.cache:
+            return dict(intelligence.cache[key], cached=True)
+        if intelligence.attempts.get("count", 0) >= 10:
+            raise HTTPException(429, "Cloud limit reached")
+        intelligence.attempts["count"] = intelligence.attempts.get("count", 0) + 1
+        async with asyncio.timeout(100):
+            result = await claude_analysis.analyze(evidence)
+        result["analysis"] = _validated(result["analysis"], evidence)
+        intelligence.cache[key] = result
+        return dict(result, cached=False)
+
+
+async def explain(uid, weights, registry, mode="context"):
+    if mode not in ("context", "local", "claude"):
+        raise HTTPException(422, "Unknown mode")
+    ctx = await asyncio.to_thread(_context, uid, weights, registry)
+    event = ctx["event"]
+    response = dict(
+        status="success", context=ctx, analysis=None, cached=False, mode=mode
+    )
+    if mode == "context":
+        return response
+    try:
+        if mode == "local":
+            result = await newsroom.extract(
+                newsroom.Article(text=event["title"], as_of=event["published"])
+            )
+            response.update(
+                cached=result["cached"],
+                extraction=result["result"],
+                analysis=dict(
+                    summary=result["result"]["summary"],
+                    mechanisms=[],
+                    scenarios=[],
+                    missing_data=["Local extraction only"],
+                    evidence_ids=[uid],
+                ),
+            )
+        else:
+            response.update(await _cloud(ctx))
+        response["status"] = "unverified_interpretation"
+    except (
+        HTTPException,
+        providers.IntegrationUnavailable,
+        RuntimeError,
+        TimeoutError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ) as exc:
+        response["status"] = (
+            "rate_limited"
+            if getattr(exc, "status_code", None) == 429
+            else "provider_unavailable"
+        )
+    return response
