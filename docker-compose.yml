@@ -24,6 +24,11 @@ services:
     environment:
       DATABASE_URL: postgresql://clarity:${POSTGRES_PASSWORD}@db:5432/clarity
       OLLAMA_URL: http://host.docker.internal:11434
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3).read()"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
     ports:
       - "127.0.0.1:8000:8000"
     extra_hosts:

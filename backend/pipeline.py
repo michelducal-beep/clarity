@@ -14,7 +14,7 @@ def utc():
     return datetime.now(timezone.utc).isoformat()
 
 
-async def research(ids, weights):
+async def research(ids, weights, units=None):
     if not ids or len(ids) != len(set(ids)) or not set(ids) <= assets.keys():
         raise ValueError("Invalid assets")
     end = date.today() - timedelta(days=1)
@@ -46,6 +46,25 @@ async def research(ids, weights):
         fx = prices[assets[i]["currency"] + "PLN.FOREX"]
         series[i] = {d: base[d] * fx[d] for d in base.keys() & fx.keys()}
     aligned = aligned_returns(series)
+    valuation = None
+    if units is not None:
+        if len(units) != len(ids):
+            raise ValueError("Check units")
+        day = aligned["dates"][-1]
+        try:
+            values = []
+            for asset, n in zip(ids, units):
+                rows = data[symbols.index(assets[asset]["eod"])]
+                close = float(next(row["close"] for row in rows if row["date"] == day))
+                values.append(
+                    n * close * prices[assets[asset]["currency"] + "PLN.FOREX"][day]
+                )
+            if not all(0 < v < 1e25 for v in values):
+                raise ValueError()
+        except (ValueError, TypeError, KeyError, StopIteration):
+            raise IntegrationUnavailable("Missing closing prices")
+        valuation = sum(values)
+        weights = [v / valuation for v in values]
     result = analyze(weights, aligned["returns"])
     archive(
         "prices",
@@ -59,6 +78,8 @@ async def research(ids, weights):
         "end": aligned["dates"][-1],
         "source": "EODHD",
         "currency": "PLN",
+        "valuation": valuation,
+        "weights": weights,
         "result": result,
     }
 
@@ -80,14 +101,24 @@ def ingest(rows, weights, edges):
             published = datetime.fromisoformat(row["published_at"])
             if not title or not published.tzinfo:
                 continue
+            direct = mentions(title)
+            factors = {
+                e["source"]
+                for e in edges
+                if e["source"] not in assets
+                and re.search(
+                    r"(?<!\w)" + re.escape(e["source"]) + r"(?!\w)", title, re.I
+                )
+            }
             links = map_assets(
-                mentions(title),
+                direct + sorted(factors),
                 [
                     e
                     for e in edges
                     if datetime.fromisoformat(e["observed_at"]) <= published
                 ],
             )
+            links = {k: v for k, v in links.items() if k in assets}
             symbols = list(links)
             share = sum(w for w, s in zip(weights, assets) if s in links)
             score = sum(
@@ -120,8 +151,8 @@ def ingest(rows, weights, edges):
     return unique
 
 
-async def feed(weights):
-    raw = await news()
+async def feed(weights, rows=None):
+    raw = await news() if rows is None else {"data": rows}
     if not isinstance(raw, dict) or not isinstance(raw.get("data"), list):
         raise IntegrationUnavailable("Invalid news")
     items = ingest(raw["data"], weights, records("edges"))

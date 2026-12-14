@@ -26,6 +26,10 @@ jobs:
       - name: Compose smoke test
         run: |
           python setup_demo.py
-          docker compose --env-file backend/.env up -d --build
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+          docker compose --env-file backend/.env up -d --wait --wait-timeout 120 --build
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
           curl -fsS -H "Authorization: Bearer $(sed -n 's/^CLARITY_TOKEN=//p' backend/.env)" http://127.0.0.1:8000/status
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'app.js'
+      - name: Container diagnostics
+        if: failure()
+        run: test ! -f backend/.env || docker compose --env-file backend/.env logs --tail 40

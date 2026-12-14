@@ -44,6 +44,10 @@ def check(engine, width):
     for name in ("1D", "1T", "1M", "1R", "2R"):
         click(name)
     click("Szukaj")
+    page.get_by_role("textbox", name="Szukaj").fill("MSFT")
+    has("MICROSOFT")
+    assert page.get_by_label("Ilość jednostek").count() == 0
+    page.get_by_role("textbox", name="Szukaj").fill("NVDA")
     page.get_by_label("Ilość jednostek").fill("2")
     page.get_by_role("button", name="Zapisz transakcję").click()
     has("2 szt.")

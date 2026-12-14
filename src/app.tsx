@@ -1,6 +1,15 @@
+import sec from "../backend/sec.json";
 import { useState, useEffect, useMemo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { catalog, stats, allocate, scenarios, sum, market } from "./risk.js";
+import {
+  beta,
+  catalog,
+  stats,
+  allocate,
+  scenarios,
+  sum,
+  market,
+} from "./risk.js";
 import { read, portfolio, key, pln } from "./portfolio.js";
 import { api, authenticate, token } from "./services.js";
 import "./styles.css";
@@ -190,6 +199,14 @@ function Book({
   const [query, filter] = useState(""),
     [idx, choose] = useState(0);
   const a = catalog[idx];
+  const q = query.trim().toLowerCase();
+  const matches = catalog.filter((x) =>
+    [x.name, x.id, x.isin].some((v) => v?.toLowerCase().includes(q)),
+  );
+  const profiles = sec.profiles.filter((x) =>
+    [x.name, x.ticker, String(x.cik)].some((v) => v.toLowerCase().includes(q)),
+  );
+
   if (search)
     return (
       <>
@@ -197,13 +214,20 @@ function Book({
           aria-label="Szukaj"
           placeholder="Nazwa, ticker lub ISIN"
           value={query}
-          onChange={(e) => filter(e.target.value)}
+          onChange={(e) => {
+            const term = e.target.value.toLowerCase().trim();
+            filter(term);
+            const i = catalog.findIndex((x) =>
+              [x.id, x.name, x.isin].some((v) =>
+                v?.toLowerCase().includes(term),
+              ),
+            );
+            if (i >= 0) choose(i);
+          }}
         />
         {catalog.map(
           (x, i) =>
-            (x.id + x.name + x.isin)
-              .toLowerCase()
-              .includes(query.trim().toLowerCase()) && (
+            matches.includes(x) && (
               <button
                 key={x.id}
                 aria-pressed={idx === i}
@@ -217,51 +241,68 @@ function Book({
               </button>
             ),
         )}
-        {!catalog.some((x) =>
-          (x.id + x.name + x.isin)
-            .toLowerCase()
-            .includes(query.trim().toLowerCase()),
-        ) && <p>Brak wyników w katalogu demo.</p>}
-        <h2>
-          {a.id} · {a.exchange} · {a.currency}
-        </h2>
-        <small>
-          {a.isin} · cena demo {pln(a.price)} · masz {p.units[idx]} szt.
-        </small>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            save([
-              ...trades,
-              {
-                id: a.id,
-                quantity: Number(f.get("qty")) * Number(f.get("side")),
-                at: new Date().toISOString(),
-              },
-            ]);
-          }}
-        >
-          <label>
-            Operacja
-            <select name="side">
-              <option value="1">Kupno</option>
-              <option value="-1">Sprzedaż</option>
-            </select>
-          </label>
-          <label>
-            Ilość jednostek
-            <input
-              name="qty"
-              type="number"
-              min=".000001"
-              step=".000001"
-              required
-              inputMode="decimal"
-            />
-          </label>
-          <button className="primary">Zapisz transakcję · {a.id}</button>
-        </form>
+        {!matches.length && <p>Brak instrumentu w portfelu demo.</p>}
+        <details key={q} open={!!q && !matches.length}>
+          <summary>Katalog SEC · {profiles.length} wyników</summary>
+          <small>
+            Stan z {sec.retrieved} · dane identyfikacyjne bez notowań
+          </small>
+          <div style={{ maxHeight: 225, overflowY: "auto" }}>
+            {profiles.map((x) => (
+              <p className="asset" key={x.cik}>
+                <b>{x.ticker}</b> · {x.name}
+                <br />
+                <small>
+                  {x.exchange} · CIK {x.cik}
+                </small>
+              </p>
+            ))}
+          </div>
+        </details>
+        {matches.includes(a) && (
+          <>
+            <h2>
+              {a.id} · {a.exchange} · {a.currency}
+            </h2>
+            <small>
+              {a.isin} · cena demo {pln(a.price)} · masz {p.units[idx]} szt.
+            </small>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                save([
+                  ...trades,
+                  {
+                    id: a.id,
+                    quantity: Number(f.get("qty")) * Number(f.get("side")),
+                    at: new Date().toISOString(),
+                  },
+                ]);
+              }}
+            >
+              <label>
+                Operacja
+                <select name="side">
+                  <option value="1">Kupno</option>
+                  <option value="-1">Sprzedaż</option>
+                </select>
+              </label>
+              <label>
+                Ilość jednostek
+                <input
+                  name="qty"
+                  type="number"
+                  min=".000001"
+                  step=".000001"
+                  required
+                  inputMode="decimal"
+                />
+              </label>
+              <button className="primary">Zapisz transakcję · {a.id}</button>
+            </form>
+          </>
+        )}
       </>
     );
   return (
@@ -377,6 +418,20 @@ function Analyze({ p }: { p: Position }) {
           <b>{(100 * r.parts[i]).toFixed(2)} pp</b>
         </p>
       ))}
+      <p>Beta względem SPY · {beta(r.daily).toFixed(2)}</p>
+      <small>
+        Wrażliwość na syntetyczny czynnik rynku USA. Wartość 1 oznacza
+        jednostkową ekspozycję w badanej próbie.
+      </small>
+      <Action
+        name="Wspólny skład SPY i VWCE"
+        run={async () => {
+          const x = await api("overlap");
+          return x.overlap == null
+            ? "Brak kompletnych składów na wspólny dzień."
+            : x.date + " · " + pct(x.overlap) + " · " + x.sources.join(", ");
+        }}
+      />
       <h2>Korelacja Pearsona</h2>
       <select
         aria-label="Okno analizy"
@@ -453,7 +508,10 @@ function Analyze({ p }: { p: Position }) {
       <Action
         name="Historia EODHD · analiza w PLN"
         run={async () => {
-          const x = await api("research", req);
+          const x = await api("research", {
+            ...req,
+            units: p.total ? ids.map((i) => p.units[i]) : undefined,
+          });
           return (
             "EODHD · " +
             x.start +
@@ -463,7 +521,9 @@ function Analyze({ p }: { p: Position }) {
             x.result.observations +
             " sesji · zmienność " +
             pct(x.result.volatility) +
-            " · wagi demo"
+            (x.valuation
+              ? " · wycena na koniec okresu " + pln(x.valuation)
+              : " · wagi demo")
           );
         }}
       />
@@ -667,12 +727,39 @@ function EventView({ p, index }: Props & { index: number }) {
         </p>
       ))}
       <h2>Historyczne analogie</h2>
-      <p>Brak zweryfikowanej próby. Reakcja i pewność nieoszacowane.</p>
+      <p>
+        Reakcja i pewność nieoszacowane. Próbki historyczne mają charakter
+        opisowy.
+      </p>
+      <Action
+        name="Sprawdź zaimportowane analogie"
+        run={async () => {
+          const x = await api("analogues/" + index);
+          return (
+            x.asset +
+            " względem " +
+            x.benchmark +
+            " · 5 sesji · " +
+            x.count +
+            " zdarzeń · " +
+            (x.median == null
+              ? "brak wystarczających danych"
+              : "mediana " +
+                pct(x.median) +
+                " · P10–P90 " +
+                x.range_10_90.map(pct).join(" do "))
+          );
+        }}
+      />
       <Action
         name="Zbadaj próbę syntetyczną · API"
         run={async () => {
           const x = await api("studies/" + index);
           return (
+            x.asset +
+            " / " +
+            x.benchmark +
+            " · 5 sesji · " +
             x.count +
             " zdarzeń · " +
             (x.median == null
@@ -694,32 +781,63 @@ function News({ p }: Props) {
     <>
       <Feed p={p} />
       <h2>Wiadomości zewnętrzne</h2>
+      {["feed", "ecb"].map((source) => (
+        <Action
+          key={source}
+          name={
+            "Pobierz wiadomości · " + (source === "feed" ? "Marketaux" : "ECB")
+          }
+          run={async () => {
+            const x = await api(source, { weights: p.w });
+            if (!x.length) return "Brak wiadomości";
+            write(x[0].title);
+            return x
+              .map(
+                (a: {
+                  title: string;
+                  source: string;
+                  published: string;
+                  assets: string[];
+                  share: number;
+                  score: number;
+                  url: string;
+                  evidence: Record<string, { kind: string; evidence: string }>;
+                }) =>
+                  a.title +
+                  "\n" +
+                  a.source +
+                  " · " +
+                  a.published +
+                  "\n" +
+                  (a.assets.length
+                    ? a.assets.join(", ") +
+                      " · ekspozycja " +
+                      pct(a.share) +
+                      " · " +
+                      a.score +
+                      "/100" +
+                      Object.entries(a.evidence)
+                        .map(
+                          ([id, e]) =>
+                            "\n" +
+                            id +
+                            " · " +
+                            (e.kind === "direct" ? "wzmianka" : e.evidence),
+                        )
+                        .join("")
+                    : "Brak powiązań") +
+                  "\n" +
+                  a.url,
+              )
+              .join("\n\n");
+          }}
+        />
+      ))}
       <Action
-        name="Pobierz wiadomości · Marketaux"
+        name="Stopa efektywna Fed · FRED"
         run={async () => {
-          const x = await api("feed", { weights: p.w });
-          if (!x.length) return "Brak wiadomości";
-          write(x[0].title);
-          return x
-            .map(
-              (a: {
-                title: string;
-                source: string;
-                published: string;
-                assets: string[];
-                share: number;
-              }) =>
-                a.title +
-                "\n" +
-                a.source +
-                " · " +
-                a.published +
-                "\n" +
-                (a.assets.length
-                  ? a.assets.join(", ") + " · ekspozycja " + pct(a.share)
-                  : "Brak powiązań"),
-            )
-            .join("\n\n");
+          const x = await api("fred");
+          return x.date + " · DFF " + x.percent + "%";
         }}
       />
       <label>
@@ -800,6 +918,16 @@ function Settings() {
                   a.id + " · " + a.price + " USD · " + a.source + " · " + a.at,
               )
               .join("\n") || "Brak danych"
+          );
+        }}
+      />
+      <Action
+        name="Odśwież rejestr na serwerze · SEC"
+        run={async () => {
+          const x = await api("catalog/sec");
+          return (
+            x.length +
+            " rekordów na serwerze. Wyszukiwarka offline korzysta z osobnej migawki."
           );
         }}
       />

@@ -297,8 +297,14 @@ def study(index: int):
     }
 
 
+class Research(DemoPortfolio):
+    units: list[Annotated[float, Field(gt=0, le=1e9)]] | None = Field(
+        default=None, max_length=6
+    )
+
+
 @app.post("/research")
-async def history_risk(req: DemoPortfolio):
+async def history_risk(req: Research):
     try:
         if (
             len(req.weights) != len(req.assets)
@@ -306,7 +312,7 @@ async def history_risk(req: DemoPortfolio):
             or not math.isclose(sum(req.weights), 1, abs_tol=1e-8)
         ):
             raise ValueError("Invalid weights")
-        return await research(req.assets, req.weights)
+        return await research(req.assets, req.weights, req.units)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
 
@@ -381,6 +387,10 @@ async def catalog_sec():
     except (KeyError, TypeError):
         raise IntegrationUnavailable("Invalid SEC response")
 
+
+from evidence import router
+
+app.include_router(router)
 
 dist = Path(__file__).resolve().parents[1] / "dist"
 if dist.is_dir():

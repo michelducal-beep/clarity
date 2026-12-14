@@ -23,7 +23,7 @@ def config(name):
     return value
 
 
-async def fetch(url, params, headers=None):
+async def fetch(url, params, headers=None, raw=False):
     key = (url, tuple(sorted(params.items())))
     if key in cache:
         return cache[key]
@@ -32,7 +32,9 @@ async def fetch(url, params, headers=None):
             try:
                 response = await client.get(url, params=params, headers=headers)
                 if response.status_code == 200:
-                    data = response.json()
+                    if len(response.content) > 8_000_000:
+                        break
+                    data = response.content if raw else response.json()
                     if isinstance(data, dict) and (
                         data.get("error") or data.get("status") == "error"
                     ):
@@ -127,3 +129,52 @@ async def local_ai(text):
             return response.json()["message"]["content"]
         except (httpx.HTTPError, KeyError, TypeError, ValueError):
             raise IntegrationUnavailable("Ollama unavailable") from None
+
+
+async def ecb():
+    from defusedxml.ElementTree import fromstring
+    from xml.etree.ElementTree import ParseError
+    from defusedxml.common import DefusedXmlException
+    from email.utils import parsedate_to_datetime
+
+    data = await fetch("https://www.ecb.europa.eu/rss/press.html", {}, raw=True)
+    try:
+        return [
+            {
+                "title": item.findtext("title"),
+                "published_at": parsedate_to_datetime(
+                    item.findtext("pubDate")
+                ).isoformat(),
+                "source": "ECB",
+                "url": item.findtext("link"),
+            }
+            for item in fromstring(data).findall("./channel/item")[:10]
+        ]
+    except (ParseError, DefusedXmlException, TypeError, ValueError, AttributeError):
+        raise IntegrationUnavailable("Invalid ECB feed")
+
+
+async def fred():
+    import csv
+    from datetime import date
+
+    data = await fetch(
+        "https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": "DFF"}, raw=True
+    )
+    try:
+        rows = [
+            r
+            for r in csv.reader(data.decode().splitlines())
+            if len(r) == 2 and r[1] not in ("", ".")
+        ]
+        day, rate = rows[-1]
+        if not -100 < float(rate) < 100:
+            raise ValueError()
+        return dict(
+            series="DFF",
+            date=date.fromisoformat(day),
+            percent=float(rate),
+            source="FRED",
+        )
+    except (IndexError, csv.Error, ValueError):
+        raise IntegrationUnavailable("Invalid FRED data")

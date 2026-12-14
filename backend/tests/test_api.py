@@ -136,3 +136,63 @@ def test_holdout(client):
     b = event_study(r, np.zeros(200), range(0, 200, 7))
     assert a["median"] == b["median"] == 0 and b["mae"] > 0
     assert client.get("/studies/2").json()["status"] == "insufficient_evidence"
+
+
+def test_imports(client):
+    proof = dict(
+        evidence="fixture source", verified=True, observed_at="2024-01-01T10:00:00Z"
+    )
+    assert client.get("/overlap").json()["overlap"] is None
+    for fund, w in [("SPY", 0.6), ("VWCE", 0.2)]:
+        assert client.post(
+            "/holdings", json=dict(proof, fund=fund, weights={"a": w, "b": 1 - w})
+        ).is_success
+    assert np.isclose(client.get("/overlap").json()["overlap"], 0.6)
+    rows = [
+        dict(
+            proof,
+            index=0,
+            observed_at=f"2024-{i:02}-01T10:00:00Z",
+            outcome_date=f"2024-{i:02}-09",
+            asset_return=0.02,
+            benchmark_return=0.01,
+        )
+        for i in range(1, 11)
+    ]
+    assert client.post("/outcomes", json=rows).json()["stored"] == 10
+    assert client.get("/analogues/0?as_of=2024-10-09").json()["count"] == 9
+    assert client.get("/analogues/0?as_of=2024-10-10").json()["median"] == 0.01
+
+
+def test_official(client, monkeypatch):
+    import providers
+
+    async def fetch(url, *args, **kwargs):
+        if "fred" in url:
+            return b"date,DFF\n2025-01-01,3.5"
+        return b"<rss><channel><item><title>AAPL</title><pubDate>Wed, 01 Jan 2025 08:00:00 +0100</pubDate></item></channel></rss>"
+
+    monkeypatch.setattr(providers, "fetch", fetch)
+    assert client.get("/fred").json()["percent"] == 3.5
+    assert (
+        client.post("/ecb", json={"weights": [0, 0, 0, 0, 0, 1]}).json()[0]["score"]
+        == 100
+    )
+
+
+def test_fx_valuation(client, monkeypatch):
+    async def mock(symbol, start, end):
+        return [
+            dict(
+                date=str(date.today() - timedelta(days=i + 1)),
+                adjusted_close=99 + i,
+                close=4 if "FOREX" in symbol else 100,
+            )
+            for i in range(40)
+        ]
+
+    monkeypatch.setattr(pipeline, "eod_history", mock)
+    x = client.post(
+        "/research", json=dict(assets=["SPY", "GLD"], weights=[0.5, 0.5], units=[3, 1])
+    ).json()
+    assert x["valuation"] == 1600 and x["weights"] == [0.75, 0.25]

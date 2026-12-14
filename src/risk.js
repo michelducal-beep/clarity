@@ -64,3 +64,7 @@ function scenarios(daily, days) {
   return [100, 500, 900].map((i) => paths[i]);
 }
 export { catalog, stats, allocate, scenarios, sum, market };
+export function beta(daily) {
+  const benchmark = market.map((r) => r[1]);
+  return covariance(daily, benchmark) / covariance(benchmark, benchmark);
+}
