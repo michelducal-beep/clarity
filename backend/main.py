@@ -1,6 +1,5 @@
 import math
 import os
-import secrets
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -9,14 +8,13 @@ import numpy as np
 import store
 from demo_data import demo_returns
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from impact import event_study
 from pipeline import feed, mentions, research, utc
 from providers import assets, config, fetch, quotes
 from pydantic import BaseModel, Field
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 load_dotenv(Path(__file__).with_name(".env"))
 app = FastAPI(title="Clarity Demo API", version="0.1.0")
@@ -185,48 +183,9 @@ class Extraction(BaseModel, extra="forbid"):
     evidence: str = Field(min_length=1, max_length=2000)
 
 
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-)
-public = {
-    "/",
-    "/index.html",
-    "/app.js",
-    "/app.css",
-    "/manifest.webmanifest",
-    "/icon-192.png",
-    "/icon-512.png",
-    "/sw.js",
-    "/health",
-    "/risk/advanced",
-    "/demo/risk",
-    "/studies/0",
-    "/studies/1",
-    "/studies/2",
-    "/docs",
-    "/openapi.json",
-    "/risk",
-    "/future",
-    "/simulate",
-}
+import boundary
 
-
-@app.middleware("http")
-async def guard(request: Request, call_next):
-    if request.url.path not in public:
-        token = os.getenv("CLARITY_TOKEN", "")
-        if len(token) < 32 or not secrets.compare_digest(
-            request.headers.get("authorization", "").encode(),
-            ("Bearer " + token).encode(),
-        ):
-            return JSONResponse({"detail": "Private API"}, status_code=401)
-    if int(request.headers.get("content-length", "0")) > 12000000:
-        return JSONResponse({}, status_code=413)
-    response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    return response
+boundary.install(app)
 
 
 @app.exception_handler(IntegrationUnavailable)
