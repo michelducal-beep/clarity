@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 from quant import analyze
 from impact import map_assets
+from knowledge import propagate
+from datetime import datetime, timezone
 from market_data import aligned_returns
 import store
 
@@ -53,6 +55,10 @@ def bench(repeats=5):
         for i in range(10000)
     ]
     timed("direct_graph_10000", lambda: map_assets(["MARKET"], edges))
+    instant = datetime.now(timezone.utc)
+    for edge in edges:
+        edge["observed_at"] = instant.isoformat()
+    timed("dated_graph_10000", lambda: propagate(["MARKET"], edges, instant))
     for n in (1000, 10000):
         kind = f"catalog{n}"
         assets = {str(i): dict(id=i, ticker=f"T{i}") for i in range(n)}

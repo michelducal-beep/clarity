@@ -174,3 +174,23 @@ def prune_revisions(before, *, apply=False):
         return sql(
             "SELECT COUNT(*) FROM archive_history WHERE superseded<?", (cutoff,)
         ).fetchone()[0]
+
+
+def batch(kind, keys):
+    """Bound SELECT count even when an upstream response contains many events."""
+    result = {}
+    keys = list(dict.fromkeys(keys))
+    if not keys:
+        return result
+    with database() as sql:
+        for i in range(0, len(keys), 400):
+            page = keys[i : i + 400]
+            placeholders = ",".join("?" for _ in page)
+            for uid, payload in sql(
+                "SELECT uid,payload FROM archive WHERE kind=? AND uid IN ("
+                + placeholders
+                + ")",
+                (kind, *page),
+            ):
+                result[uid] = json.loads(payload)
+    return result

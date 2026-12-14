@@ -186,7 +186,9 @@ def status():
 
 
 from ledger import router as ledger_router
+
 app.include_router(ledger_router)
+
 
 @app.get("/studies/{index}")
 def study(index: int):
@@ -268,7 +270,8 @@ async def catalog_sec():
 
 
 import quant_lab, research_lab, newsroom, knowledge, connections
-for module in (quant_lab,research_lab,newsroom,knowledge,connections):
+
+for module in (quant_lab, research_lab, newsroom, knowledge, connections):
     app.include_router(module.router)
 from evidence import router
 

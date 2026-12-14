@@ -12,6 +12,22 @@ export async function api(path, body) {
     cache: "no-store",
     signal: AbortSignal.timeout(125000),
   });
+  if ([502, 503, 504].includes(res.status))
+    window.dispatchEvent(
+      new CustomEvent("clarity-update", {
+        detail: [
+          {
+            id:
+              "data-" +
+              path.split("/")[0] +
+              "-" +
+              new Date().toISOString().slice(0, 10),
+            text: "Nie udało się odświeżyć danych. Sprawdź Centrum integracji.",
+            priority: 1,
+          },
+        ],
+      }),
+    );
   if (!res.ok)
     throw Error(
       {
@@ -29,4 +45,27 @@ export async function api(path, body) {
 }
 export function authenticate(value) {
   token = value;
+}
+
+// Called exclusively after an explicit opt-in by a trusted deployment.
+// The caller stores the subscription at its own authenticated delivery service.
+export async function connectPush(publicKey, register) {
+  if (
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !("Notification" in window)
+  )
+    throw Error("Web Push niedostępny");
+  if (!publicKey || typeof register !== "function")
+    throw Error("Brak konfiguracji Web Push");
+  if ((await Notification.requestPermission()) !== "granted") return false;
+  const worker = await navigator.serviceWorker.ready;
+  const subscription =
+    (await worker.pushManager.getSubscription()) ||
+    (await worker.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: publicKey,
+    }));
+  await register(subscription.toJSON());
+  return true;
 }

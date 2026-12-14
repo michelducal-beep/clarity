@@ -1,0 +1,4 @@
+-r requirements.txt
+hypothesis>=6,<7
+ruff>=0.14,<1
+playwright>=1.55,<2

@@ -50,6 +50,9 @@ def check(engine, width):
     if width == 390:
         from quant_ui import check_quant
         from research_ui import check_research
+        from extended_ui import ledger
+
+        ledger(page)
         check_quant(page)
         check_research(page)
         has("Dywersyfikacja")
@@ -87,6 +90,10 @@ def check(engine, width):
     )
     click("Importuj do bazy")
     has("Zapisano rekord")
+    if width == 390:
+        from extended_ui import knowledge
+
+        knowledge(page)
     click("Portfel")
     click("Zapisz kopię na serwerze")
     has("Kopia nr")
@@ -94,6 +101,7 @@ def check(engine, width):
     has("Brak pozycji")
     page.on("dialog", lambda d: d.accept())
     click("Odtwórz ostatnią kopię")
+    expect(page.get_by_role("button",name="Zamknij",exact=True)).to_be_visible()
     has("2 szt.")
     for route in [
         "home",
@@ -103,12 +111,29 @@ def check(engine, width):
         "analysis",
         "sim",
         "event0",
+        "research",
+        "knowledge",
         "notifications",
         "info",
     ]:
         page.evaluate("(r)=>location.hash=r", route)
-        page.wait_for_timeout(120)
+        page.locator(f'section[data-page="{route}"]').wait_for()
+        page.evaluate("window.scrollTo(0,0)")
+        if route=="home":has("Dywersyfikacja")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), route
+        if width == 390 and route != "info" and os.getenv("CLARITY_SHOTS"):
+            folder = Path(os.environ["CLARITY_SHOTS"])
+            folder.mkdir(parents=True, exist_ok=True)
+            page.screenshot(
+                path=str(folder / f"{engine.name}-{route}.png"), animations="disabled"
+            )
+        assert page.evaluate(
+            "document.querySelector('nav.bottom').getBoundingClientRect().bottom<=innerHeight+1"
+        )
+        assert (
+            page.evaluate("getComputedStyle(document.body).backgroundColor")
+            == "rgb(5, 9, 16)"
+        )
     page.wait_for_function("navigator.serviceWorker.controller !== null")
     server.should_exit = True
     thread.join(5)

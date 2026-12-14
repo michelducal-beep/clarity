@@ -1,3 +1,5 @@
+import { Knowledge } from "./Knowledge";
+import { useInbox } from "./Alerts";
 import { Center } from "./Center";
 import { Quant, Future } from "./Quant";
 import { Research } from "./Research";
@@ -796,6 +798,9 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
             show([]);
             const x = await api(source, { weights: p.w });
             show(x);
+            window.dispatchEvent(
+              new CustomEvent("clarity-update", { detail: x }),
+            );
             return x.length ? "" : "Brak wiadomości";
           }}
         />
@@ -1091,6 +1096,7 @@ function App() {
       warn("Nie udało się odczytać tego portfela.");
     }
   }
+  const inbox = useInbox(book, p.w, !!p.total);
   function save(t: Trade[]) {
     try {
       portfolio(t);
@@ -1134,6 +1140,9 @@ function App() {
         <button className="card full" onClick={() => go("research")}>
           Research Lab · testy historyczne →
         </button>
+        <button className="card full" onClick={() => go("knowledge")}>
+          Profil aktywa i skład ETF →
+        </button>
         <Quant w={p.w} />
         <Analyze p={p} />
       </>,
@@ -1141,7 +1150,14 @@ function App() {
     research: ["Badania", <Research />],
     sim: ["Symulator", <Sim p={p} />],
     impact: ["Wpływ", <News p={p} />],
-    notifications: ["Powiadomienia", <News p={p} alerts />],
+    notifications: [
+      "Powiadomienia",
+      <>
+        {inbox.view}
+        <News p={p} alerts />
+      </>,
+    ],
+    knowledge: ["Rejestr", <Knowledge w={p.w} />],
     info: ["Integracje", <Settings />],
   };
   events.forEach(
@@ -1176,6 +1192,7 @@ function App() {
                 <Icon d="M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21" />
               </button>
               <button
+                className={inbox.unread ? "has-alert" : ""}
                 aria-label="Powiadomienia"
                 onClick={() => go("notifications")}
               >
@@ -1197,7 +1214,9 @@ function App() {
           {error}
         </p>
       )}
-      <section key={page}>{content}</section>
+      <section data-page={page} key={page}>
+        {content}
+      </section>
       <nav className="bottom">
         {nav.map(([s, t, d]) => (
           <button

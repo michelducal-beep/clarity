@@ -42,3 +42,16 @@ self.addEventListener("fetch", (e) => {
         .then(async (c) => (await c.match(e.request)) || fetch(e.request)),
     );
 });
+self.addEventListener("push", (e) =>
+  e.waitUntil(
+    self.registration.showNotification("Clarity", {
+      body: "Nowa aktualizacja w centrum powiadomień.",
+      icon: "./icon-192.png",
+      tag: "clarity-inbox",
+    }),
+  ),
+);
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.openWindow("./#notifications"));
+});

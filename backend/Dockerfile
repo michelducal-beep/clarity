@@ -8,8 +8,8 @@ COPY backend/*.json backend/
 RUN npm run build
 FROM python:3.12-slim
 WORKDIR /app
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/requirements.txt backend/linux-py312.lock ./
+RUN pip install --no-cache-dir -r requirements.txt -c linux-py312.lock
 COPY backend/*.py backend/*.json ./
 COPY --from=ui /ui/dist /dist
 USER 10001

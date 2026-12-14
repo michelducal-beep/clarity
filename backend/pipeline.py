@@ -7,7 +7,7 @@ from impact import classify, cluster, scenarios
 from market_data import aligned_returns
 from providers import IntegrationUnavailable, assets, eod_history, news
 from quant import analyze
-from store import archive, records, get_record
+from store import archive, records, batch
 
 
 def utc():
@@ -208,8 +208,9 @@ async def feed(weights, rows=None):
     else:
         raw["data"] = [dict(r, _official=True) for r in rows]
     items = ingest(raw["data"], weights, records("edges"), records("holdings"))
+    known = batch("news", items)
     for uid, item in items.items():
-        previous = get_record("news", uid)
+        previous = known.get(uid)
         if previous:
             item["acquired"] = previous.get("acquired", item["acquired"])
             if previous.get("quality") == "official" and item["quality"] != "official":

@@ -87,7 +87,7 @@ async def rate():
 def notifications(req: Allocation):
     if abs(sum(req.weights) - 1) > 1e-8:
         raise HTTPException(422)
-    rows = [dict(r, published_at=r["published"]) for r in store.records("news")]
+    rows = [dict(r, published_at=r["published"]) for r in store.records("news",limit=500)]
     items = ingest(rows, req.weights, store.records("edges"), store.records("holdings"))
     return sorted(
         (x for x in items.values() if x["share"] > 0),

@@ -617,7 +617,13 @@ def table(payload, fmt):
             if (
                 len(z.infolist()) > 120
                 or sum(f.file_size for f in z.infolist()) > 16_000_000
-                or any(f.filename.lower().endswith(".bin") for f in z.infolist())
+                or any(
+                    f.filename.lower().endswith(".bin")
+                    and not re.fullmatch(
+                        r"xl/printerSettings/printerSettings[0-9]+[.]bin", f.filename
+                    )
+                    for f in z.infolist()
+                )
             ):
                 raise ValueError()
         book = load_workbook(
@@ -819,3 +825,56 @@ def analyze_matrix(data: Matrix):
 @router.get("/knowledge/baskets")
 def baskets():
     return store.records("research_baskets", limit=50)
+
+
+SPY_SOURCE = "https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-spy.xlsx"
+
+
+def parse_spy(blob):
+    """State Street workbook. Weight column expressed in percentage points."""
+    import base64
+
+    lines = table(blob, "xlsx")
+    try:
+        meta = [next(lines) for _ in range(5)]
+        if meta[1][1] != "SPY" or meta[4][1] != "Ticker" or meta[4][4] != "Weight":
+            raise ValueError()
+        date_text = str(meta[2][1]).removeprefix("As of ")
+        day, month, year = date_text.split("-")
+        date = datetime(
+            int(year),
+            1
+            + "jan feb mar apr may jun jul aug sep oct nov dec".split().index(
+                month.lower()
+            ),
+            int(day),
+            tzinfo=UTC,
+        )
+        weights = []
+        for row in lines:
+            if row[1] is None and row[4] is None:
+                continue
+            key = row[1]
+            if key == "-" and row[0] == "US DOLLAR":
+                key = "CASH:USD"
+            if not isinstance(key, str) or not isinstance(row[4], (float, int)):
+                raise ValueError()
+            weights.append(dict(id=key, weight=row[4]))
+        encoded = base64.b64encode(json.dumps(weights).encode()).decode()
+        item = preview(Sheet(format="json", percent=True, encoded=encoded))
+        return dict(
+            item,
+            fund="SPY",
+            url=SPY_SOURCE,
+            report_date=date.date(),
+            effective_at=date,
+            retrieved=now(),
+        )
+    except (ValueError, TypeError, IndexError, StopIteration, AttributeError) as exc:
+        raise HTTPException(422, "Unrecognized issuer workbook") from exc
+
+
+@router.get("/knowledge/spy")
+async def spy():
+    blob = await providers.fetch(SPY_SOURCE, {}, raw=True)
+    return parse_spy(blob)

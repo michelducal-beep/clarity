@@ -15,21 +15,33 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install -r backend/requirements.txt playwright
-      - run: python -m pytest tests
+      - run: python -m pip install -r backend/requirements-test.txt -c backend/linux-py312.lock
+      - run: ruff check --select E9,F63,F7,F82 backend tests setup_demo.py
+      - name: Dependency audit
+        run: |
+          npm audit --audit-level=high
+          pipx run pip-audit --no-deps --disable-pip -r backend/linux-py312.lock -f json -o audit.json
+      - run: python -m pytest tests --junitxml=../results.xml
         working-directory: backend
       - run: python -m playwright install --with-deps chromium webkit
       - name: PWA and private API
         run: |
           export CLARITY_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(32))')
-          ENGINES=chromium,webkit python tests/browser.py
+          CLARITY_SHOTS=screenshots ENGINES=chromium,webkit python tests/browser.py
       - name: Compose smoke test
         run: |
-          python setup_demo.py
-          docker compose --env-file backend/.env up -d --wait --wait-timeout 120 --build
+          sh setup.sh
+          sh doctor.sh
+          python backend/maintenance.py pg-backup test.dump
+          python backend/maintenance.py pg-restore test.dump clarity_restore_probe
           curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
           curl -fsS -H "Authorization: Bearer $(sed -n 's/^CLARITY_TOKEN=//p' backend/.env)" http://127.0.0.1:8000/status
           curl -fsS http://127.0.0.1:8000/ | grep -q 'app.js'
+          sh stop.sh
+      - name: Measurements
+        run: |
+          OPENBLAS_NUM_THREADS=1 python backend/benchmarks.py > benchmarks.json
+          python backend/news_benchmark.py > news-metrics.txt
       - name: Container diagnostics
         if: failure()
         run: test ! -f backend/.env || docker compose --env-file backend/.env logs --tail 40
@@ -37,4 +49,16 @@ jobs:
         with:
           name: Clarity-PWA
           path: dist/
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: Clarity-QA
+          path: |
+            results.xml
+            audit.json
+            screenshots/
+            benchmarks.json
+            news-metrics.txt
           retention-days: 14
