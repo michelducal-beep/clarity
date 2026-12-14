@@ -25,6 +25,7 @@ PUBLIC = {
     "/icon-192.png",
     "/icon-512.png",
     "/sw.js",
+    "/version.json",
     "/health",
     "/risk/advanced",
     "/demo/risk",

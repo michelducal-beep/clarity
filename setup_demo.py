@@ -150,7 +150,14 @@ assert status['storage']=='PostgreSQL'
     with local.open(BASE_URL + "/health", timeout=8) as response:
         if json.load(response).get("status") != "ok":
             raise SetupError("Sprawdź /health.")
-    print("Clarity i PostgreSQL działają.", BASE_URL)
+    with local.open(BASE_URL + "/version.json", timeout=8) as response:
+        version = json.load(response).get("version", "")
+    if not re.fullmatch(r"(?:lokalna|[a-f0-9]{12})/[a-f0-9]{12}", version):
+        raise SetupError("Brak identyfikatora wersji. Uruchom start.")
+    print("Clarity i PostgreSQL działają.", BASE_URL, version)
+    revision = os.getenv("CLARITY_REVISION", "")[:12]
+    if revision and version.split("/")[0] != revision:
+        print("Wersja kontenera różni się od lokalnego kodu. Uruchom start.")
     print("W aplikacji użyj ⓘ i wartości CLARITY_TOKEN z backend/.env.")
     missing = [
         k
@@ -166,6 +173,15 @@ def control(action):
         print("Konfiguracja backend/.env gotowa.")
         return
     inventory()
+    try:
+        revision = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, timeout=5,
+            text=True, stderr=subprocess.DEVNULL,
+        ).strip()
+        if re.fullmatch("[0-9a-f]{40}", revision):
+            os.environ["CLARITY_REVISION"] = revision
+    except (OSError, subprocess.SubprocessError):
+        pass
     print("Port 8000 wolny" if port_free() else "Port 8000 zajęty lub niedostępny")
     if not shutil.which("docker"):
         raise SetupError(

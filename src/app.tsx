@@ -806,6 +806,7 @@ type Headline = {
 };
 function News({ p, alerts = false }: Props & { alerts?: boolean }) {
   const [article, write] = useState("");
+  const [published, setPublished] = useState<string>();
   const [items, show] = useState<Headline[]>([]);
   return (
     <>
@@ -923,6 +924,7 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
           <button
             className="full"
             onClick={() => {
+              setPublished(a.published);
               write(a.title);
               document.querySelector("textarea")?.focus();
             }}
@@ -944,19 +946,20 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
           maxLength={16000}
           placeholder="Wklej treść lub wybierz nagłówek"
           value={article}
-          onChange={(e) => write(e.target.value)}
+          onChange={(e) => {setPublished(undefined); write(e.target.value)}}
         />
       </label>
       <Action
-        key={article}
+        key={article + published}
         name="Analizuj lokalnie · Ollama"
         run={async () => {
           if (!article.trim()) return "Wprowadź tekst";
-          const response = await api("news/extract", { text: article });
+          const response = await api("news/extract", { text: article, as_of: published });
           const x = response.result;
           return (
             "Niezweryfikowany wynik AI · " +
             response.prompt +
+            " · fragmenty kontekstu " + response.context_count +
             " · " +
             response.elapsed_ms +
             " ms" +
@@ -1027,6 +1030,36 @@ function ImportData() {
     </details>
   );
 }
+function Version() {
+  const local = document.querySelector<HTMLMetaElement>('meta[name="clarity-build"]')?.content;
+  const [message, setMessage] = useState("");
+  const [checking, setChecking] = useState(false);
+  async function check() {
+    setChecking(true);
+    try {
+      const response = await fetch("./version.json", {
+        cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) throw Error();
+      const {version} = await response.json();
+      if (typeof version !== "string" || !/^(?:lokalna|[a-f0-9]{12})\/[a-f0-9]{12}$/.test(version)) throw Error();
+      if (version === local) setMessage("Uruchomiona wersja jest zgodna z serwerem.");
+      else {
+        setMessage("Serwer ma inną wersję " + version + ". Zapisz pracę, zamknij wszystkie karty Clarity i ponownie otwórz aplikację.");
+        if ("serviceWorker" in navigator)
+          navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {});
+      }
+    } catch {setMessage("Nie udało się potwierdzić wersji serwera. Sprawdź połączenie.");}
+    finally {setChecking(false);}
+  }
+  return <details>
+    <summary>Wersja aplikacji</summary>
+    <p>Commit / identyfikator plików</p>
+    <code>{local || "brak danych"}</code>
+    <button className="card full" disabled={checking} onClick={check}>Sprawdź wersję serwera</button>
+    <p role="status">{message}</p>
+  </details>;
+}
 function Settings() {
   const [value, set] = useState(token);
   return (
@@ -1088,6 +1121,7 @@ function Settings() {
           );
         }}
       />
+      <Version />
       <Center />
       <ImportData />
       <p>

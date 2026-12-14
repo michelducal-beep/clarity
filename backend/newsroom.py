@@ -8,7 +8,7 @@ import re
 import time
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from xml.etree.ElementTree import ParseError
 
@@ -16,7 +16,7 @@ from cachetools import TTLCache
 from defusedxml.ElementTree import fromstring
 from defusedxml.common import DefusedXmlException
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 import providers
 import store
@@ -24,13 +24,14 @@ from pipeline import assets, feed, mentions, utc
 from providers import IntegrationUnavailable, local_ai
 
 retrieval = ContextVar("retrieval", default=())
-PROMPT = "extract-2"
+PROMPT = "extract-3"
 outputs = TTLCache(maxsize=256, ttl=3600)
 queue = asyncio.Lock()
 monitor = {}
 
 
 class Article(BaseModel):
+    as_of: AwareDatetime | None = None
     text: str = Field(min_length=1, max_length=16000)
 
 
@@ -64,34 +65,51 @@ def checked(raw, text):
     return result.model_dump()
 
 
-def context_for(text):
+def context_for(text, cutoff, historical):
+    """Bound context by publication and acquisition times, without numeric returns."""
+    from knowledge import snapshot, stamp
+
     symbols = set(mentions(text))
     selected = []
-    for kind in ("edges", "outcomes"):
-        for row in store.records(kind, limit=250):
-            if row.get("verified") and symbols.intersection(
-                (row.get("asset"), row.get("source"), row.get("target"))
-            ):
-                selected.append(
-                    json.dumps(
-                        {
-                            k: row[k]
-                            for k in (
-                                "asset",
-                                "source",
-                                "target",
-                                "relationship",
-                                "type",
-                                "observed_at",
-                                "evidence",
-                            )
-                            if k in row
-                        },
-                        ensure_ascii=False,
-                    )[:350]
-                )
-                if len(selected) >= 4:
-                    return selected
+    terms = set(re.findall(r"\w{4,}", text.casefold()))
+    related = []
+    for row in store.records("news", limit=500):
+        if not row.get("published") or (historical and not row.get("acquired")):
+            continue
+        try:
+            dates = [stamp(row["published"])]
+            if row.get("acquired"):
+                dates.append(stamp(row["acquired"]))
+            if historical and any(not d.tzinfo for d in dates):
+                continue
+            if any((d if d.tzinfo else d.replace(tzinfo=timezone.utc)) > cutoff for d in dates):
+                continue
+        except (ValueError, TypeError, AttributeError):
+            continue
+        title = row["title"]
+        score = len(terms.intersection(re.findall(r"\w{4,}", title.casefold())))
+        if score >= 2 and title != text:
+            related.append((score, row["published"], title[:350]))
+    selected.extend(title for _, _, title in sorted(related, reverse=True)[:3])
+    if not symbols:
+        return selected
+    edges, _, _ = snapshot(store.records("edges", limit=250), cutoff)
+    outcomes = [
+        r for r in store.records("outcomes", limit=250)
+        if r.get("verified") and r.get("outcome_date")
+        and r["outcome_date"] < cutoff.date().isoformat()
+        and stamp(r["observed_at"]) <= cutoff
+    ]
+    for rows in (edges, outcomes):
+        count = 0
+        for row in rows:
+            if not symbols.intersection((row.get("asset"), row.get("source"), row.get("target"))):
+                continue
+            fields = ("asset", "source", "target", "relationship", "type", "observed_at", "evidence")
+            selected.append(json.dumps({k: row[k] for k in fields if k in row}, ensure_ascii=False)[:350])
+            count += 1
+            if count == 2:
+                break
     return selected
 
 
@@ -204,16 +222,23 @@ async def extract(article: Article):
     text = article.text.strip()
     if not text:
         raise HTTPException(422, "Empty article")
-    key = hashlib.sha256(
-        (PROMPT + os.getenv("OLLAMA_MODEL", "") + "\0" + text).encode()
-    ).digest()
+    cutoff = datetime.now(timezone.utc)
+    if article.as_of:
+        if article.as_of > cutoff:
+            raise HTTPException(422, "Future publication")
+        cutoff = article.as_of.astimezone(timezone.utc)
     started = time.perf_counter()
     try:
         async with asyncio.timeout(120):
             async with queue:
+                excerpts = await asyncio.to_thread(context_for, text, cutoff, article.as_of is not None)
+                key = hashlib.sha256(json.dumps([
+                    PROMPT, os.getenv("OLLAMA_MODEL", ""), os.getenv("OLLAMA_URL", ""),
+                    text, excerpts,
+                ]).encode()).digest()
                 if key in outputs:
                     return dict(outputs[key], cached=True)
-                token = retrieval.set(context_for(text))
+                token = retrieval.set(excerpts)
                 try:
                     for attempt in range(2):
                         try:
@@ -222,6 +247,7 @@ async def extract(article: Article):
                                 status="unverified_extraction",
                                 result=result,
                                 prompt=PROMPT,
+                                context_count=len(excerpts),
                                 elapsed_ms=round(
                                     (time.perf_counter() - started) * 1000
                                 ),

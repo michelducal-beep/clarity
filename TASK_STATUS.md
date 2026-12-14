@@ -20,6 +20,10 @@
 
 1. b8479c6 ograniczył dostęp i wielkość żądań. 1304e09 połączył główne moduły i instalację. [CI](https://github.com/michelducal-beep/clarity/actions/runs/49310189867).
 2. 1ee3851 dodał interfejsy grafu, ETF, alerty i rozszerzony CI. Po błędzie WebKit, 33e070b poprawił nawigację. [Zielona kontrola z odtworzeniem PostgreSQL](https://github.com/michelducal-beep/clarity/actions/runs/49312501104).
-3. d2f8673 dodaje kontrast formularzy, kontrolę stylów i testy dwóch kolejnych usług. Dalsze rozszerzenie analizy ETF obsługuje cykle i niepełne składy zagnieżdżone. Lokalnie 77 testów Python, 18 Node, TypeScript, wybrane reguły Ruff i build. [Sprawdź przebieg dla bieżącego SHA](https://github.com/michelducal-beep/clarity/actions/workflows/checks.yml?query=branch%3Adevelop). Artefakty Clarity-PWA i Clarity-QA mają retencję 14 dni.
+3. d2f8673 dodaje kontrast formularzy, kontrolę stylów i testy dwóch kolejnych usług. Dalsze rozszerzenie analizy ETF obsługuje cykle i niepełne składy zagnieżdżone. Lokalnie 78 testów Python, 18 Node, TypeScript, wybrane reguły Ruff i build. [Sprawdź przebieg dla bieżącego SHA](https://github.com/michelducal-beep/clarity/actions/workflows/checks.yml?query=branch%3Adevelop). Artefakty Clarity-PWA i Clarity-QA mają retencję 14 dni.
 4. Wznów od `git status -sb`, `git log -5 --oneline` i `python setup_demo.py doctor`. Przy nowej instalacji najpierw użyj setup. Powtórz procedurę z raportu na osobnej bazie. Sprawdź najpierw integracje bez kluczy, potem dostępne źródła prywatne. Nie oznaczaj danych jako zweryfikowane bez potwierdzenia pochodzenia i czasu dostępności.
 5. Po 761c428 połączono rejestr z księgą i dodano regresję wizualną. Sprawdź import własnego zbioru PLN i zweryfikuj wzorzec na iPhonie. Wbudowane modele demo nie mają historii własnych instrumentów. Odbiór lokalnego modelu i walidacja wyników wymagają docelowych danych.
+
+## Kontynuacja po 2a8eb2f
+
+Dołączono identyfikator kompilacji PWA, kontrolę zgodności z serwerem i diagnostykę w Compose. Analiza Ollama używa daty publikacji i klucza cache uwzględniającego kontekst. Testy korzystają z lokalnych odpowiedzi kontrolnych. Pozostaje odbiór modelu i integracji właściciela według checklisty. Wersję porównaj w ⓘ z SHA przebiegu Actions. Wcześniejsze artefakty nie aktualizują się automatycznie.

@@ -41,3 +41,11 @@ Odtwarzaj tylko zaufany zrzut. Polecenie zakłada działający Compose i tworzy 
 Przed aktualizacją wykonaj kopię, zachowaj konfigurację i sprawdź `git status`. Przy czystym drzewie wykonaj `git switch develop`, `git pull --ff-only origin develop` i start. Sprawdź doctor. Nie stosuj `down -v`. Migracje są automatyczne przy otwarciu bazy. Powrót do starszej wersji wymaga zgodnej kopii sprzed migracji.
 
 Podgląd retencji bez kasowania: `docker compose --env-file backend/.env exec -T api python maintenance.py retention --days 180`. Flaga `--apply` usuwa wyłącznie stare rewizje, dlatego użyj jej dopiero po kopii i kontroli liczby rekordów. Aktywne dane i kopie portfeli mają osobny cykl życia.
+
+## Czy widzę aktualną wersję?
+
+Wybierz **ⓘ → Wersja aplikacji → Sprawdź wersję serwera**. Pierwsze 12 znaków wskazuje bazowy commit, a druga część identyfikuje pliki interfejsu. Lokalna modyfikacja może mieć ten sam commit i inny identyfikator plików. Bez metadanych Git zobaczysz „lokalna”. Weryfikacja porównuje aktualnie otwarty ekran z plikiem version.json na tym samym serwerze. Nie pobiera zmian z GitHuba i nie czyści danych.
+
+1. Porównaj kod z wynikiem `git rev-parse --short=12 HEAD` na komputerze. Po zmianie gałęzi wykonaj `python setup_demo.py start` i `python setup_demo.py doctor`. Instalator przekaże SHA do kompilacji bez kopiowania katalogu Git do obrazu.
+2. Jeśli serwer jest nowszy, zapisz formularze, zamknij wszystkie karty oraz aplikację i ponownie otwórz stronę online. Ponownie podaj token.
+3. Jeśli adres publiczny nadal pokazuje stary commit, sprawdź źródło konkretnego podglądu. Push na develop nie aktualizuje automatycznie strony produkcyjnej ani archiwalnego ZIP. Użyj artefaktu Clarity-PWA z właściwego przebiegu Actions lub lokalnego Compose.

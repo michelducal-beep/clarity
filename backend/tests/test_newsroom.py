@@ -156,3 +156,29 @@ def test_sec_filings(client, monkeypatch):
     monkeypatch.setattr(newsroom.providers, "fetch", fetch)
     rows = client.post("/news/source/sec", json={"weights": [1, 0, 0, 0, 0, 0]}).json()
     assert len(rows) == 2 and {r["score"] for r in rows} == {0, 100}
+
+
+def test_context_cutoff_expiration_and_cache(client, monkeypatch):
+    seen = []
+
+    async def answer(_):
+        seen.append(list(newsroom.retrieval.get()))
+        return json.dumps(dict(summary="Wyniki", event_type="earnings",
+                               mentioned_assets=["NVDA"], evidence="NVDA"))
+
+    monkeypatch.setattr(newsroom, "local_ai", answer)
+    body = {"text": "NVDA quarterly results", "as_of": "2025-02-01T10:00:00Z"}
+    assert client.post("/news/extract", json=body).json()["context_count"] == 0
+    edge = dict(verified=True, source="NVDA", target="SPY", relationship="component",
+                observed_at="2025-01-01T00:00:00Z", evidence="published fact")
+    newsroom.store.archive("edges", {"a": edge})
+    newsroom.store.archive("news", {"late": dict(
+        title="NVDA quarterly results surprise", published="2025-01-02T00:00:00Z",
+        acquired="2025-02-02T00:00:00Z")})
+    data = client.post("/news/extract", json=body).json()
+    assert not data["cached"] and data["context_count"] == 1
+    assert "published fact" in seen[-1][0]
+    assert client.post("/news/extract", json=body).json()["cached"]
+    newsroom.store.archive("edges", {"a": dict(edge, expires_at="2025-01-03T00:00:00Z")})
+    assert client.post("/news/extract", json=body).json()["context_count"] == 0
+    assert client.post("/news/extract", json=dict(body, as_of="2099-01-01T00:00:00Z")).status_code == 422

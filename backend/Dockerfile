@@ -5,6 +5,7 @@ RUN npm ci
 COPY build.mjs index.html manifest.webmanifest icon-*.png sw.js ./
 COPY src src
 COPY backend/*.json backend/
+ARG CLARITY_REVISION
 RUN npm run build
 FROM python:3.12-slim
 WORKDIR /app
