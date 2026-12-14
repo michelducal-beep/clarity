@@ -83,3 +83,13 @@ async def extract(article: Article):
         return {"status":"unverified_extraction","result":result}
     except IntegrationUnavailable as exc: raise HTTPException(503,str(exc))
     except ValueError: raise HTTPException(502,"Invalid model output")
+
+from demo_data import select_returns
+class DemoPortfolio(BaseModel):
+    assets: list[str] = Field(min_length=1,max_length=6)
+    weights: list[float] = Field(min_length=1,max_length=6)
+@app.post("/demo/risk")
+def demo_risk(req: DemoPortfolio):
+    try:
+        return {"source":"synthetic","result":analyze(req.weights,select_returns(req.assets))}
+    except ValueError as exc: raise HTTPException(422,str(exc))
