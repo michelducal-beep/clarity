@@ -1,3 +1,5 @@
+import { Action, Mark, Story, Bars, Pairs, identity, media } from "./Identity";
+import { ImpactPanel } from "./ImpactPanel";
 import {
   Chat,
   Breakdown,
@@ -206,7 +208,7 @@ type Profile = {
   source: string;
   metrics: Record<string, { value: number; unit: string }>;
 };
-type Detail = {
+export type Detail = {
   extraction?: { evidence: string; event_type: string };
   cached?: boolean;
   local_summary?: string;
@@ -445,13 +447,18 @@ function Gauge({
         {metrics && (
           <div>
             <small>
-              Koncentracja HHI <b>{metrics.capital_hhi.toFixed(3)}</b>
+              Efektywna liczba pozycji{" "}
+              <b>
+                {metrics.capital_hhi > 0
+                  ? (1 / metrics.capital_hhi).toFixed(1)
+                  : "—"}
+              </b>
             </small>
             <small>
-              Zmienność <b>{pct(metrics.volatility)}</b>
+              Wahania roczne <b>{pct(metrics.volatility)}</b>
             </small>
             <small>
-              Obsunięcie <b>{pct(metrics.drawdown)}</b>
+              Spadek od szczytu <b>{pct(metrics.drawdown)}</b>
             </small>
           </div>
         )}
@@ -1020,14 +1027,97 @@ export function Live({
       say("Zapis potwierdzony. Połącz ponownie, bez powtarzania operacji.");
     }
   };
+  const last = book?.nav.at(-1),
+    day = book?.nav
+      .slice()
+      .reverse()
+      .find(
+        (v) =>
+          last &&
+          Date.parse(last.at) - Date.parse(v.at) >= 86400000 &&
+          Date.parse(last.at) - Date.parse(v.at) < 90000000,
+      );
+  const daily =
+    day &&
+    last &&
+    day.value > 0 &&
+    book?.status === "success" &&
+    last.value === book.total_usd
+      ? last.value / day.value - 1
+      : null;
+  const div = summary?.metrics?.diversification_score;
+  const sec = summary?.metrics?.exposures?.sector;
+  const beforeSector = simulation?.metrics?.exposures?.sector,
+    afterSector = simulation?.after?.metrics.exposures?.sector;
+  const bySector =
+    beforeSector &&
+    afterSector &&
+    !beforeSector.unknown &&
+    !afterSector.unknown;
+  const [fund, setFund] = useState("additional");
+  const [saved, save] = useState<string[]>([]);
+  const [history, remember] = useState<Turn[][]>([]);
+  useEffect(() => {
+    remember([]);
+    save([]);
+  }, [book?.revision]);
+  const focused = tab === 3 && !!focus;
+  const [tools, menu] = useState(false);
+  useEffect(() => menu(false), [tab, focus]);
   return (
-    <div className="live">
+    <div className="live" data-view={book ? tab : -1}>
       <header>
         <span>
           {(!book || tab === 5) && <i className="brandmark" />}
-          {book ? tabs[tab] : "Clarity"}
+          {book && (tab === 2 || focused) && (
+            <button
+              aria-label={focused ? "Wszystkie wydarzenia" : "Portfel"}
+              onClick={() => navigate(focused ? 3 : 0)}
+            >
+              ‹
+            </button>
+          )}
+          {book && tab === 6 && <Glyph index={3} />}
+          {focused ? "Wpływ na portfel" : book ? tabs[tab] : "Clarity"}
         </span>
-        {book ? (
+        {(book && [0, 2, 6].includes(tab)) || focused ? (
+          <div>
+            {tab === 6 ? (
+              <button className="future" onClick={() => navigate(11)}>
+                Future Lab ›
+              </button>
+            ) : (
+              <>
+                {focused ? (
+                  <button
+                    aria-label="Zapisz w sesji"
+                    aria-pressed={saved.includes(focus)}
+                    onClick={() =>
+                      save(
+                        saved.includes(focus)
+                          ? saved.filter((v) => v !== focus)
+                          : [...saved, focus],
+                      )
+                    }
+                  >
+                    {saved.includes(focus) ? "★" : "☆"}
+                  </button>
+                ) : (
+                  <button aria-label="Aktywa" onClick={() => navigate(1)}>
+                    ⊕
+                  </button>
+                )}
+                <button
+                  aria-label="Menu"
+                  aria-expanded={tools}
+                  onClick={() => menu(!tools)}
+                >
+                  •••
+                </button>
+              </>
+            )}
+          </div>
+        ) : book ? (
           <div>
             {[1, 4, 8].map((n, i) => (
               <button
@@ -1044,6 +1134,15 @@ export function Live({
           <button onClick={() => (location.hash = "home")}>Wróć do demo</button>
         )}
       </header>
+      {tools && (
+        <div className="segments">
+          {[1, 4, 8].map((i) => (
+            <button key={i} onClick={() => navigate(i)}>
+              {tabs[i]}
+            </button>
+          ))}
+        </div>
+      )}
       {!book && (
         <Horizon
           caption="Prywatny portfel USD"
@@ -1162,7 +1261,13 @@ export function Live({
                     !book.holdings.length
                       ? "Dodaj pierwszą inwestycję"
                       : book.status === "success"
-                        ? "Aktualna wycena portfela"
+                        ? book.twr == null
+                          ? "Brak danych do oceny"
+                          : book.twr > 0
+                            ? "Dodatni wynik w badanym okresie."
+                            : book.twr < 0
+                              ? "Ujemny wynik w badanym okresie."
+                              : "Wynik bez zmian."
                         : "Wycena wymaga aktualizacji"
                   }
                 />
@@ -1170,74 +1275,71 @@ export function Live({
                   <button onClick={() => navigate(0)}>
                     Wartość portfela
                     <strong className="wealth">{money(book.total_usd)}</strong>
-                    TWR · {pct(book.twr)}
+                    <small className="returns">
+                      <span
+                        className={(daily ?? 0) < 0 ? "adverse" : "favorable"}
+                      >
+                        {pct(daily)} 1D
+                      </span>{" "}
+                      <span
+                        className={
+                          (book.twr ?? 0) < 0 ? "adverse" : "favorable"
+                        }
+                      >
+                        {pct(book.twr)} TWR
+                      </span>
+                    </small>
                   </button>
-                  {book.nav.length > 1 && <Curve data={book.nav} />}
+                  {book.nav.length > 1 && <Curve data={book.nav} mini />}
                 </article>
                 <div className="tiles">
                   <button onClick={() => navigate(2)}>
-                    Obsunięcie
-                    <strong
-                      className={summary?.metrics?.drawdown ? "adverse" : ""}
-                    >
-                      {pct(summary?.metrics?.drawdown)}
-                    </strong>
-                    <span>Maksimum ›</span>
+                    Ocena portfela
+                    <svg viewBox="0 0 100 59">
+                      <path
+                        d="M7 51A43 43 0 0 1 93 51"
+                        fill="none"
+                        stroke="#214057"
+                        strokeWidth="9"
+                      />
+                      <text
+                        x="50"
+                        y="46"
+                        fontSize="16"
+                        fill="white"
+                        textAnchor="middle"
+                      >
+                        — /100
+                      </text>
+                    </svg>
+                    <span>Brak oceny</span>
                   </button>
-                  <button
-                    onClick={() => {
-                      navigate(2);
-                      analysis(1);
-                    }}
-                  >
+                  <button onClick={() => navigate(2)}>
                     Dywersyfikacja
-                    <strong>
-                      {score(summary?.metrics?.diversification_score ?? null)}
-                    </strong>
-                    <span>
-                      {summary?.metrics?.diversification_score != null
-                        ? "na 100"
-                        : "Oblicz ›"}
-                    </span>
+                    <strong>{div == null ? "—" : +div.toFixed(1)}</strong>
+                    <meter
+                      value={div ?? 0}
+                      max="100"
+                      aria-label="Dywersyfikacja na 100"
+                    />
                   </button>
                   <button onClick={() => navigate(10)}>
-                    Historia 90 dni
-                    <strong
-                      className={
-                        (summary?.replay?.median ?? 0) < 0 ? "adverse" : ""
-                      }
-                    >
-                      {pct(summary?.replay?.median)}
-                    </strong>
-                    <span>Mediana ›</span>
+                    Perspektywa kwartalna<strong>—</strong>
+                    <span>Brak prognozy</span>
                   </button>
                 </div>
-                {summary && (
-                  <small>
-                    Stałe wagi · {summary.observations} zwrotów do{" "}
-                    {summary.as_of}
-                  </small>
-                )}
+                <small className="tension">
+                  Napięcie rynku ·{" "}
+                  {score(summary?.metrics?.stress_score ?? null)} / 100{" "}
+                  {summary && " · " + summary.as_of}
+                </small>
                 <h2>Kluczowe wydarzenia dla Twojego portfela</h2>
                 {news
                   .filter((x) => x.exposure != null && x.exposure > 0)
                   .sort((a, b) => (b.exposure ?? 0) - (a.exposure ?? 0))
                   .slice(0, 2)
                   .map((x) => (
-                    <button
-                      key={x.id}
-                      className="full headline"
-                      onClick={() => navigate(3, x.id)}
-                    >
-                      <span className="eventGlyph" aria-hidden="true">
-                        <Glyph index={2} />
-                      </span>
-                      <b>{x.title}</b>
-                      <small>
-                        {x.stale ? "Archiwum · " : ""}
-                        {x.source} · Ekspozycja {pct(x.exposure)}
-                      </small>
-                    </button>
+                    <Story key={x.id} x={x} open={() => navigate(3, x.id)} />
                   ))}
                 {archiveError ? (
                   <small>Nie udało się odczytać archiwum.</small>
@@ -1246,15 +1348,19 @@ export function Live({
                     <small>Brak wydarzeń z potwierdzoną ekspozycją.</small>
                   )
                 )}
-                <button
-                  className="actionRow"
-                  onClick={() => navigate(book.holdings.length ? 10 : 1)}
-                >
-                  {book.holdings.length
-                    ? "Scenariusze dla portfela"
-                    : "Znajdź aktywo"}{" "}
-                  ›
-                </button>
+                <Action
+                  title={
+                    book.holdings.length
+                      ? "Scenariusze dla portfela"
+                      : "Znajdź aktywo"
+                  }
+                  note={
+                    book.holdings.length
+                      ? "Sprawdź możliwe kierunki zmian"
+                      : "Wybierz pierwszą pozycję"
+                  }
+                  open={() => navigate(book.holdings.length ? 10 : 1)}
+                />
               </>
             )}
             {tab === 10 && (
@@ -1348,20 +1454,40 @@ export function Live({
               <>
                 <small>Wartość portfela</small>
                 <h1 className="wealth">{money(book.total_usd)}</h1>
-                <p>
-                  {labels[book.status]} · gotówka {money(book.cash_usd)}
-                </p>
+                <div className="period">
+                  {book.status === "success" ? (
+                    <b
+                      className={(book.twr ?? 0) < 0 ? "adverse" : "favorable"}
+                    >
+                      {pct(book.twr)} TWR
+                    </b>
+                  ) : (
+                    labels[book.status]
+                  )}
+                </div>
                 <Curve data={book.nav} />
-                <Structure weights={book.weights} />
+                <Structure weights={book.weights} sectors={sec} />
                 <h2>Wnioski i działania</h2>
-                <button className="actionRow" onClick={() => navigate(2)}>
-                  <span className="analysisLink">
-                    <Glyph index={2} /> Analiza portfela ›
-                  </span>
-                </button>
-                <button className="actionRow" onClick={() => navigate(6)}>
-                  Porównaj alokacje ›
-                </button>
+                <Action
+                  title="Analiza portfela"
+                  note="Struktura, ryzyko i odporność portfela"
+                  open={() => navigate(2)}
+                />
+                <Action
+                  icon={1}
+                  title="Optymalizacja portfela"
+                  note="Porównaj wpływ zmiany wag"
+                  open={() => navigate(9)}
+                />
+                <Action
+                  icon={2}
+                  title="Sprawdź koncentrację"
+                  note="Porównaj alokacje w symulatorze"
+                  open={() => navigate(6)}
+                />
+                <small>
+                  {labels[book.status]} · gotówka {money(book.cash_usd)}
+                </small>
                 {book.nav.length > 0 && <h2>Historia wycen USD</h2>}
                 <button
                   className="primary"
@@ -1394,7 +1520,10 @@ export function Live({
                       className="row full"
                       onClick={() => run(() => pick(h.asset_id))}
                     >
-                      <b>{h.asset_id} →</b>
+                      <b>
+                        <Mark id={h.asset_id} />
+                        {h.asset_id} →
+                      </b>
                       {money(h.value_usd)}
                     </button>
                     <small>
@@ -1549,7 +1678,10 @@ export function Live({
                       onClick={() => run(() => pick(h.asset_id))}
                     >
                       <div className="row">
-                        <b>{h.ticker || h.asset_id}</b>
+                        <b>
+                          <Mark id={h.asset_id} />
+                          {h.ticker || h.asset_id}
+                        </b>
                         {line && <MiniHistory values={line} />}
                         <b>{money(h.value_usd)}</b>
                       </div>
@@ -1574,10 +1706,33 @@ export function Live({
             {(tab === 1 || tab === 6) && (
               <>
                 {tab === 6 && (
-                  <div className="labEntry">
-                    <span>Sprawdź zmianę portfela.</span>
-                    <button onClick={() => navigate(11)}>Future Lab ›</button>
-                  </div>
+                  <>
+                    <small>
+                      Sprawdź, co zmieni inwestycja w Twoim portfelu.
+                    </small>
+                    <div className="segments">
+                      <button
+                        aria-pressed={fund !== "rebalance"}
+                        onClick={() => {
+                          setFund("additional");
+                          simulate(undefined);
+                        }}
+                      >
+                        Nowa inwestycja
+                      </button>
+                      <button
+                        aria-pressed={fund === "rebalance"}
+                        onClick={() => {
+                          setFund("rebalance");
+                          simulate(undefined);
+                        }}
+                      >
+                        Zmiana alokacji
+                      </button>
+                      <button onClick={() => navigate(11)}>Scenariusz</button>
+                    </div>
+                    <b>Wybierz aktywo</b>
+                  </>
                 )}
                 {tab === 6 && selected && (
                   <button
@@ -1586,7 +1741,11 @@ export function Live({
                     aria-expanded={searchOpen}
                   >
                     {" "}
-                    {selected} · Zmień aktywo {searchOpen ? "⌃" : "⌄"}
+                    <Mark id={selected} />
+                    {identity(selected)?.ticker ?? selected} ·{" "}
+                    {identity(selected)?.name ??
+                      results.find((a) => a.id === selected)?.name}{" "}
+                    <small>Zmień aktywo</small> {searchOpen ? "⌃" : "⌄"}
                   </button>
                 )}
                 {(tab === 1 || searchOpen || !selected) && (
@@ -1633,6 +1792,7 @@ export function Live({
                           key={a.id}
                           onClick={() => run(() => pick(a.id))}
                         >
+                          <Mark id={a.id} />
                           {a.name} · {a.ticker} · {a.exchange} · {a.currency}
                         </button>
                       ))}
@@ -1641,8 +1801,13 @@ export function Live({
                 )}
                 {selected && (
                   <>
-                    {tab === 1 && <h2>{selected}</h2>}
-                    <QuoteLine q={quote} />
+                    {tab === 1 && (
+                      <h2>
+                        <Mark id={selected} />
+                        {selected}
+                      </h2>
+                    )}
+                    {tab !== 6 && <QuoteLine q={quote} />}
                     {funded && (
                       <form
                         key={"simulation-" + selected}
@@ -1678,21 +1843,31 @@ export function Live({
                         />
                         <select
                           name="funding"
-                          defaultValue={simulation?.funding}
+                          value={fund}
+                          onChange={(e) => setFund(e.target.value)}
                           aria-label="Finansowanie"
                         >
                           <option value="additional">Nowe środki</option>
                           <option value="cash">Gotówka</option>
                           <option value="rebalance">Przesunięcie</option>
                         </select>
-                        <button className="primary">
-                          Porównaj przed i po · bez zapisu
+                        <button
+                          className="primary"
+                          aria-label="Porównaj przed i po · bez zapisu"
+                        >
+                          Porównaj
                         </button>
                       </form>
                     )}
                     {simulation?.proposed && (
                       <>
-                        <Comparison report={simulation} />
+                        <section className="simResult">
+                          <Comparison report={simulation} />
+                          <Pairs
+                            a={bySector ? beforeSector : book.weights}
+                            b={bySector ? afterSector : simulation.proposed}
+                          />
+                        </section>
                         <article>
                           <b>Struktura portfela</b>
                           <small>Obecnie / Po symulacji · bez gotówki</small>
@@ -1720,9 +1895,16 @@ export function Live({
                             }
                           />
                         )}
+                        <button
+                          className="actionRow"
+                          onClick={() => navigate(7, "@simulation")}
+                        >
+                          Omów symulację w Clarity AI ›
+                        </button>
                         <Analytics report={simulation} />
                       </>
                     )}
+                    {tab === 6 && <QuoteLine q={quote} />}
                     <Events
                       key={"events" + selected}
                       asset={selected}
@@ -2032,9 +2214,6 @@ export function Live({
             )}
             {tab === 2 && (
               <>
-                <button className="analysisBack" onClick={() => navigate(0)}>
-                  ‹ Portfel
-                </button>
                 <div className="segments analysis">
                   {["Przegląd", "Dywersyfikacja", "Ryzyko", "Korelacje"].map(
                     (label, i) => (
@@ -2056,15 +2235,25 @@ export function Live({
                         metrics={summary.metrics}
                       />
                     )}
+                    {mode === 0 && (
+                      <>
+                        <Structure weights={book.weights} sectors={sec} />
+                        <Bars weights={book.weights} />
+                        <Action
+                          title="Test odporności portfela"
+                          note="Sprawdź wpływ stresu rynkowego"
+                          icon={3}
+                          open={() => navigate(11)}
+                        />
+                      </>
+                    )}
                     <details>
                       <summary>Jak liczymy dywersyfikację?</summary>
                       <small>
-                        Wynik mierzy niezależność pozycji według wag i korelacji
-                        bezwzględnych. Gdy próba wystarcza, 30% oceny pochodzi z
-                        sesji spadkowych.
+                        Wynik uwzględnia wagi i korelacje bezwzględne. Gdy próba
+                        wystarcza, 30% oceny pochodzi z sesji spadkowych.
                       </small>
                     </details>
-                    {mode === 0 && <Structure weights={book.weights} />}
                   </>
                 )}
                 {report?.metrics && (
@@ -2074,11 +2263,6 @@ export function Live({
                     </small>
                     <Breakdown report={report} mode={mode} />
                   </>
-                )}
-                {mode === 0 && (
-                  <button className="actionRow" onClick={() => navigate(11)}>
-                    Test odporności portfela ›
-                  </button>
                 )}
                 {!funded ? (
                   <p>
@@ -2164,6 +2348,22 @@ export function Live({
                 book={book}
                 news={news}
                 turns={turns}
+                focus={focus}
+                selected={selected}
+                simulation={simulation}
+                history={history}
+                remember={remember}
+                navigate={navigate}
+                openResult={(id, r) => {
+                  choose(id);
+                  price(undefined);
+                  setFund(r.funding ?? "additional");
+                  inspect(undefined);
+                  show(undefined);
+                  setReference("");
+                  simulate(r);
+                  navigate(6);
+                }}
                 update={setTurns}
                 run={run}
               />
@@ -2180,11 +2380,25 @@ export function Live({
                     </h2>
                   </>
                 )}{" "}
-                {focus && (
-                  <button onClick={() => focusEvent("")}>
-                    ‹ Wszystkie wydarzenia
-                  </button>
-                )}
+                {focused &&
+                  news
+                    .filter((x) => x.id === focus)
+                    .map((x) => (
+                      <ImpactPanel
+                        key={x.id + key}
+                        x={x}
+                        book={book}
+                        chat={() => navigate(7, x.id)}
+                      />
+                    ))}
+                {!focus &&
+                  news
+                    .filter((x) => saved.includes(x.id))
+                    .map((x) => (
+                      <button key={x.id} onClick={() => navigate(3, x.id)}>
+                        ★ {x.title}
+                      </button>
+                    ))}
                 {!news.length && (
                   <p>
                     {archiveError
@@ -2229,26 +2443,17 @@ export function Live({
                     const d = detail?.id === x.id ? detail.data : null;
                     return (
                       <article
-                        className={focus ? "impactDetail" : ""}
+                        className={focused ? "impactDetail" : ""}
                         key={x.id}
                       >
                         <small>
                           {x.source} · {date(x.published)}{" "}
                           {x.stale && "· Archiwum"}
                         </small>
-                        <h2>{x.title}</h2>
-                        {focus && (
-                          <div className="eventFacts">
-                            <div>
-                              Powiązane symbole<b>{x.symbols.length}</b>
-                            </div>
-                            <div>
-                              Ekspozycja<b>{pct(x.exposure)}</b>
-                            </div>
-                            <div>
-                              Istotność<b>{pct(x.importance)}</b>
-                            </div>
-                          </div>
+                        {!focused ? (
+                          <Story x={x} open={() => navigate(3, x.id)} />
+                        ) : (
+                          <h2>Szczegóły i źródła</h2>
                         )}
                         <p>
                           {x.symbols.join(", ")} · {pct(x.exposure)}
@@ -2266,7 +2471,7 @@ export function Live({
                             Źródło ↗
                           </a>
                         )}
-                        <Fork scenarios={x.scenarios} />
+                        {!focused && <Fork scenarios={x.scenarios} />}
                         {(["context", "local", "claude"] as const).map(
                           (mode, i) => (
                             <button
@@ -2535,6 +2740,7 @@ export function Live({
                 {!alerts.length && <p>Brak alertów.</p>}
                 {alerts.map((x) => (
                   <article key={x.uid}>
+                    {media(x.title)}
                     {x.title} · {pct(x.importance)}
                     {!x.read && (
                       <button

@@ -70,11 +70,42 @@ export function Horizon({
     </div>
   );
 }
-export function Curve({ data }: { data: { at: string; value: number }[] }) {
+export function Curve({
+  data: all,
+  mini = false,
+}: {
+  mini?: boolean;
+  data: { at: string; value: number }[];
+}) {
   const id = useId(),
     [cursor, set] = useState<number>();
-  if (data.length < 2)
+  const [period, choose] = useState(0);
+  const data = period
+    ? all.filter(
+        (x) =>
+          Date.parse(x.at) >= Date.parse(all.at(-1)!.at) - 86400000 * period,
+      )
+    : all;
+  if (all.length < 2)
     return <small>Wykres wymaga dwóch wycen tej samej wersji portfela.</small>;
+  if (data.length < 2)
+    return (
+      <div>
+        <small>W wybranym okresie brakuje drugiej wyceny.</small>
+        <button onClick={() => choose(0)}>Pokaż całość</button>
+      </div>
+    );
+  function inspect(e: React.PointerEvent<SVGSVGElement>) {
+    const svg = e.currentTarget,
+      matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const px = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+      matrix.inverse(),
+    ).x;
+    set(
+      Math.round(Math.min(1, Math.max(0, (px - 2) / 316)) * (data.length - 1)),
+    );
+  }
   const values = data.map((d) => d.value),
     low = Math.min(...values),
     range = Math.max(...values) - low;
@@ -83,20 +114,31 @@ export function Curve({ data }: { data: { at: string; value: number }[] }) {
   const i = Math.min(cursor ?? data.length - 1, data.length - 1);
   const path = data.map((p, j) => x(j) + "," + y(p.value)).join(" ");
   return (
-    <div className="curve">
+    <div className={mini ? "curve" : "curve detailed"}>
+      {!mini && (
+        <select
+          className="rangeChoice"
+          aria-label="Zakres wykresu"
+          value={period}
+          onChange={(e) => {
+            choose(+e.target.value);
+            set(undefined);
+          }}
+        >
+          {[0, 7, 30, 90, 365].map((n) => (
+            <option key={n} value={n}>
+              {n ? n + " dni" : "Całość"}
+            </option>
+          ))}
+        </select>
+      )}
       <svg
-        viewBox="0 0 320 104"
+        viewBox={mini ? "0 0 320 104" : "0 0 374 122"}
+        onPointerLeave={() => set(undefined)}
+        onPointerDown={inspect}
         role="img"
         aria-label="Historia wartości w USD"
-        onPointerMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          set(
-            Math.round(
-              Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) *
-                (data.length - 1),
-            ),
-          );
-        }}
+        onPointerMove={inspect}
       >
         <defs>
           <linearGradient id={id} x2="0" y2="1">
@@ -117,6 +159,40 @@ export function Curve({ data }: { data: { at: string; value: number }[] }) {
           stroke="#06eab1"
           strokeWidth="2.5"
         />
+        {!mini && (
+          <>
+            {[0, 0.333, 0.667, 1].map((t) => (
+              <text
+                key={t}
+                x="324"
+                y={y(low + t * range) + 5}
+                fill="#cedcea"
+                fontSize="12"
+              >
+                {!range && t
+                  ? ""
+                  : new Intl.NumberFormat("en", {
+                      notation: "compact",
+                      maximumFractionDigits: 2,
+                    }).format(low + t * range)}
+              </text>
+            ))}
+            {[0, 0.5, 1].map((t) => (
+              <text
+                key={t}
+                x={2 + t * 310}
+                textAnchor={t === 0 ? "start" : t === 1 ? "end" : "middle"}
+                y="119"
+                fill="#cedcea"
+                fontSize="12"
+              >
+                {new Date(
+                  data[Math.floor(t * (data.length - 1))].at,
+                ).toLocaleDateString("pl", { day: "numeric", month: "short" })}
+              </text>
+            ))}
+          </>
+        )}
         <circle cx={x(i)} cy={y(data[i].value)} r="3" fill="white" />
       </svg>
       <input
@@ -127,7 +203,7 @@ export function Curve({ data }: { data: { at: string; value: number }[] }) {
         value={i}
         onChange={(e) => set(+e.target.value)}
       />
-      <output>
+      <output hidden={cursor === undefined}>
         {new Date(data[i].at).toLocaleString("pl")} ·{" "}
         {data[i].value.toLocaleString("en-US", {
           style: "currency",
@@ -137,8 +213,18 @@ export function Curve({ data }: { data: { at: string; value: number }[] }) {
     </div>
   );
 }
-export function Structure({ weights }: { weights: Record<string, number> }) {
-  const rows = Object.entries(weights)
+export function Structure({
+  weights,
+  sectors,
+}: {
+  weights: Record<string, number>;
+  sectors?: Record<string, number>;
+}) {
+  const [positions, toggle] = useState(false);
+  const classified =
+    sectors && Object.keys(sectors).some((x) => x !== "unknown");
+  const distribution = classified && !positions ? sectors : weights;
+  const rows = Object.entries(distribution)
     .filter(([, w]) => w > 0)
     .sort((a, b) => b[1] - a[1]);
   if (!rows.length) return <small>Brak wag do prezentacji struktury.</small>;
@@ -155,8 +241,13 @@ export function Structure({ weights }: { weights: Record<string, number> }) {
   const colors = ["#0787ff", "#26d4ed", "#55baff", "#789abf"];
   let offset = 0;
   return (
-    <article>
-      <b>Struktura portfela</b>
+    <article className="mix">
+      <button className="mixToggle" onClick={() => toggle(!positions)}>
+        {classified && !positions
+          ? "Ekspozycja sektorowa"
+          : "Struktura portfela"}{" "}
+        <span>›</span>
+      </button>
       <div className="structure">
         <svg viewBox="0 0 120 120" aria-label="Wagi pozycji" role="img">
           {slices.map(([key, w], i) => {
@@ -179,7 +270,7 @@ export function Structure({ weights }: { weights: Record<string, number> }) {
             );
           })}
           <text x="60" y="61" fill="white" textAnchor="middle" fontSize="24">
-            {rows.length}
+            {Object.values(weights).filter((w) => w > 0).length}
           </text>
           <text x="60" y="76" fill="white" textAnchor="middle" fontSize="11">
             aktywów
@@ -189,13 +280,18 @@ export function Structure({ weights }: { weights: Record<string, number> }) {
           {slices.map(([name, w], i) => (
             <div key={name} className="row">
               <i style={{ background: colors[i] }} />
-              {name}
+              {name === "unknown" ? "Brak klasyfikacji" : name}
               <b>{(100 * w).toFixed(1)}%</b>
             </div>
           ))}
         </div>
       </div>
-      <small>Udział w inwestycjach bez gotówki</small>
+      {positions && (
+        <small>
+          Udział w inwestycjach bez gotówki
+          {!classified ? " · brak danych sektorowych" : ""}
+        </small>
+      )}
     </article>
   );
 }

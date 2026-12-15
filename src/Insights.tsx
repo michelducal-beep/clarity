@@ -1,3 +1,6 @@
+import { Action, Bars, Mark, Pairs, Story, media } from "./Identity";
+import { Band } from "./ImpactPanel";
+import type { Detail } from "./Live";
 import { useState } from "react";
 import type { Book, Report, Item } from "./Live";
 import { api } from "./services.js";
@@ -24,6 +27,7 @@ export type Summary = {
   observations: number;
   replay?: Replay;
   metrics?: {
+    exposures?: Record<string, Record<string, number>>;
     diversification_score: number | null;
     drawdown: number;
     stress_score: number | null;
@@ -108,12 +112,21 @@ export function FutureLab({
   const delta = (shock * w + rest * (1 - w)) / 100;
   return (
     <div className="lab">
-      <button onClick={() => navigate(6)}>‹ Symulator</button>
+      <div className="segments">
+        <button onClick={() => navigate(6)}>Symulator</button>
+        <button aria-pressed>Test stresu</button>
+        <button onClick={() => navigate(10)}>Scenariusze</button>
+        <button onClick={() => navigate(9)}>Alokacja</button>
+      </div>
       <p>Sprawdź, jak jednoczesna zmiana cen wpłynęłaby na obecną wycenę.</p>
       {book.status === "success" &&
       entries.length > 0 &&
       book.total_usd != null ? (
         <article>
+          <b>
+            <Mark id={asset} />
+            Test odporności
+          </b>
           <label>
             Pozycja
             <select value={asset} onChange={(e) => choose(e.target.value)}>
@@ -216,99 +229,119 @@ export function Comparison({ report }: { report: Report }) {
   ];
   const change = after.volatility - before.volatility;
   return (
-    <article>
-      <b>Wpływ na portfel</b>
-      <small>
-        Zmiana po symulacji · {report.observations} wspólnych zwrotów
-      </small>
-      <div className="impactCompare">
-        {before.diversification_score != null &&
-          after.diversification_score != null && (
-            <div>
-              <svg
-                viewBox="0 0 150 112"
-                role="img"
-                aria-label="Dywersyfikacja po symulacji"
-              >
-                {["#1b3853", "#1197ff"].map((c, i) => (
-                  <path
-                    key={c}
-                    d="M17 84 A60 60 0 1 1 133 84"
-                    pathLength="100"
-                    strokeDasharray={
-                      i ? after.diversification_score + " 100" : undefined
-                    }
-                    stroke={c}
-                    strokeWidth="11"
-                    fill="none"
-                  />
-                ))}
-                <text
-                  x="75"
-                  y="65"
-                  textAnchor="middle"
-                  fill="white"
-                  fontSize="21"
+    <>
+      <article className="compare">
+        <b>Wpływ na portfel</b>
+        <small>
+          Zmiana po symulacji · {report.observations} wspólnych zwrotów
+        </small>
+        <div className="impactCompare">
+          {before.diversification_score != null &&
+            after.diversification_score != null && (
+              <div>
+                <svg
+                  viewBox="0 0 150 112"
+                  role="img"
+                  aria-label="Dywersyfikacja po symulacji"
                 >
-                  {after.diversification_score.toFixed(1)}
-                </text>
-                <text
-                  x="75"
-                  y="83"
-                  textAnchor="middle"
-                  fill="#aacadd"
-                  fontSize="10"
-                >
-                  na 100
-                </text>
-              </svg>
-              <small>Dywersyfikacja po zmianie</small>
-            </div>
-          )}
-        <div>
-          {measures.map(([title, a, b, scale, sign, unit]) => {
-            if (a == null || b == null) return null;
-            const d = (b - a) * scale;
-            return (
-              <div key={title} className="difference">
-                <span>{title}</span>
-                <b
-                  className={
-                    Math.abs(d) < 0.005
-                      ? ""
-                      : d * sign > 0
-                        ? "favorable"
-                        : "adverse"
-                  }
-                >
-                  {Math.abs(d) < 0.005 ? "bez zmian" : signed(d) + " " + unit}
-                </b>
+                  {["#1b3853", "#1197ff"].map((c, i) => (
+                    <path
+                      key={c}
+                      d="M17 84 A60 60 0 1 1 133 84"
+                      pathLength="100"
+                      strokeDasharray={
+                        i ? after.diversification_score + " 100" : undefined
+                      }
+                      stroke={c}
+                      strokeWidth="11"
+                      fill="none"
+                    />
+                  ))}
+                  <text
+                    x="75"
+                    y="65"
+                    textAnchor="middle"
+                    fill="white"
+                    fontSize="21"
+                  >
+                    {after.diversification_score.toFixed(1)}
+                  </text>
+                  <text
+                    x="75"
+                    y="83"
+                    textAnchor="middle"
+                    fill="#aacadd"
+                    fontSize="10"
+                  >
+                    na 100
+                  </text>
+                </svg>
+                <small>Dywersyfikacja po zmianie</small>
               </div>
-            );
-          })}
+            )}
+          <div>
+            {measures.map(([title, a, b, scale, sign, unit]) => {
+              if (a == null || b == null) return null;
+              const d = (b - a) * scale;
+              return (
+                <div key={title} className="difference">
+                  <span>{title}</span>
+                  <b
+                    className={
+                      Math.abs(d) < 0.005
+                        ? ""
+                        : d * sign > 0
+                          ? "favorable"
+                          : "adverse"
+                    }
+                  >
+                    {Math.abs(d) < 0.005 ? "bez zmian" : signed(d) + " " + unit}
+                  </b>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
-      <p>
-        Przy nowych wagach historyczna zmienność roczna{" "}
-        {Math.abs(change) < 0.00005
-          ? "pozostała na podobnym poziomie."
-          : (change > 0 ? "wzrosła" : "spadła") +
-            " z " +
-            pct(before.volatility) +
-            " do " +
-            pct(after.volatility) +
-            "."}
-      </p>
-      <small>Te same daty i stałe wagi. Wyniki nie prognozują zysku.</small>
-    </article>
+      </article>
+      <article className="takeaway">
+        <b>Wniosek</b>
+        <p>
+          Przy nowych wagach historyczna zmienność roczna{" "}
+          {Math.abs(change) < 0.00005
+            ? "pozostała na podobnym poziomie."
+            : (change > 0 ? "wzrosła" : "spadła") +
+              " z " +
+              pct(before.volatility) +
+              " do " +
+              pct(after.volatility) +
+              "."}
+        </p>
+        <small>Te same daty i stałe wagi. Wyniki nie prognozują zysku.</small>
+      </article>
+    </>
   );
 }
 
 type Reply = {
+  tools?: {
+    event?: Detail["context"] & {
+      title: string;
+      summary: string;
+      scenarios: string[];
+    };
+    simulation?: Report;
+  };
   answer: string | null;
   sources: Record<string, Record<string, unknown>>;
 };
-export type Turn = Reply & { question: string };
+export type Turn = Reply & {
+  question: string;
+  weights: Record<string, number>;
+  snapshot: string;
+  stamp: string;
+  asset?: string;
+  eventId?: string;
+};
 const names: Record<string, string> = {
   portfel: "Portfel USD",
   wagi: "Wagi bez gotówki",
@@ -385,102 +418,345 @@ export function Chat({
   turns,
   update,
   run,
+  focus,
+  selected,
+  simulation,
+  history,
+  remember,
+  navigate,
+  openResult,
 }: {
   book: Book;
   news: Item[];
   turns: Turn[];
   update: (x: Turn[]) => void;
   run: (f: () => Promise<void>) => void;
+  focus: string;
+  selected: string;
+  simulation?: Report;
+  history: Turn[][];
+  remember: (h: Turn[][]) => void;
+  navigate: (n: number, id?: string) => void;
+  openResult: (id: string, r: Report) => void;
 }) {
-  const [draft, write] = useState("");
+  const initial = news.find((x) => x.id === focus);
+  const [context, changeContext] = useState(
+    initial
+      ? "event:" + focus
+      : focus === "@simulation"
+        ? "simulate"
+        : "portfolio",
+  );
+  const [draft, write] = useState(
+    initial
+      ? "Jak to wydarzenie wpływa na moje pozycje?"
+      : focus === "@simulation"
+        ? "Jak zmieni się ryzyko portfela?"
+        : "",
+  );
   const lead = Object.entries(book.weights).sort((a, b) => b[1] - a[1])[0];
-  const event = news.find((x) => x.exposure && !x.stale);
-  const ask = (question: string) =>
+  const funding = focus === "@simulation" ? simulation?.funding : "additional";
+  const [asset, setAsset] = useState(selected || lead?.[0] || "");
+  const [amount, amountChanged] = useState(
+    String(simulation?.amount_usd ?? ""),
+  );
+  const [progress, setProgress] = useState(false);
+  const eventId = context.startsWith("event:") ? context.slice(6) : undefined;
+  const holding = context.startsWith("asset:") ? context.slice(6) : undefined;
+  const purchase = context === "simulate";
+  const snapshot = JSON.stringify([book.as_of, book.weights]);
+  function switchTo(thread: Turn[]) {
+    document.querySelector(".threads details")?.removeAttribute("open");
+    remember(
+      [
+        ...(turns.length ? [turns] : []),
+        ...history.filter((t) => t !== thread),
+      ].slice(0, 8),
+    );
+    update(thread);
+    write("");
+    changeContext("portfolio");
+  }
+  function ask(question: string) {
     run(async () => {
-      const result: Reply = await api("live/chat", {
-        question,
-        revision: book.revision,
-        previous: turns
-          .slice(-2)
-          .flatMap((t) => [t.question, t.answer ?? ""])
-          .map((x) => x.slice(0, 600)),
-      });
-      update([...turns, { question, ...result }].slice(-12));
-      write("");
+      setProgress(true);
+      try {
+        const result: Reply = await api("live/chat", {
+          question,
+          revision: book.revision,
+          event_id: eventId,
+          holding,
+          simulation: purchase
+            ? {
+                asset_id: asset,
+                amount_usd: Number(amount),
+                funding: funding ?? "additional",
+              }
+            : undefined,
+          previous: turns
+            .slice(-2)
+            .flatMap((t) => [t.question, t.answer ?? ""])
+            .map((x) => x.slice(0, 600)),
+        });
+        update(
+          [
+            ...turns,
+            {
+              question,
+              ...result,
+              snapshot,
+              stamp: book.as_of,
+              asset: purchase ? asset : holding,
+              eventId,
+              weights: book.status === "success" ? book.weights : {},
+            },
+          ].slice(-12),
+        );
+        write("");
+        requestAnimationFrame(() =>
+          Array.from(document.querySelectorAll(".answers"))
+            .at(-1)
+            ?.scrollIntoView({ block: "start" }),
+        );
+      } finally {
+        setProgress(false);
+      }
     });
+  }
   return (
     <div className="conversation">
-      <article>
-        <b>
-          Twój portfel ·{" "}
-          {money(book.status === "success" ? book.total_usd : null)}
-        </b>
-        <small>
-          {book.holdings.length} pozycji
-          {lead && book.status === "success"
-            ? " · Największa waga " + lead[0] + " " + pct(lead[1])
-            : ""}
-        </small>
-        {[
-          lead
-            ? "Co oznacza udział " + lead[0] + " dla koncentracji?"
-            : "Jakich danych brakuje do oceny portfela?",
-          event
-            ? "Które wydarzenie dotyczy największej części portfela?"
-            : "Co wynika z ostatniej analizy ryzyka?",
-        ].map((q) => (
-          <button key={q} className="full" onClick={() => write(q)}>
-            {q} ›
-          </button>
-        ))}
-      </article>
+      <div className="threads">
+        <details>
+          <summary>Historia ({history.length})</summary>
+          {history.map((thread, i) => (
+            <button key={i} onClick={() => switchTo(thread)}>
+              {thread[0].question}
+            </button>
+          ))}
+          {!history.length && (
+            <small>Rozmowy są dostępne w tej karcie do zmiany księgi.</small>
+          )}
+        </details>
+        <button onClick={() => switchTo([])}>＋ Nowa rozmowa</button>
+      </div>
+      {!turns.length && (
+        <>
+          <article className="today">
+            <small>Twój portfel · {book.holdings.length} pozycji</small>
+            <strong className="wealth">
+              {money(book.status === "success" ? book.total_usd : null)}
+            </strong>
+            {lead && book.status === "success" && (
+              <button onClick={() => changeContext("asset:" + lead[0])}>
+                <Mark id={lead[0]} />
+                Największy udział · {lead[0]}　{pct(lead[1])}
+              </button>
+            )}
+          </article>
+          <h2>Co warto sprawdzić?</h2>
+          <Action
+            icon={2}
+            title="Koncentracja ryzyka"
+            note={
+              lead
+                ? "Jak " + lead[0] + " wpływa na portfel?"
+                : "Jakich danych brakuje?"
+            }
+            open={() => {
+              changeContext(lead ? "asset:" + lead[0] : "portfolio");
+              write(
+                lead
+                  ? "Co oznacza udział " + lead[0] + " dla koncentracji?"
+                  : "Jakich danych brakuje?",
+              );
+            }}
+          />
+          {asset && (
+            <Action
+              icon={1}
+              title="Symulacja zakupu"
+              note={"Porównaj wagi przed i po · " + asset}
+              open={() => {
+                changeContext("simulate");
+                write("Jak zmienią się wagi i zmienność?");
+              }}
+            />
+          )}
+          {news.slice(0, 2).map((x) => (
+            <Story
+              key={x.id}
+              x={x}
+              open={() => {
+                changeContext("event:" + x.id);
+                write("Jak to wydarzenie może wpłynąć na portfel?");
+              }}
+            />
+          ))}
+        </>
+      )}
       {turns.map((t, i) => (
-        <article key={i}>
+        <article className="answers" key={i}>
+          <small>
+            {t.snapshot !== snapshot ? "Poprzednia wycena" : "Stan portfela"} ·{" "}
+            {new Date(t.stamp).toLocaleString("pl")}
+          </small>
           <b>{t.question}</b>
-          <p>
-            {t.answer ??
-              "Nie uzyskano poprawnej odpowiedzi. Sprawdź model Ollama i obsługę schematu JSON w ustawieniach serwera."}
-          </p>
+          {t.asset && (
+            <div>
+              <Mark id={t.asset} />
+              {t.asset}
+            </div>
+          )}
+          {t.answer ? (
+            <p>{t.answer}</p>
+          ) : (
+            <small>Ollama nie zwróciła odpowiedzi · tylko dane silnika</small>
+          )}
           {t.answer && <small>Ollama · interpretacja do weryfikacji</small>}
+          {t.tools?.simulation ? (
+            <>
+              <section className="simResult">
+                <Comparison report={t.tools.simulation} />
+                {t.tools.simulation.proposed && (
+                  <Pairs a={t.weights} b={t.tools.simulation.proposed} />
+                )}
+              </section>
+              {t.tools.simulation.status !== "success" && (
+                <small>
+                  Brak pełnych danych ryzyka · {t.tools.simulation.status}
+                </small>
+              )}
+              {t.snapshot === snapshot && (
+                <button
+                  onClick={() => openResult(t.asset!, t.tools!.simulation!)}
+                >
+                  Otwórz symulację ›
+                </button>
+              )}
+            </>
+          ) : t.tools?.event ? (
+            <>
+              <b>
+                {media(t.tools.event.title)}
+                {t.tools.event.title}
+              </b>
+              <p>{t.tools.event.summary}</p>
+              {t.tools.event.scenarios.map((v, i) => (
+                <div className="condition" key={i}>
+                  {v}
+                </div>
+              ))}
+              <Band context={t.tools.event} />
+              <button onClick={() => navigate(3, t.eventId)}>
+                Wpływ wydarzenia ›
+              </button>
+            </>
+          ) : (
+            <Bars weights={t.weights} />
+          )}
           <details>
             <summary>Dane z chwili pytania</summary>
             {Object.entries(t.sources).map(([key, data]) => (
               <div key={key}>
-                <b>{Object.hasOwn(names, key) ? names[key] : "Wydarzenie"}</b>
+                <b>{Object.hasOwn(names, key) ? names[key] : key}</b>
                 <Evidence data={data} weights={key === "wagi"} />
               </div>
             ))}
           </details>
+          <button onClick={() => navigate(2)}>Analiza portfela ›</button>
+          <button onClick={() => navigate(11)}>Future Lab ›</button>
+          <button onClick={() => write("Jakie ograniczenia mają te wyniki?")}>
+            Jakie są ograniczenia? ›
+          </button>
         </article>
       ))}
       {turns.length > 0 && (
         <button onClick={() => update([])}>Wyczyść rozmowę</button>
       )}
       <form
+        className="composer"
         onSubmit={(e) => {
           e.preventDefault();
           if (draft.trim()) ask(draft.trim());
         }}
       >
-        <label>
-          Zapytaj o portfel
-          <textarea
-            required
-            maxLength={600}
-            rows={3}
-            value={draft}
-            onChange={(e) => write(e.target.value)}
-            placeholder="Co wpływa na moje ryzyko?"
-          />
-        </label>
-        <small>
-          Lokalny model otrzyma pytanie, dwie ostatnie wymiany i kontekst
-          portfela. Rozmowa pozostaje w pamięci karty do zmiany księgi lub
-          wylogowania. Nie podawaj sekretów.
-        </small>
-        <button className="primary" disabled={!draft.trim()}>
-          Zapytaj Clarity AI
+        <select
+          aria-label="Kontekst"
+          value={context}
+          onChange={(e) => changeContext(e.target.value)}
+        >
+          <option value="portfolio">Mój portfel</option>
+          {Object.keys(book.weights).map((id) => (
+            <option key={id} value={"asset:" + id}>
+              {id}
+            </option>
+          ))}
+          {news.map((x) => (
+            <option key={x.id} value={"event:" + x.id}>
+              {x.title}
+            </option>
+          ))}
+          {asset && (
+            <option value="simulate">
+              Symulacja ·{" "}
+              {funding === "cash"
+                ? "gotówka"
+                : funding === "rebalance"
+                  ? "przesunięcie"
+                  : "nowe środki"}
+            </option>
+          )}
+        </select>
+        {purchase && (
+          <div className="order">
+            <select
+              aria-label="Pozycja do symulacji"
+              value={asset}
+              onChange={(e) => setAsset(e.target.value)}
+            >
+              {Array.from(
+                new Set(
+                  [...Object.keys(book.weights), selected].filter(Boolean),
+                ),
+              ).map((id) => (
+                <option key={id}>{id}</option>
+              ))}
+            </select>
+            <input
+              aria-label="Kwota USD"
+              placeholder="Kwota USD"
+              type="number"
+              step="any"
+              min=".01"
+              required
+              value={amount}
+              onChange={(e) => amountChanged(e.target.value)}
+            />
+          </div>
+        )}
+        <textarea
+          aria-label="Zapytaj o portfel"
+          rows={2}
+          placeholder="Zapytaj o swój portfel…"
+          value={draft}
+          required
+          maxLength={600}
+          onChange={(e) => write(e.target.value)}
+        />
+        <button
+          className="primary"
+          aria-label="Zapytaj Clarity AI"
+          disabled={!draft.trim()}
+        >
+          ↑
         </button>
+        <small aria-live="polite">
+          {progress
+            ? "Oczekuję na wynik serwera…"
+            : purchase
+              ? "Przeliczenie może zużyć limit historii cen."
+              : "Lokalnie · Ollama · ostatnie 2 wymiany"}
+        </small>
       </form>
     </div>
   );

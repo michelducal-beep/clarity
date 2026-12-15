@@ -1,3 +1,4 @@
+import {media} from "./Identity"
 import {useId, useState} from "react";
 import {catalog} from "./risk.js";
 import "./stories.css";
@@ -9,6 +10,7 @@ const label=["Polityka pieniężna","Wyniki spółki","Rynek cyfrowy"];
 
 export function Artwork({index,wide=false}:{index:number;wide?:boolean}) {
   const id=useId().replace(/:/g,"");
+  if(index>=0&&index<=2)return <span className={wide?"visual wide":"visual"}>{media(["Fed","NVIDIA","BTC"][index])}</span>
   const category=colors[index]?index:0;
   return <svg className={'editorial'+(wide?' wide':'')} viewBox={wide?"-90 0 280 100":"0 0 100 100"} preserveAspectRatio="xMidYMid slice" role="img" aria-label={label[category]} style={{color:colors[category]}}>
     <defs>

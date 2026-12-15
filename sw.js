@@ -6,7 +6,7 @@ const shell = [
   "./icon-192.png",
   "./icon-512.png",
   "./app.js",
-  "./app.css",
+  "./app.css", "./art-A.webp",
 ];
 self.addEventListener("install", (e) =>
   e.waitUntil(caches.open(version).then((c) => c.addAll(shell))),

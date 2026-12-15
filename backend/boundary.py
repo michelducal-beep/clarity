@@ -20,7 +20,7 @@ PUBLIC = {
     "/",
     "/index.html",
     "/app.js",
-    "/app.css",
+    "/app.css", "/art-A.webp",
     "/manifest.webmanifest",
     "/icon-192.png",
     "/icon-512.png",

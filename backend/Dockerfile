@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci
 COPY build.mjs index.html manifest.webmanifest icon-*.png sw.js ./
 COPY src src
+COPY docs/design/comparisons/A.webp docs/design/comparisons/
 COPY backend/*.json backend/
 ARG CLARITY_REVISION
 RUN npm run build

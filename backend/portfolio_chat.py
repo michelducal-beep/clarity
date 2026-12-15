@@ -61,6 +61,7 @@ def snapshot(weights):
                 "diversification_score",
                 "capital_hhi",
                 "stress_score",
+                "exposures",
             )
         },
     )

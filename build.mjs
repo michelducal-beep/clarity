@@ -6,6 +6,8 @@ await mkdir("dist", { recursive: true });
 await build({
   entryPoints: ["src/app.tsx"],
   bundle: true,
+  assetNames: "art-[name]",
+  loader: {".webp":"file"},
   minify: true,
   outfile: "dist/app.js",
   target: "safari16",
@@ -23,6 +25,7 @@ for (const file of [
   if (!file.startsWith("app.")) await copyFile(file, "dist/" + file);
   hash.update(await readFile("dist/" + file));
 }
+hash.update(await readFile("dist/art-A.webp"));
 hash.update(await readFile("sw.js"));
 let revision = process.env.CLARITY_REVISION || process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA;
 if (!revision) {

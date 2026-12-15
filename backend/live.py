@@ -41,6 +41,12 @@ class Candidate(Request):
     funding: Literal["additional", "rebalance", "cash"] = "additional"
 
 
+class AnalyticalQuestion(portfolio_chat.Question):
+    event_id: str | None = Field(default=None, min_length=1, max_length=120)
+    simulation: Candidate | None = None
+    holding: str | None = Field(default=None, min_length=1, max_length=100)
+
+
 class Explanation(Request):
     uid: str = Field(min_length=1, max_length=120)
     mode: Literal["context", "local", "claude"] = "context"
@@ -358,7 +364,7 @@ async def archived_news(book: Book = "main"):
 
 
 @router.post("/chat")
-async def chat(req: portfolio_chat.Question, book: Book = "main"):
+async def chat(req: AnalyticalQuestion, book: Book = "main"):
     p = await dashboard(book)
     if req.revision != p["revision"]:
         raise HTTPException(409, "Portfolio changed")
@@ -366,7 +372,44 @@ async def chat(req: portfolio_chat.Question, book: Book = "main"):
     if p["status"] == "success" and p["weights"]:
         items = await asyncio.to_thread(live_context.recent_items, p["weights"], market.registry())
     facts = await asyncio.to_thread(portfolio_chat.context, p, items)
-    return await portfolio_chat.answer(req, facts)
+    tools = {}
+    if req.holding:
+        if p["status"] != "success" or req.holding not in p["weights"]:
+            raise HTTPException(409, "Holding unavailable")
+        facts["pozycja"] = dict(asset=req.holding, weight=p["weights"][req.holding])
+    if req.event_id:
+        detail = await explain(Explanation(uid=req.event_id), book)
+        ctx = detail["context"]
+        event = ctx["event"]
+        facts["zdarzenie"] = {
+            k: event.get(k) for k in ("title", "source", "published", "exposure", "scenarios")
+        }
+        facts["analogie"] = {
+            k: {h: {field: row.get(field) for field in ("count", "benchmark", "median")}
+                for h, row in horizons.items()}
+            for k, horizons in list(ctx["historical_data"].items())[:8]
+        }
+        tools["event"] = dict(
+            historical_data=ctx["historical_data"], title=event["title"],
+            summary=detail["local_summary"], scenarios=event.get("scenarios", [])[:2],
+        )
+    if req.simulation:
+        result = await simulate(req.simulation, book)
+        tools["simulation"] = result
+        facts["symulacja"] = dict(
+            **req.simulation.model_dump(), status=result["status"],
+            as_of=result.get("as_of"), observations=result.get("observations"),
+        )
+        if result["status"] == "success":
+            for phase, data in (("before", result), ("after", result["after"])):
+                facts["symulacja"][phase] = {
+                    k: data["metrics"].get(k)
+                    for k in ("diversification_score", "capital_hhi", "volatility", "drawdown")
+                }
+    if tools and (await dashboard(book))["revision"] != req.revision:
+        raise HTTPException(409, "Portfolio changed")
+    reply = await portfolio_chat.answer(req, facts)
+    return dict(reply, tools=tools)
 
 
 @router.post("/news")
