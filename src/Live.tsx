@@ -72,7 +72,20 @@ type Report = {
   observations: number;
   assets: string[];
   metrics?: Metric;
-  charts: { index: number[]; dates: string[] };
+  charts: {
+    index: number[];
+    dates: string[];
+    stress: (number | null)[];
+    sentiment: (number | null)[];
+  };
+  sources: Record<
+    string,
+    { source: string; symbol: string; last: string; stale: boolean }
+  >;
+  individual: Record<
+    string,
+    { volatility: number; drawdown: number; stress_score: number | null }
+  >;
   after?: { metrics: Metric };
   sensitivity?: { leader: string; shift: number; metrics: Metric };
   proposed?: Record<string, number>;
@@ -230,6 +243,63 @@ function Analytics({ report: r }: { report: Report }) {
           </b>
         </p>
       ))}
+      <details>
+        <summary>Jak czytać dywersyfikację?</summary>
+        <p>
+          Im wyższy wynik, tym mniej kapitału przypada na silnie powiązane pary.
+          Jedna pozycja daje 0. Dwie równe, nieskorelowane pozycje dają 50,
+          jeżeli także w spadkach ich korelacja wynosi zero.
+        </p>
+        <p>
+          Pełna próba ma wagę 70%, a dni spadku portfela 30%. Gdy brakuje 20
+          takich dni lub korelacji, używamy dostępnej pełnej próby. Silna
+          korelacja ujemna także obniża wynik. Oceniaj go wraz ze zmiennością i
+          obsunięciem.
+        </p>
+      </details>
+      {r.proposed && (
+        <article>
+          <h2>Ekspozycja po symulacji</h2>
+          {Object.entries(r.proposed).map(([id, w]) => (
+            <p key={id}>
+              {id} · {pct(w)}
+            </p>
+          ))}
+          <small>Wagi części zainwestowanej. Bez kosztów i podatków.</small>
+        </article>
+      )}
+      <details>
+        <summary>Historia stresu i sentymentu</summary>
+        {(["stress", "sentiment"] as const).map((key) => {
+          const values = r.charts[key].filter((v): v is number => v != null);
+          return (
+            <div key={key}>
+              <h2>{key === "stress" ? "Stres" : "Sentyment"} · 0–100</h2>
+              <Line
+                values={values}
+                dates={r.charts.dates.slice(-values.length)}
+              />
+            </div>
+          );
+        })}
+        <small>
+          Rangi na podstawie cen. Skala wykresów dopasowana do próby.
+        </small>
+      </details>
+      <details>
+        <summary>Instrumenty i źródła historii</summary>
+        {Object.entries(r.sources).map(([id, v]) => (
+          <p key={id}>
+            {id} · {v.source} · {v.symbol} · {v.last} {v.stale && "· Archiwum"}
+            <small>
+              Zmienność {pct(r.individual[id].volatility)} · obsunięcie{" "}
+              {pct(r.individual[id].drawdown)} · stres{" "}
+              {score(r.individual[id].stress_score)}
+            </small>
+          </p>
+        ))}
+        <small>Daty wspólne, godziny zamknięcia mogą się różnić.</small>
+      </details>
       {r.sensitivity && (
         <article>
           <h2>Test koncentracji</h2>
@@ -279,11 +349,33 @@ export function Live() {
     [selected, choose] = useState(""),
     [quote, price] = useState<Quote>(),
     [op, kind] = useState("buy");
+  const [stress, inspect] = useState<{
+    status: string;
+    source?: string;
+    last_date?: string;
+    observations?: number;
+    price_stress?: { score: number | null };
+    historical_reactions?: Record<
+      string,
+      { count: number; median_pct?: number }
+    >;
+  }>();
   const [profile, show] = useState<Profile>(),
     [report, display] = useState<Report>(),
     [news, feed] = useState<Item[]>([]),
     [rules, change] = useState<Rules>(),
     [alerts, inbox] = useState<Alert[]>([]);
+  type Usage = {
+    day: { calls: number };
+    month: {
+      calls: number;
+      input_tokens: number;
+      output_tokens: number;
+      metered_responses: number;
+    };
+    limits: { DAY: number | null; MONTH: number | null; invalid?: boolean };
+  };
+  const [usage, showUsage] = useState<Record<string, Usage>>({});
   const [detail, describe] = useState<{ id: string; data: Detail }>();
   const pending = useRef<
     { signature: string; uid: string; at: string } | undefined
@@ -337,7 +429,16 @@ export function Live() {
           feed([]);
           describe(undefined);
         }
-        if (quote && Date.now() - Date.parse(quote.observed_at) > 900000)
+        if (
+          quote?.status === "success" &&
+          (Date.now() - Date.parse(quote.observed_at) >
+            (quote.market === "closed"
+              ? 96 * 3600000
+              : quote.market === "continuous"
+                ? 900000
+                : 1800000) ||
+            (quote.fx_at && Date.now() - Date.parse(quote.fx_at) > 3600000))
+        )
           price({ ...quote, status: "stale" });
       } catch {
         if (!disposed) {
@@ -357,6 +458,7 @@ export function Live() {
     setReference("");
     choose(id);
     price(undefined);
+    inspect(undefined);
     show(undefined);
     display(undefined);
     go(1);
@@ -589,6 +691,53 @@ export function Live() {
                     >
                       Profil i źródła
                     </button>
+                    <button
+                      className="card full"
+                      onClick={() =>
+                        run(async () => {
+                          inspect(undefined);
+                          inspect(
+                            await api(
+                              "live/stress?asset_id=" +
+                                encodeURIComponent(selected),
+                            ),
+                          );
+                        })
+                      }
+                    >
+                      Porównaj historyczne okresy stresu
+                    </button>
+                    {stress && (
+                      <article>
+                        <b>
+                          {labels[stress.status]} · stres instrumentu{" "}
+                          {score(stress.price_stress?.score ?? null)}
+                        </b>
+                        <small>
+                          {stress.source} {stress.last_date} · liczba cen{" "}
+                          {stress.observations ?? "—"}
+                        </small>
+                        <p>
+                          Średnia rang zmienności, obsunięcia i straty względem
+                          252 poprzednich obserwacji. Potrzeba 273 cen.
+                        </p>
+                        {Object.entries(stress.historical_reactions || {}).map(
+                          ([h, v]) => (
+                            <p key={h}>
+                              {h} sesji · n={v.count} · mediana{" "}
+                              {v.median_pct == null
+                                ? "za mała próba"
+                                : v.median_pct.toFixed(2) + "%"}
+                            </p>
+                          ),
+                        )}
+                        <small>
+                          Poziomy zbliżone o maksymalnie 10 punktów. Mediana
+                          zwrotów wymaga 10 przypadków. Podobieństwo cen nie
+                          oznacza wspólnej przyczyny.
+                        </small>
+                      </article>
+                    )}
                     {profile && (
                       <>
                         <small>
@@ -928,6 +1077,43 @@ export function Live() {
             )}
             {tab === 4 && rules && (
               <>
+                <details>
+                  <summary>Zużycie API i limity</summary>
+                  <small>
+                    Próby wysłania zapytań w tej bazie od wprowadzenia
+                    liczników. Dzień i miesiąc UTC. Koszt nieznany.
+                  </small>
+                  <button
+                    onClick={() =>
+                      run(async () =>
+                        showUsage((await api("live/usage")).providers),
+                      )
+                    }
+                  >
+                    Sprawdź liczniki
+                  </button>
+                  {Object.entries(usage).map(([name, v]) => (
+                    <p key={name}>
+                      <b>{name}</b>
+                      {v.limits.invalid ? (
+                        " · błędny limit, blokada"
+                      ) : (
+                        <>
+                          {" "}
+                          · dzień {v.day.calls}/{v.limits.DAY ?? "—"} · miesiąc{" "}
+                          {v.month.calls}/{v.limits.MONTH ?? "—"}
+                        </>
+                      )}
+                      {name === "Claude" && (
+                        <small>
+                          Tokeny wejścia / wyjścia w miesiącu{" "}
+                          {v.month.input_tokens} / {v.month.output_tokens} ·
+                          odpowiedzi z pomiarem {v.month.metered_responses}
+                        </small>
+                      )}
+                    </p>
+                  ))}
+                </details>
                 <h2>Alerty w aplikacji</h2>
                 <small>
                   Sprawdzane przy pobieraniu wiadomości. Godziny ciszy w UTC.

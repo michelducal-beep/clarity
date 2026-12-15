@@ -14,6 +14,10 @@ def price_stress(closes):
         raise ValueError("Invalid close")
     if len(prices) < 273:
         return {"status": "insufficient_history", "score": None, "required": 273}
+    return evaluate_features(price_features(prices))
+
+
+def price_features(prices):
     returns = [math.log(b / a) for a, b in zip(prices, prices[1:])]
     features = []
     for i in range(20, len(prices)):
@@ -23,6 +27,12 @@ def price_stress(closes):
             max(0.0, 1 - prices[i] / max(window)),
             max(0.0, -sum(returns[i-5:i])),
         ))
+    return features
+
+
+def evaluate_features(features):
+    if len(features) < 253:
+        raise ValueError("Insufficient reference observations")
     reference = features[-253:-1]
     current = features[-1]
     names = ("volatility_20", "drawdown_20", "loss_5")

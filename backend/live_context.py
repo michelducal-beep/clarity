@@ -467,6 +467,7 @@ async def explain(uid, weights, registry, mode="context"):
         response["status"] = (
             "rate_limited"
             if getattr(exc, "status_code", None) == 429
+            or isinstance(exc, claude_analysis.usage.BudgetExceeded)
             else "provider_unavailable"
         )
     return response

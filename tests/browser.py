@@ -163,7 +163,7 @@ def check(engine, width):
             == "rgb(5, 9, 16)"
         )
     page.wait_for_function("navigator.serviceWorker.controller !== null")
-    if width == 390 and engine.name == "chromium":
+    if width == 390:
         from unittest.mock import patch
         import live_market
 
@@ -172,22 +172,62 @@ def check(engine, width):
             return dict(asset_id=asset["id"], observed_at=stamp, retrieved_at=stamp,
                         price_usd=125, market="open", fx_at=None, source="fixture")
 
-        with patch.object(live_market, "request", quote):
+        import live_features
+        from datetime import timedelta
+
+        async def bars(source, symbol, start, end):
+            day = live_market.now().date()
+            return {str(day-timedelta(days=i)): {"price":100+i%7+(i%11 if source=="CoinGecko" else 0)}
+                    for i in range(120,0,-1)}
+
+        async def news():
+            return dict(data=[dict(title="NVIDIA earnings update", source="fixture",
+                         published_at=live_market.now().isoformat(),
+                         entities=[dict(symbol="NVDA", exchange="NASDAQ")])])
+
+        with (patch.object(live_market, "request", quote),
+              patch.object(live_features, "fetch_history", bars),
+              patch.object(live_market.providers, "news", news)):
+
             click("Rynek USD →")
+            has("gotówka")
+            previous = page.locator(".live .wealth").inner_text()
             click("Aktywa")
             page.locator('input[name="q"]').fill("NVDA")
             click("Znajdź instrument")
             page.locator(".live .scroll button").first.click()
             has("fixture")
+            click("Porównaj historyczne okresy stresu")
+            has("Potrzeba 273 cen")
             page.locator('[name="quantity"]').fill("2")
             page.locator('[name="price"]').fill("100")
             click("Zapisz · NVDA")
             has("Operacja zapisana")
             click("Odśwież ceny z API")
             has("Historia wycen USD")
-            has("$250.00")
+            has("$250.00" if previous=="$0.00" else "$500.00")
+            click("Ryzyko")
+            click("Pobierz historię i oblicz")
+            has("119 wspólnych zwrotów")
+            click("Aktywa")
+            page.locator('input[name="q"]').fill("BTC")
+            click("Znajdź instrument")
+            page.locator(".live .scroll button").first.click()
+            page.locator('[name="amount"]').fill("125")
+            click("Porównaj przed i po · bez zapisu")
+            has("119 wspólnych zwrotów")
+            has("Ekspozycja po symulacji")
+            click("Wpływ")
+            click("Pobierz wiadomości")
+            has("NVIDIA earnings update")
+            has("NVDA · 100.00%")
+            click("Reakcje historyczne")
+            has("n=0")
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             click("Alerty")
+            page.get_by_text("Zużycie API i limity", exact=True).click()
+            click("Sprawdź liczniki")
+            has("odpowiedzi z pomiarem")
             click("Zapisz ustawienia")
             click("Wróć do demo")
             has("Dywersyfikacja")

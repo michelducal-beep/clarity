@@ -1,6 +1,7 @@
 """GET gateway for explicitly configured market sources. No credentials in diagnostics."""
 
 import asyncio
+import usage
 import hashlib
 import json
 import logging
@@ -80,6 +81,13 @@ async def fetch(url, params, headers=None, raw=False):
         ):
             for delay in (0.5, 1, None):
                 charge(name)
+                try:
+                    await asyncio.to_thread(usage.charge, name)
+                except usage.BudgetExceeded:
+                    record(name, "Limit UTC")
+                    raise IntegrationUnavailable("Limit 429") from None
+                except Exception:
+                    raise IntegrationUnavailable("Usage ledger unavailable") from None
                 try:
                     async with client.stream(
                         "GET", url, params=params, headers=headers

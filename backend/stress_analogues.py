@@ -1,7 +1,7 @@
 """Research-only historical analogues; no calibrated forecast."""
 import math
 from statistics import mean, median
-from market_stress import price_stress
+from market_stress import price_stress, price_features, evaluate_features
 
 
 def stress_analogues(closes, horizon=5, tolerance=10):
@@ -11,11 +11,12 @@ def stress_analogues(closes, horizon=5, tolerance=10):
     current = price_stress(prices)
     if current["score"] is None:
         return {"status": "insufficient_history", "count": 0}
+    features = price_features(prices)
     matches = []
     # Latest eligible outcome ends before the current observation.
     i = len(prices) - horizon - 2
     while i >= 272:
-        past = price_stress(prices[i-272:i+1])
+        past = evaluate_features(features[i-272:i-19])
         distance = abs(past["score"] - current["score"])
         if distance <= tolerance:
             matches.append({

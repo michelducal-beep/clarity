@@ -112,11 +112,13 @@ async def fetch_history(source, symbol, start, end):
     return rows
 
 
-async def history(source, symbol, today):
+async def history(source, symbol, today, span=365):
     uid = f"{VERSION}:{source}:{symbol}"
+    if span != 365:
+        uid += f":{span}"
     prior = store.get_record("live_bars", uid)
     end = (today - timedelta(days=1)).isoformat()
-    start = (today - timedelta(days=365)).isoformat()
+    start = (today - timedelta(days=span)).isoformat()
     old = prior["bars"] if prior else {}
     if prior and prior["checked"] == str(today) and max(old) == end:
         return prior, False

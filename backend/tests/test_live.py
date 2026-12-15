@@ -257,3 +257,32 @@ def test_network_probe_isolated(client, monkeypatch):
         assert os.environ["CLARITY_DB"] != original
         assert not Path(os.environ["CLARITY_DB"]).exists()
     assert client.get("/live/portfolio").json()["trades"] == []
+
+
+def test_stress_contract(client, monkeypatch):
+    from market_stress import price_stress
+    from stress_analogues import stress_analogues
+
+    prices = [100 + i % 7 + i / 10 for i in range(500)]
+    for item in stress_analogues(prices, 5, 25)["matches"]:
+        i = item["index"]
+        assert item["distance"] == abs(
+            price_stress(prices)["score"]
+            - price_stress(prices[i - 272 : i + 1])["score"]
+        )
+    bars = {
+        str(m.now().date() - dt.timedelta(days=i)): dict(price=100)
+        for i in range(1, 365)
+    }
+
+    async def history(*args):
+        return dict(bars=bars), False
+
+    monkeypatch.setattr(live.live_features, "history", history)
+    path = "/live/stress?asset_id=BTC"
+    data = client.get(path).json()
+    assert data["price_stress"]["score"] == 50
+    assert data["historical_reactions"]["5"]["median_pct"] == 0
+    assert data["historical_reactions"]["60"]["status"] == "insufficient_sample"
+    del bars[sorted(bars)[100]]
+    assert client.get(path).json()["reason"] == "calendar_gap"

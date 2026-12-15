@@ -1,4 +1,6 @@
 """Opt-in cloud analysis; never called automatically by news ingestion."""
+import asyncio
+import usage
 import json
 import os
 import re
@@ -48,6 +50,12 @@ async def analyze(evidence: dict) -> dict:
     payload = json.dumps(evidence, ensure_ascii=False, allow_nan=False)
     if len(payload.encode("utf-8")) > 32000:
         raise ValueError("Evidence exceeds size limit")
+    try:
+        ticket = await asyncio.to_thread(usage.charge, "Claude")
+    except usage.BudgetExceeded:
+        raise
+    except Exception:
+        raise RuntimeError("Usage ledger unavailable") from None
     async with httpx.AsyncClient(timeout=90, trust_env=False) as client:
         try:
             response = await client.post(
@@ -58,6 +66,12 @@ async def analyze(evidence: dict) -> dict:
             )
             response.raise_for_status()
             raw = response.json()
+            if not isinstance(raw, dict):
+                raise RuntimeError("Invalid response envelope")
+            try:
+                await asyncio.to_thread(usage.charge, "Claude", ticket, raw.get("usage"))
+            except Exception:
+                raise RuntimeError("Usage ledger unavailable") from None
             if raw.get("stop_reason") != "end_turn":
                 raise RuntimeError("Claude incomplete response: " + str(raw.get("stop_reason")))
             result = parse_response("".join(b["text"] for b in raw["content"] if b["type"] == "text"))

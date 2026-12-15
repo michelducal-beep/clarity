@@ -16,6 +16,8 @@ import live_features
 import live_market as market
 import live_profiles
 import store
+import transport
+import usage
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -353,3 +355,51 @@ async def historical_fx(
         )
     except (KeyError, ValueError, TypeError, OverflowError):
         return dict(status="invalid_response")
+
+
+@router.get("/usage")
+def counters():
+    return usage.overview([*transport.HOSTS.values(), "Claude"])
+
+
+@router.get("/stress")
+async def historical_stress(asset_id: str):
+    from stress_context import build_stress_context
+
+    asset = listing(asset_id)
+    today = market.now().date()
+    try:
+        source, symbol = live_features.mapping(asset)
+        record, fallback = await live_features.history(
+            source, symbol, today, 1095 if source == "EODHD" else 365
+        )
+        bars = record["bars"]
+        dates = sorted(bars)
+        crypto = source == "CoinGecko"
+        if any(
+            (date.fromisoformat(b) - date.fromisoformat(a)).days > (1 if crypto else 5)
+            for a, b in zip(dates, dates[1:])
+        ):
+            return dict(status="insufficient_evidence", reason="calendar_gap")
+        stale = fallback or (today - date.fromisoformat(dates[-1])).days > (
+            2 if crypto else 5
+        )
+        rows = [dict(date=d, adjusted_close=bars[d]["price"]) for d in dates]
+        context = await asyncio.to_thread(build_stress_context, asset_id, rows)
+        return dict(
+            context,
+            currency="USD",
+            source=source,
+            source_symbol=symbol,
+            status="stale"
+            if stale
+            else "success"
+            if context["price_stress"]["score"] is not None
+            else "insufficient_evidence",
+        )
+    except transport.IntegrationUnavailable as exc:
+        return dict(
+            status="rate_limited" if "429" in str(exc) else "provider_unavailable"
+        )
+    except (ValueError, KeyError, TypeError, IndexError, ArithmeticError):
+        return dict(status="insufficient_evidence")
