@@ -291,3 +291,32 @@ def test_schedule_survives_pause_and_preserves_budget(client, monkeypatch):
         asyncio.run(f.step())
     assert f.state()["status"] == "done"
     assert f.state()["cycle"] == 2 and f.state()["spent"] == 2
+
+
+def test_long_history_search_resolves_version_before_name(client):
+    now = datetime.now(UTC)
+    versions = {}
+    for year in range(15):
+        for i in range(130):
+            key = f"asset-{i}"
+            versions[f"{key}:{year}"] = dict(
+                asset=key,
+                ticker=f"T{i}",
+                name=f"Vintage {year:02d}",
+                digest=f"{key}:{year}",
+                prices=None,
+                version="test",
+                status="partial",
+                available=now.replace(
+                    year=now.year - 15 + year, day=1, month=1
+                ).isoformat(),
+            )
+    store.archive(f.VERSIONS, versions)
+    cutoff = now.replace(year=now.year - 5, day=1, month=1)
+    assert not f.search("Vintage 09", cutoff)
+    assert not f.search("Vintage 11", cutoff)
+    assert len(f.search("Vintage 10", cutoff)) == 20
+    assert f.search("T129", cutoff)[0]["name"] == "Vintage 10"
+    assert (
+        f.context(["asset-129"], cutoff)["asset-129"]["available"] == cutoff.isoformat()
+    )

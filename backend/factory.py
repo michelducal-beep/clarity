@@ -360,17 +360,17 @@ def search(q: str = Query(min_length=1, max_length=100), at: datetime | None = N
         if at and datetime.fromisoformat(card["available"]) > at:
             continue
         if (
-            q.casefold()
-            not in " ".join(card[k] for k in ("asset", "name", "ticker")).casefold()
-        ):
-            continue
-        if (
             card["asset"] not in hits
             or hits[card["asset"]]["available"] < card["available"]
         ):
             hits[card["asset"]] = card
     return sorted(
-        hits.values(),
+        (
+            card
+            for card in hits.values()
+            if q.casefold()
+            in " ".join(card[k] for k in ("asset", "name", "ticker")).casefold()
+        ),
         key=lambda x: (x["ticker"].casefold() != q.casefold(), x["asset"]),
     )[:20]
 

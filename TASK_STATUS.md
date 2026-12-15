@@ -87,3 +87,5 @@ Badanie zdarzeń w archiwum, estymacja OLS, CAR, AAR, CAAR i bootstrap blokowy. 
 Wersjonowane ustalenia z niepokrywających się zweryfikowanych obserwacji, wycofanie po spadku pokrycia i filtr czasu w kontekście. 176 Python, 21 JS. Poprawiono niejednoznaczny selektor testu formularza.
 
 Cykliczne zasilanie katalogu z pauzą i wspólnym limitem. 177 Python, 21 JS. Raport i dalszy zakres w ENGINEERING_COMPLETION_REPORT.md. Odbiór rzeczywistych danych i urządzenia pozostaje otwarty.
+
+Windows · a29bc90. Na windows-latest przeszły npm ci, TypeScript, build oraz testy Node. Oba moduły pomocnicze mają unikalne nazwy, a test kontroluje ścieżki z indeksu Git. Poprawiono też wyszukiwanie kart według daty. Test obejmuje 1950 syntetycznych wersji 130 kart w 15 latach i wyklucza nazwy zastąpione oraz przyszłe. Lokalnie 178 testów Python i 22 Node.
