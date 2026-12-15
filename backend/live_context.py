@@ -334,6 +334,7 @@ def _context(uid, weights, registry):
         <= datetime.fromisoformat(row["published"])
     }
     history = _history(row, keys)
+    import findings
     from factory import context as card_context
 
     known_cards = card_context(keys, datetime.fromisoformat(row["published"]))
@@ -376,6 +377,13 @@ def _context(uid, weights, registry):
         portfolio_exposure=event["exposure"],
         historical_data=history,
         asset_cards=known_cards,
+        findings=[
+            {k: v for k, v in fact.items() if k not in ("evidence", "sources")}
+            for fact in findings.retrieve(
+                datetime.fromisoformat(row["published"]), keys, row["category"], limit=3
+            )
+            if not fact["stale"]
+        ],
         observed_reactions=observed.summarize(row, keys),
         current_macro=regimes.panel(),
         current_snapshot=next(

@@ -221,3 +221,48 @@ def test_market_model_and_overlap():
     assert result == abnormal_returns(y, x, entries + [131], 5)
     assert abnormal_returns(y, x[:] * 0, entries)["rejected"]["flat"] == 12
     assert abnormal_returns(y, x, entries[:4])["status"] == "insufficient_evidence"
+
+
+def test_verified_findings_revisions_and_overlap(client):
+    import findings
+
+    start = datetime.now(UTC) - timedelta(days=80)
+    rows = []
+    for i in range(12):
+        t = start + timedelta(days=3 * i)
+        rows.append(
+            f.research_lab.Observation(
+                event_id=str(i),
+                title="Example",
+                category="rates",
+                asset="AAA",
+                benchmark="SPY",
+                currency="USD",
+                horizon=1,
+                available=t,
+                published=t,
+                entry=t,
+                outcome=t + timedelta(days=1),
+                quality=0.8,
+                verified=True,
+                source="fixture",
+                regime="high",
+                asset_return=0.03,
+                benchmark_return=0.01,
+            )
+        )
+    rows.append(rows[0].model_copy(update={"event_id": "overlap"}))
+    assert findings.compile_rows(rows) == 1
+    assert findings.compile_rows(rows) == 0
+    before = datetime.now(UTC)
+    hit = findings.retrieve(before, ["AAA"], "rates", "high", 0.7, "fixture")[0]
+    assert (
+        hit["sample"] == 12
+        and hit["excluded"] == 1
+        and hit["median"] == pytest.approx(0.02)
+    )
+    assert not findings.retrieve(start)
+    assert not findings.retrieve(before, quality=0.9)
+    assert findings.compile_rows(rows[:4]) == 1
+    assert not findings.retrieve(datetime.now(UTC))
+    assert findings.retrieve(before)[0] == hit

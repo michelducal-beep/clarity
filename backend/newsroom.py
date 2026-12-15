@@ -93,6 +93,11 @@ def context_for(text, cutoff, historical):
     selected.extend(title for _, _, title in sorted(related, reverse=True)[:3])
     if not symbols:
         return selected
+    import findings
+    from impact import classify
+    for fact in findings.retrieve(cutoff,symbols,classify(text),quality=.5,limit=2):
+        if not fact["stale"]:
+            selected.append(json.dumps({k:fact[k] for k in ("asset","category","regime","method","revision")},ensure_ascii=False))
     edges, _, _ = snapshot(store.records("edges", limit=250), cutoff)
     outcomes = [
         r for r in store.records("outcomes", limit=250)

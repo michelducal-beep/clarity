@@ -83,3 +83,5 @@ Centrum wiedzy, limity pojedynczego przebiegu, datowane karty, 16 serii FRED i r
 174 testy Python, 21 JS. Próba restartu po zapisie karty bez duplikatów. Dodano presję wieloźródłową, kontrolę jednostek odpowiedzi i polecenia odbioru Windows. Natywny PowerShell niezweryfikowany.
 
 Badanie zdarzeń w archiwum, estymacja OLS, CAR, AAR, CAAR i bootstrap blokowy. Lokalnie 175 testów Python, 21 JS. Bez deklaracji skuteczności rynkowej.
+
+Wersjonowane ustalenia z niepokrywających się zweryfikowanych obserwacji, wycofanie po spadku pokrycia i filtr czasu w kontekście. 176 Python, 21 JS. Poprawiono niejednoznaczny selektor testu formularza.

@@ -68,6 +68,23 @@ export function Factory({
       };
     }[];
   }>();
+  const [facts, found] =
+    useState<
+      {
+        asset: string;
+        category: string;
+        regime: string | null;
+        benchmark: string;
+        sample: number;
+        median: number;
+        horizon: string;
+        quality: number;
+        available: string;
+        stale: boolean;
+        revision: string;
+        sources: string[];
+      }[]
+    >();
   const refresh = async () => set(await api("live/factory/status"));
   const job = state?.run;
   return (
@@ -315,6 +332,70 @@ export function Factory({
         </label>
         <button>Szukaj kart</button>
       </form>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const d = new FormData(e.currentTarget);
+          const params = new URLSearchParams();
+          d.forEach((v, k) => {
+            if (v)
+              params.set(
+                k,
+                k === "at" ? new Date(String(v)).toISOString() : String(v),
+              );
+          });
+          run(async () => found(await api("live/factory/findings?" + params)));
+        }}
+      >
+        <h2>Wyniki badań</h2>
+        <label>
+          Fraza lub źródło
+          <input name="q" maxLength={120} />
+        </label>
+        <label>
+          Identyfikator aktywa
+          <input name="asset" />
+        </label>
+        <label>
+          Kategoria wydarzenia
+          <input name="category" />
+        </label>
+        <label>
+          Reżim rynkowy
+          <input name="regime" />
+        </label>
+        <label>
+          Minimalna jakość 0–1
+          <input type="number" step="0.01" min="0" max="1" name="quality" />
+        </label>
+        <label>
+          Stan na chwilę
+          <input type="datetime-local" name="at" />
+        </label>
+        <button>Szukaj wyników badań</button>
+      </form>
+      {facts?.length === 0 && (
+        <p>
+          Brak zgodnych badań. Walidacja wymaga co najmniej 10 rozłącznych
+          obserwacji w grupie.
+        </p>
+      )}
+      {facts?.map((x) => (
+        <article key={x.revision}>
+          <b>
+            {x.asset} / {x.benchmark} · {x.category}
+          </b>
+          <p>
+            Horyzont {x.horizon} · n={x.sample} · mediana nadwyżki{" "}
+            {(100 * x.median).toFixed(2)}%
+          </p>
+          <small>
+            {x.stale ? "Archiwalne" : "Opis historyczny"} · jakość{" "}
+            {x.quality.toFixed(2)} · {x.regime || "bez reżimu"} · {x.available}
+          </small>
+          <small>{x.sources.join(", ")} · nie jest prognozą</small>
+        </article>
+      ))}
       {hits?.length === 0 && <p>Brak zapisanej karty dla tego zakresu.</p>}
       {hits?.map((x) => (
         <article key={x.asset}>

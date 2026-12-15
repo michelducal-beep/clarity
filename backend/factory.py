@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, StrictBool
 import numpy as np
+import findings
 import live_features as lf
 import live_market as market
 import live_profiles, live_context, observed, research_lab, store, transport, usage, regimes, actions
@@ -370,7 +371,9 @@ def validate():
     from collections import defaultdict
 
     groups = defaultdict(list)
-    for event in research_lab.load_events():
+    events = research_lab.load_events()
+    findings.compile_rows(events)
+    for event in events:
         if event.quality > 0:
             groups[event.group()].append(event)
     results = []
@@ -497,4 +500,20 @@ def study(
         category=category,
         candidates=len(entries),
         same_session=len(entries) - len(set(entries)),
+    )
+
+
+@router.get("/findings")
+def lookup(
+    asset: str | None = None,
+    category: str | None = None,
+    regime: str | None = None,
+    q: str = Query(default="", max_length=120),
+    quality: float = Query(default=0, ge=0, le=1),
+    at: datetime | None = None,
+):
+    if at and (not at.tzinfo or at > now()):
+        raise HTTPException(422, "Invalid cutoff")
+    return findings.retrieve(
+        at or now(), [asset] if asset else None, category, regime, quality, q, limit=20
     )
