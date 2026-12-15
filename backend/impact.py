@@ -151,3 +151,78 @@ def cluster(items):
             item["group"] = item["id"]
             bucket[tokens] = item["id"]
     return items
+
+
+def abnormal_returns(asset, benchmark, entries, horizon=5, window=120):
+    """Single asset and benchmark. Entry is a common close, followed by h returns."""
+    a, b = np.asarray(asset, dtype=float), np.asarray(benchmark, dtype=float)
+    if (
+        a.ndim != 1
+        or a.shape != b.shape
+        or horizon not in (1, 5, 10, 20, 60)
+        or window < 60
+    ):
+        raise ValueError("Invalid event panel")
+    accepted = []
+    last = -1
+    rejected = {"overlap": 0, "missing": 0, "flat": 0}
+    for i in sorted(set(entries)):
+        if i <= last:
+            rejected["overlap"] += 1
+            continue
+        if i < window + 1 or i + horizon > len(a):
+            rejected["missing"] += 1
+            continue
+        sample = slice(i - window - 1, i - 1)
+        reaction = slice(i, i + horizon)
+        x, y = b[sample], a[sample]
+        values = np.r_[x, y, a[reaction], b[reaction]]
+        if not np.isfinite(values).all() or np.min(values) <= -1:
+            rejected["missing"] += 1
+            continue
+        centered = x - x.mean()
+        if centered @ centered < 1e-14:
+            rejected["flat"] += 1
+            continue
+        beta = float(centered @ (y - y.mean()) / (centered @ centered))
+        alpha = float(y.mean() - beta * x.mean())
+        ar = a[reaction] - alpha - beta * b[reaction]
+        accepted.append(
+            dict(
+                index=i,
+                beta=beta,
+                alpha=alpha,
+                ar=ar.tolist(),
+                car=float(ar.sum()),
+                market_adjusted=float((a[reaction] - b[reaction]).sum()),
+            )
+        )
+        last = i + horizon - 1
+    result = dict(
+        method="ols-gap1-block-v1",
+        horizon=horizon,
+        window=window,
+        count=len(accepted),
+        rejected=rejected,
+        status="insufficient_evidence",
+    )
+    if len(accepted) < 10:
+        return result
+    paths = np.asarray([r["ar"] for r in accepted])
+    aar = paths.mean(axis=0)
+    n = len(paths)
+    rng = np.random.default_rng(42)
+    # Circular blocks preserve short-range dependence among consecutive events.
+    size = max(2, round(n ** (1 / 3)))
+    starts = rng.integers(0, n, (2000, (n + size - 1) // size))
+    indices = ((starts[:, :, None] + np.arange(size)) % n).reshape(2000, -1)[:, :n]
+    samples = paths.sum(axis=1)[indices].mean(axis=1)
+    result.update(
+        status="descriptive_only",
+        aar=aar.tolist(),
+        caar=aar.cumsum().tolist(),
+        interval=np.quantile(samples, [0.025, 0.975]).tolist(),
+        block=size,
+        events=accepted,
+    )
+    return result

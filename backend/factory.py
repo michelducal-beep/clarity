@@ -439,3 +439,62 @@ def context(keys, cutoff):
                 for k in ("digest", "available", "prices", "version", "status")
             }
     return found
+
+
+@router.get("/study")
+def study(
+    asset: str = Query(min_length=1, max_length=100),
+    category: str = Query(min_length=1, max_length=100),
+    horizon: int = Query(default=5),
+):
+    from impact import abnormal_returns
+    from bisect import bisect_right
+
+    if horizon not in (1, 5, 10, 20, 60):
+        raise HTTPException(422, "Unsupported horizon")
+    try:
+        source, symbol = lf.mapping(market.registry()[asset])
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(422, "No comparable history")
+    reference = "bitcoin" if source == "CoinGecko" else "SPY.US"
+    if symbol == reference:
+        raise HTTPException(422, "Self benchmark")
+    selected = [
+        r
+        for r in store.records(observed.QUEUE, limit=3000)
+        if r["asset"] == asset
+        and r["symbol"] == symbol
+        and r["category"] == category
+        and r["benchmark"] == reference
+    ]
+
+    def bars(key):
+        record = store.get_record("live_bars", f"{lf.VERSION}:{source}:{key}")
+        return record["bars"] if record else {}
+
+    a, b = bars(symbol), bars(reference)
+    days = sorted(a.keys() & b.keys())
+
+    def returns(data):
+        return [
+            lf.number(data[y]["price"]) / lf.number(data[x]["price"]) - 1
+            if (datetime.fromisoformat(y) - datetime.fromisoformat(x)).days <= 5
+            else float("nan")
+            for x, y in zip(days, days[1:])
+        ]
+
+    entries = [
+        bisect_right(days, datetime.fromisoformat(r["seen"]).date().isoformat())
+        for r in selected
+    ]
+    report = abnormal_returns(returns(a), returns(b), entries, horizon)
+    for event in report.get("events", []):
+        event["entry_date"] = days[event["index"]]
+    return dict(
+        report,
+        asset=asset,
+        benchmark=reference,
+        category=category,
+        candidates=len(entries),
+        same_session=len(entries) - len(set(entries)),
+    )

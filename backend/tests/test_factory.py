@@ -202,3 +202,22 @@ def test_operator_requires_confirmation(client, monkeypatch, capsys):
     assert cli.run(cli.parse(["Initialize"]), client) == 0
     assert f.state()["spent"] == 0
     assert "T" * 40 not in capsys.readouterr().out
+
+
+def test_market_model_and_overlap():
+    import numpy as np
+    from impact import abnormal_returns
+
+    x = np.tile([0.01, -0.01], 150)
+    y = 0.001 + 1.5 * x
+    entries = list(range(130, 250, 10))
+    for i in entries:
+        y[i] += 0.02
+    result = abnormal_returns(y, x, entries + [131], 5)
+    assert result["count"] == 12 and result["rejected"]["overlap"] == 1
+    assert result["events"][0]["beta"] == pytest.approx(1.5)
+    assert result["events"][0]["car"] == pytest.approx(0.02)
+    assert sum(result["aar"]) == pytest.approx(result["caar"][-1])
+    assert result == abnormal_returns(y, x, entries + [131], 5)
+    assert abnormal_returns(y, x[:] * 0, entries)["rejected"]["flat"] == 12
+    assert abnormal_returns(y, x, entries[:4])["status"] == "insufficient_evidence"

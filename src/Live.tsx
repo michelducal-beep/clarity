@@ -154,6 +154,7 @@ type Report = {
   proposed?: Record<string, number>;
 };
 type Item = {
+  category: string;
   id: string;
   title: string;
   published: string;
@@ -1731,6 +1732,11 @@ export function Live({ version }: { version: React.ReactNode }) {
                             ([k, v]) => (
                               <div key={k}>
                                 {k}
+                                <EventStudy
+                                  asset={k}
+                                  category={x.category}
+                                  run={run}
+                                />
                                 {Object.entries(v).map(([h, m]) => (
                                   <div key={h}>
                                     {h} · n={m.count} · mediana {pct(m.median)}{" "}
@@ -2228,6 +2234,89 @@ function Audit({ run }: { run: (fn: () => Promise<void>) => Promise<void> }) {
             </article>
           ),
         )}
+    </details>
+  );
+}
+
+function EventStudy({
+  asset,
+  category,
+  run,
+}: {
+  asset: string;
+  category: string;
+  run: (fn: () => Promise<void>) => Promise<void>;
+}) {
+  const [result, set] = useState<{
+    status: string;
+    benchmark: string;
+    count: number;
+    candidates: number;
+    horizon: number;
+    caar: number[];
+    interval: number[];
+  }>();
+  return (
+    <details>
+      <summary>Badanie reakcji · {asset}</summary>
+      <p>
+        Analiza retrospektywna całego archiwum, także po publikacji tego
+        nagłówka. Odrębna od analogii znanych w chwili publikacji.
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = new FormData(e.currentTarget).get("sessions");
+          run(async () =>
+            set(
+              await api(
+                "live/factory/study?" +
+                  new URLSearchParams({ asset, category, horizon: String(n) }),
+              ),
+            ),
+          );
+        }}
+      >
+        <label>
+          Wspólne obserwacje
+          <select name="sessions" defaultValue="5">
+            {[1, 5, 10, 20, 60].map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+        <button>Oblicz reakcję z archiwum</button>
+      </form>
+      {result && (
+        <>
+          <p>
+            {result.benchmark} · {result.horizon} obserwacji · próba{" "}
+            {result.count} z {result.candidates}
+          </p>
+          {result.status === "descriptive_only" ? (
+            <>
+              <Line
+                dates={result.caar.map((_, i) => "D+" + (i + 1))}
+                values={result.caar.map((x) => 100 * x)}
+              />
+              <p>
+                Średnia skumulowana nadwyżka względem modelu{" "}
+                {pct(result.caar.at(-1))} · przedział bootstrap 95%{" "}
+                {result.interval.map((x) => pct(x)).join(" – ")}
+              </p>
+              <small>
+                Model liniowy na 120 wcześniejszych zwrotach. Wynik opisowy, bez
+                korekty na wiele porównań. Nie dowodzi przyczynowości.
+              </small>
+            </>
+          ) : (
+            <small>
+              Minimum 10 rozłącznych okien i pełna historia instrumentu oraz
+              benchmarku.
+            </small>
+          )}
+        </>
+      )}
     </details>
   );
 }
