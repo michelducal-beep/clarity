@@ -235,6 +235,8 @@ def test_ollama_transport(client, monkeypatch):
 
     def respond(request):
         body = json.loads(request.content)
+        assert body["format"]["additionalProperties"] is False
+        assert "evidence" in body["format"]["required"]
         assert request.url.path == "/api/chat" and body["model"] == "fixture"
         assert json.loads(body["messages"][1]["content"])["context"] == [
             "NVDA reports prior quarter"

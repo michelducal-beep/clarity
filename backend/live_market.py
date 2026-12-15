@@ -180,11 +180,9 @@ async def twelve(symbol, mic=None):
     row = await providers.fetch(TD + "quote", params)
     if row["symbol"].upper() != symbol:
         raise ValueError()
-    if (
-        mic
-        and (row.get("mic_code") or EXCHANGES.get(str(row.get("exchange")).upper()))
-        != mic
-    ):
+    venue = str(row.get("mic_code") or EXCHANGES.get(str(row.get("exchange")).upper())).upper()
+    # Nasdaq Global Select, Global Market and Capital Market are XNAS segments.
+    if mic and venue != mic and not (mic == "XNAS" and venue in {"XNGS", "XNMS", "XNCM"}):
         raise ValueError()
     return row
 

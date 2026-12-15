@@ -1,3 +1,4 @@
+import { Dock, Glyph, Horizon, Curve, Structure } from "./Clarity";
 import { Factory } from "./Factory";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -182,6 +183,8 @@ type Profile = {
   metrics: Record<string, { value: number; unit: string }>;
 };
 type Detail = {
+  extraction?: { evidence: string; event_type: string };
+  cached?: boolean;
   local_summary?: string;
   status: string;
   analysis?: {
@@ -383,6 +386,34 @@ type Macro = {
   >;
 };
 
+function Gauge({ value }: { value: number | null }) {
+  return (
+    <article>
+      <b>Clarity Diversification Score</b>
+      <svg
+        viewBox="0 0 220 119"
+        className="meter"
+        role="img"
+        aria-label={"Dywersyfikacja " + score(value)}
+      >
+        {["#1b334d", "#06dfaa"].map((c, i) => (
+          <path
+            key={c}
+            d="M18 105 A92 92 0 0 1 202 105"
+            fill="none"
+            stroke={c}
+            strokeWidth="17"
+            pathLength="100"
+            strokeDasharray={i ? (value ?? 0) + " 100" : undefined}
+          />
+        ))}
+        <text x="110" y="95" textAnchor="middle" fill="white" fontSize="22">
+          {score(value)} / 100
+        </text>
+      </svg>
+    </article>
+  );
+}
 function Analytics({ report: r }: { report: Report }) {
   const m = r.metrics,
     after = r.after?.metrics;
@@ -652,13 +683,24 @@ function Analytics({ report: r }: { report: Report }) {
     </>
   );
 }
-const tabs = ["Portfel", "Aktywa", "Ryzyko", "Wpływ", "Alerty"];
+const tabs = [
+  "Portfel",
+  "Aktywa",
+  "Analiza portfela",
+  "Wpływ",
+  "Alerty",
+  "Clarity",
+  "Symulator",
+  "Clarity AI",
+  "Ustawienia",
+];
+const dock = [5, 0, 3, 6, 7];
 export function Live({ version }: { version: React.ReactNode }) {
   const [offset, page] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [connected, setConnected] = useState(false);
   const [book, setBook] = useState<Book>(),
-    [tab, go] = useState(0),
+    [tab, go] = useState(5),
     [busy, wait] = useState(false),
     [message, say] = useState("");
   const [results, list] = useState<Listing[]>([]),
@@ -796,6 +838,39 @@ export function Live({ version }: { version: React.ReactNode }) {
       clearInterval(timer);
     };
   }, [book, busy, quote]);
+  const [focus, focusEvent] = useState("");
+  const [archiveError, archiveFailed] = useState(false);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
+  useEffect(() => {
+    if (!book || busy || !online) return;
+    let disposed = false;
+    async function read() {
+      try {
+        const r = await api("live/news");
+        if (disposed || r.revision !== book?.revision) return;
+        feed(r.items);
+        archiveFailed(false);
+      } catch {
+        if (!disposed) archiveFailed(true);
+      }
+    }
+    void read();
+    const timer = setInterval(() => {
+      if (!document.hidden) void read();
+    }, 60000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [book, busy, online]);
+  function navigate(i: number, event = "") {
+    focusEvent(event);
+    go(i);
+    say("");
+    if (i === 4) run(() => notifications());
+  }
   async function pick(id: string) {
     setReference("");
     choose(id);
@@ -803,7 +878,7 @@ export function Live({ version }: { version: React.ReactNode }) {
     inspect(undefined);
     show(undefined);
     display(undefined);
-    go(1);
+    if (tab !== 6) go(1);
     price(await api("live/quote?asset_id=" + encodeURIComponent(id)));
   }
   async function notifications(path = "live/alerts", body?: unknown) {
@@ -864,10 +939,33 @@ export function Live({ version }: { version: React.ReactNode }) {
   return (
     <div className="live">
       <header>
-        <span>Clarity · USD</span>
-        <button onClick={() => (location.hash = "home")}>Wróć do demo</button>
+        <span>
+          {(!book || tab === 5) && <i className="brandmark" />}
+          {book ? tabs[tab] : "Clarity"}
+        </span>
+        {book ? (
+          <div>
+            {[1, 4, 8].map((n, i) => (
+              <button
+                key={n}
+                disabled={busy}
+                aria-label={tabs[n]}
+                onClick={() => navigate(n)}
+              >
+                <Glyph index={5 + i} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button onClick={() => (location.hash = "home")}>Wróć do demo</button>
+        )}
       </header>
-      <small>RYNEK · prywatna księga USD · bez cen demo</small>
+      {!book && (
+        <Horizon
+          caption="Prywatny portfel USD"
+          title="Twoje inwestycje w jednym miejscu."
+        />
+      )}
       {!online && (
         <p role="status">
           Offline · dane mogą być nieaktualne. Po powrocie sieci sprawdzimy
@@ -926,7 +1024,12 @@ export function Live({ version }: { version: React.ReactNode }) {
         </form>
       ) : (
         <>
-          {info && (
+          {tab === 8 && (
+            <button onClick={() => (location.hash = "home")}>
+              Wróć do demo
+            </button>
+          )}
+          {tab === 8 && info && (
             <details>
               <summary>
                 API v1 · {info.storage} ·{" "}
@@ -950,29 +1053,115 @@ export function Live({ version }: { version: React.ReactNode }) {
               </button>
             </details>
           )}
-          <div className="live-tabs">
-            {tabs.map((name, i) => (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  go(i);
-                  say("");
-                  if (i === 4) run(() => notifications());
-                }}
-                key={name}
-                aria-pressed={tab === i}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
+          <Dock
+            disabled={busy}
+            active={tab === 1 || tab === 2 ? 1 : dock.indexOf(tab)}
+            open={(i) => navigate(dock[i])}
+          />
           <fieldset disabled={busy}>
+            {tab === 5 && (
+              <>
+                <Horizon
+                  caption="Twój portfel dziś"
+                  title={
+                    !book.holdings.length
+                      ? "Dodaj pierwszą inwestycję"
+                      : book.status === "success"
+                        ? "Aktualna wycena portfela"
+                        : "Wycena wymaga aktualizacji"
+                  }
+                />
+                <article className="snapshot">
+                  <button onClick={() => navigate(0)}>
+                    Wartość portfela
+                    <strong className="wealth">{money(book.total_usd)}</strong>
+                    TWR · {pct(book.twr)}
+                  </button>
+                  {book.nav.length > 1 && <Curve data={book.nav} />}
+                </article>
+                <div className="tiles">
+                  {[
+                    ["Pozycje", book.holdings.length],
+                    [
+                      "Największa waga",
+                      funded
+                        ? pct(Math.max(...Object.values(book.weights)))
+                        : "—",
+                    ],
+                    ["XIRR", pct(book.mwr)],
+                  ].map(([label, v], i) => (
+                    <button key={label} onClick={() => navigate([0, 2, 0][i])}>
+                      {label}
+                      <strong>{v}</strong>
+                    </button>
+                  ))}
+                </div>
+                <h2>Kluczowe wydarzenia dla Twojego portfela</h2>
+                {news
+                  .filter((x) => x.exposure != null && x.exposure > 0)
+                  .sort((a, b) => (b.exposure ?? 0) - (a.exposure ?? 0))
+                  .slice(0, 2)
+                  .map((x) => (
+                    <button
+                      key={x.id}
+                      className="full"
+                      onClick={() => navigate(3, x.id)}
+                    >
+                      <b>{x.title}</b>
+                      <small>
+                        {x.stale ? "Archiwum · " : ""}
+                        {x.source} · Ekspozycja {pct(x.exposure)}
+                      </small>
+                    </button>
+                  ))}
+                {archiveError ? (
+                  <small>Nie udało się odczytać archiwum.</small>
+                ) : (
+                  !news.some((x) => x.exposure) && (
+                    <small>Brak wydarzeń z potwierdzoną ekspozycją.</small>
+                  )
+                )}
+                <button
+                  className="actionRow"
+                  onClick={() => navigate(book.holdings.length ? 3 : 1)}
+                >
+                  {book.holdings.length
+                    ? "Scenariusze dla portfela"
+                    : "Znajdź aktywo"}{" "}
+                  ›
+                </button>
+              </>
+            )}
+            {(tab === 0 || tab === 2 || tab === 1) && (
+              <div className="segments">
+                {["Przegląd", "Pozycje", "Ryzyko"].map((t, i) => (
+                  <button
+                    key={t}
+                    aria-pressed={tab === i}
+                    onClick={() => navigate(i)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            )}
             {tab === 0 && (
               <>
+                <small>Wartość portfela</small>
                 <h1 className="wealth">{money(book.total_usd)}</h1>
                 <p>
                   {labels[book.status]} · gotówka {money(book.cash_usd)}
                 </p>
+                <Curve data={book.nav} />
+                <Structure weights={book.weights} />
+                <h2>Wnioski i działania</h2>
+                <button className="actionRow" onClick={() => navigate(2)}>
+                  Analiza portfela ›
+                </button>
+                <button className="actionRow" onClick={() => navigate(6)}>
+                  Porównaj alokacje ›
+                </button>
+                {book.nav.length > 0 && <h2>Historia wycen USD</h2>}
                 <button
                   className="primary"
                   onClick={() => run(() => load(true))}
@@ -985,19 +1174,6 @@ export function Live({ version }: { version: React.ReactNode }) {
                 </small>
                 <Audit key={"audit" + book.revision} run={run} />
                 <History key={book.revision} run={run} />
-                {book.nav.length > 0 && (
-                  <>
-                    <h2>Historia wycen USD</h2>
-                    <Line
-                      values={book.nav.map((x) => x.value)}
-                      dates={book.nav.map((x) => x.at)}
-                    />
-                    <small>
-                      Obserwacje po odświeżeniu. Wartość obejmuje wpłaty i
-                      wypłaty.
-                    </small>
-                  </>
-                )}
                 <p>
                   Wynik zrealizowany {money(book.realized_usd)} ·
                   niezrealizowany {money(book.unrealized_usd)}
@@ -1153,7 +1329,7 @@ export function Live({ version }: { version: React.ReactNode }) {
                 </details>
               </>
             )}
-            {tab === 1 && (
+            {(tab === 1 || tab === 6) && (
               <>
                 <form
                   onSubmit={(e) => {
@@ -1205,6 +1381,74 @@ export function Live({ version }: { version: React.ReactNode }) {
                   <>
                     <h2>{selected}</h2>
                     <QuoteLine q={quote} />
+                    {funded && (
+                      <form
+                        onChange={() => {
+                          if (report?.proposed) display(undefined);
+                        }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const d = new FormData(e.currentTarget);
+                          run(async () => {
+                            display(undefined);
+                            display(
+                              await api("live/simulate", {
+                                asset_id: selected,
+                                amount_usd: Number(d.get("amount")),
+                                funding: d.get("funding"),
+                              }),
+                            );
+                          });
+                        }}
+                      >
+                        <b>Kwota inwestycji · USD</b>
+                        <input
+                          aria-label="Kwota symulacji USD"
+                          type="number"
+                          step="any"
+                          min=".01"
+                          name="amount"
+                          required
+                          placeholder="Kwota USD"
+                        />
+                        <select name="funding" aria-label="Finansowanie">
+                          <option value="additional">Nowe środki</option>
+                          <option value="cash">Gotówka</option>
+                          <option value="rebalance">Przesunięcie</option>
+                        </select>
+                        <button className="primary">
+                          Porównaj przed i po · bez zapisu
+                        </button>
+                      </form>
+                    )}
+                    {report?.proposed && (
+                      <>
+                        <article>
+                          <b>Struktura portfela</b>
+                          <small>Obecnie / Po symulacji · bez gotówki</small>
+                          {Object.entries(report.proposed).map(([id, w]) => (
+                            <div key={id} className="paired">
+                              <div className="row">
+                                {id}
+                                <span>
+                                  {pct(book.weights[id] ?? 0)} → {pct(w)}
+                                </span>
+                              </div>
+                              <i
+                                style={{ width: pct(book.weights[id] ?? 0) }}
+                              />
+                              <i style={{ width: pct(w) }} />
+                            </div>
+                          ))}
+                        </article>
+                        {report.after && (
+                          <Gauge
+                            value={report.after.metrics.diversification_score}
+                          />
+                        )}
+                        <Analytics report={report} />
+                      </>
+                    )}
                     <Events
                       key={"events" + selected}
                       asset={selected}
@@ -1286,258 +1530,239 @@ export function Live({ version }: { version: React.ReactNode }) {
                         ))}
                       </>
                     )}
-                    {funded && (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const d = new FormData(e.currentTarget);
-                          run(async () => {
-                            display(undefined);
-                            display(
-                              await api("live/simulate", {
-                                asset_id: selected,
-                                amount_usd: Number(d.get("amount")),
-                                funding: d.get("funding"),
-                              }),
-                            );
-                          });
-                        }}
-                      >
-                        <input
-                          aria-label="Kwota symulacji USD"
-                          type="number"
-                          step="any"
-                          min=".01"
-                          name="amount"
-                          required
-                          placeholder="Kwota USD"
-                        />
-                        <select name="funding" aria-label="Finansowanie">
-                          <option value="additional">Nowe środki</option>
-                          <option value="cash">Gotówka</option>
-                          <option value="rebalance">Przesunięcie</option>
-                        </select>
-                        <button className="card full">
-                          Porównaj przed i po · bez zapisu
-                        </button>
-                        {report?.proposed && <Analytics report={report} />}
-                      </form>
-                    )}
                   </>
                 )}
-                <h2>Operacja w księdze</h2>
-                <select
-                  aria-label="Rodzaj operacji"
-                  value={op}
-                  onChange={(e) => kind(e.target.value)}
-                >
-                  {[
-                    "buy",
-                    "sell",
-                    "dividend",
-                    "split",
-                    "spinoff",
-                    "exchange",
-                    "deposit",
-                    "withdraw",
-                  ].map((x) => (
-                    <option key={x} value={x}>
-                      {labels[x]}
-                    </option>
-                  ))}
-                </select>
-                {(selected || cash) && (
-                  <form
-                    key={selected + op}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const form = e.currentTarget;
-                      run(() => submit(form));
-                    }}
-                  >
-                    <label>
-                      {cash || op === "dividend"
-                        ? "Kwota"
-                        : op === "split"
-                          ? "Nowe jednostki za jedną starą (np. 2 lub 0.5)"
-                          : "Jednostki"}
-                      <input
-                        name="quantity"
-                        type="number"
-                        step="any"
-                        min="0.000000000001"
-                        required
-                      />
-                    </label>
-                    {reorg && (
-                      <>
-                        <p>
-                          Wybierz w wyszukiwarce instrument otrzymany. Wpisz
-                          łączną liczbę nowych jednostek. Tylko rozliczenia bez
-                          gotówki i podatków.
-                        </p>
+                {tab === 6 && !funded && (
+                  <p>Symulacja wymaga portfela z aktualną wyceną pozycji.</p>
+                )}
+                {tab === 1 && (
+                  <>
+                    <h2>Operacja w księdze</h2>
+                    <select
+                      aria-label="Rodzaj operacji"
+                      value={op}
+                      onChange={(e) => kind(e.target.value)}
+                    >
+                      {[
+                        "buy",
+                        "sell",
+                        "dividend",
+                        "split",
+                        "spinoff",
+                        "exchange",
+                        "deposit",
+                        "withdraw",
+                      ].map((x) => (
+                        <option key={x} value={x}>
+                          {labels[x]}
+                        </option>
+                      ))}
+                    </select>
+                    {(selected || cash) && (
+                      <form
+                        key={selected + op}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const form = e.currentTarget;
+                          run(() => submit(form));
+                        }}
+                      >
                         <label>
-                          Pozycja źródłowa
-                          <select name="parent_id" required defaultValue="">
-                            <option value="">Wybierz</option>
-                            {book.holdings
-                              .filter((h) => h.asset_id !== selected)
-                              .map((h) => (
-                                <option key={h.asset_id}>{h.asset_id}</option>
-                              ))}
-                          </select>
-                        </label>
-                        <label>
-                          Przeniesiony koszt nabycia (%)
+                          {cash || op === "dividend"
+                            ? "Kwota"
+                            : op === "split"
+                              ? "Nowe jednostki za jedną starą (np. 2 lub 0.5)"
+                              : "Jednostki"}
                           <input
+                            name="quantity"
                             type="number"
                             step="any"
                             min="0.000000000001"
-                            max={op === "exchange" ? 100 : 99.999999999999}
-                            required
-                            readOnly={op === "exchange"}
-                            defaultValue={op === "exchange" ? 100 : undefined}
-                            name="cost_percent"
-                          />
-                        </label>
-                        <label>
-                          Unikalny identyfikator wpisu u brokera
-                          <input
-                            name="broker_ref"
-                            required
-                            pattern="([a-zA-Z0-9._:]|-){1,80}"
-                          />
-                        </label>
-                      </>
-                    )}
-                    {!cash && !reorg && op !== "split" && op !== "dividend" && (
-                      <label>
-                        Cena wykonania
-                        <input
-                          name="price"
-                          type="number"
-                          step="any"
-                          min="0.000000000001"
-                          required
-                        />
-                      </label>
-                    )}
-                    {!reorg && op !== "split" && (
-                      <>
-                        <label>
-                          Waluta transakcji
-                          <input
-                            name="currency"
-                            value={currency}
-                            onChange={(e) => {
-                              setReference("");
-                              fx(e.target.value.toUpperCase());
-                            }}
-                            pattern="[A-Z]{3}"
                             required
                           />
                         </label>
-                        <label>
-                          USD za jednostkę waluty w dniu operacji
-                          <input
-                            name="fx_usd"
-                            type="number"
-                            step="any"
-                            min="0.000000000001"
-                            key={currency}
-                            defaultValue={currency === "USD" ? "1" : ""}
-                            readOnly={currency === "USD"}
-                            required
-                          />
-                        </label>
-                        {currency !== "USD" && (
+                        {reorg && (
                           <>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                const form = e.currentTarget.form!;
-                                const stamp = String(
-                                  new FormData(form).get("at") || "",
-                                );
-                                setReference("");
-                                run(async () => {
-                                  const when = stamp
-                                    ? new Date(stamp)
-                                    : new Date();
-                                  const r = await api(
-                                    "live/fx?" +
-                                      new URLSearchParams({
-                                        currency,
-                                        at: when.toISOString(),
-                                      }),
-                                  );
-                                  setReference(
-                                    r.status === "success"
-                                      ? r.symbol +
-                                          " · " +
-                                          r.session +
-                                          " · " +
-                                          r.fx_usd +
-                                          " USD. Użyj kursu wykonania, jeśli go znasz."
-                                      : labels[r.status] || "Brak kursu",
-                                  );
-                                });
-                              }}
-                            >
-                              Sprawdź poprzednie zamknięcie FX · EODHD
-                            </button>
-                            <small>{reference}</small>
+                            <p>
+                              Wybierz w wyszukiwarce instrument otrzymany. Wpisz
+                              łączną liczbę nowych jednostek. Tylko rozliczenia
+                              bez gotówki i podatków.
+                            </p>
+                            <label>
+                              Pozycja źródłowa
+                              <select name="parent_id" required defaultValue="">
+                                <option value="">Wybierz</option>
+                                {book.holdings
+                                  .filter((h) => h.asset_id !== selected)
+                                  .map((h) => (
+                                    <option key={h.asset_id}>
+                                      {h.asset_id}
+                                    </option>
+                                  ))}
+                              </select>
+                            </label>
+                            <label>
+                              Przeniesiony koszt nabycia (%)
+                              <input
+                                type="number"
+                                step="any"
+                                min="0.000000000001"
+                                max={op === "exchange" ? 100 : 99.999999999999}
+                                required
+                                readOnly={op === "exchange"}
+                                defaultValue={
+                                  op === "exchange" ? 100 : undefined
+                                }
+                                name="cost_percent"
+                              />
+                            </label>
+                            <label>
+                              Unikalny identyfikator wpisu u brokera
+                              <input
+                                name="broker_ref"
+                                required
+                                pattern="([a-zA-Z0-9._:]|-){1,80}"
+                              />
+                            </label>
                           </>
                         )}
-                        {!cash && (
+                        {!cash &&
+                          !reorg &&
+                          op !== "split" &&
+                          op !== "dividend" && (
+                            <label>
+                              Cena wykonania
+                              <input
+                                name="price"
+                                type="number"
+                                step="any"
+                                min="0.000000000001"
+                                required
+                              />
+                            </label>
+                          )}
+                        {!reorg && op !== "split" && (
+                          <>
+                            <label>
+                              Waluta transakcji
+                              <input
+                                name="currency"
+                                value={currency}
+                                onChange={(e) => {
+                                  setReference("");
+                                  fx(e.target.value.toUpperCase());
+                                }}
+                                pattern="[A-Z]{3}"
+                                required
+                              />
+                            </label>
+                            <label>
+                              USD za jednostkę waluty w dniu operacji
+                              <input
+                                name="fx_usd"
+                                type="number"
+                                step="any"
+                                min="0.000000000001"
+                                key={currency}
+                                defaultValue={currency === "USD" ? "1" : ""}
+                                readOnly={currency === "USD"}
+                                required
+                              />
+                            </label>
+                            {currency !== "USD" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    const form = e.currentTarget.form!;
+                                    const stamp = String(
+                                      new FormData(form).get("at") || "",
+                                    );
+                                    setReference("");
+                                    run(async () => {
+                                      const when = stamp
+                                        ? new Date(stamp)
+                                        : new Date();
+                                      const r = await api(
+                                        "live/fx?" +
+                                          new URLSearchParams({
+                                            currency,
+                                            at: when.toISOString(),
+                                          }),
+                                      );
+                                      setReference(
+                                        r.status === "success"
+                                          ? r.symbol +
+                                              " · " +
+                                              r.session +
+                                              " · " +
+                                              r.fx_usd +
+                                              " USD. Użyj kursu wykonania, jeśli go znasz."
+                                          : labels[r.status] || "Brak kursu",
+                                      );
+                                    });
+                                  }}
+                                >
+                                  Sprawdź poprzednie zamknięcie FX · EODHD
+                                </button>
+                                <small>{reference}</small>
+                              </>
+                            )}
+                            {!cash && (
+                              <label>
+                                Prowizja w walucie transakcji
+                                <input
+                                  name="fee"
+                                  type="number"
+                                  step="any"
+                                  min="0"
+                                  defaultValue="0"
+                                  required
+                                />
+                              </label>
+                            )}
+                          </>
+                        )}
+                        {(cash || op === "buy") && (
                           <label>
-                            Prowizja w walucie transakcji
+                            Wartość portfela USD przed przepływem · opcjonalna
+                            do TWR
                             <input
-                              name="fee"
+                              name="nav_before_usd"
                               type="number"
                               step="any"
                               min="0"
-                              defaultValue="0"
-                              required
                             />
                           </label>
                         )}
-                      </>
+                        <label>
+                          Data lokalna · domyślnie teraz
+                          <input
+                            type="datetime-local"
+                            name="at"
+                            onChange={() => setReference("")}
+                          />
+                        </label>
+                        <small>
+                          Brakująca gotówka przy kupnie zostanie dopisana jako
+                          wpłata. Zapis dotyczy tylko tej księgi.
+                        </small>
+                        <button className="primary">
+                          Zapisz · {cash ? "CASH" : selected}
+                        </button>
+                      </form>
                     )}
-                    {(cash || op === "buy") && (
-                      <label>
-                        Wartość portfela USD przed przepływem · opcjonalna do
-                        TWR
-                        <input
-                          name="nav_before_usd"
-                          type="number"
-                          step="any"
-                          min="0"
-                        />
-                      </label>
-                    )}
-                    <label>
-                      Data lokalna · domyślnie teraz
-                      <input
-                        type="datetime-local"
-                        name="at"
-                        onChange={() => setReference("")}
-                      />
-                    </label>
-                    <small>
-                      Brakująca gotówka przy kupnie zostanie dopisana jako
-                      wpłata. Zapis dotyczy tylko tej księgi.
-                    </small>
-                    <button className="primary">
-                      Zapisz · {cash ? "CASH" : selected}
-                    </button>
-                  </form>
+                  </>
                 )}
               </>
             )}
             {tab === 2 && (
               <>
                 <h2>Ryzyko portfela</h2>
+                {report?.metrics && !report.proposed && (
+                  <Gauge value={report.metrics.diversification_score} />
+                )}
+                <Structure weights={book.weights} />
                 {!funded ? (
                   <p>
                     Potrzebne otwarte pozycje i aktualne wyceny. Odśwież ceny w
@@ -1604,177 +1829,218 @@ export function Live({ version }: { version: React.ReactNode }) {
               </>
             )}
 
-            {tab === 3 && (
+            {(tab === 3 || tab === 7) && (
               <>
-                <h2>Wiadomości i ekspozycja</h2>
-                <button
-                  className="primary"
-                  onClick={() =>
-                    run(async () => {
-                      feed([]);
-                      describe(undefined);
-                      const r = await api("live/news", {});
-                      feed(r.items);
-                      say(labels[r.status] || r.status);
-                    })
-                  }
-                >
-                  Pobierz wiadomości
-                </button>
+                <h2>
+                  {tab === 7
+                    ? "Wybierz wydarzenie do analizy"
+                    : "Wiadomości i ekspozycja"}
+                </h2>
+                {focus && (
+                  <button onClick={() => focusEvent("")}>
+                    ‹ Wszystkie wydarzenia
+                  </button>
+                )}
+                {!news.length && (
+                  <p>
+                    {archiveError
+                      ? "Archiwum niedostępne"
+                      : "Brak zapisanych wiadomości"}
+                  </p>
+                )}
+                <details>
+                  <summary>Odśwież źródło</summary>
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      run(async () => {
+                        feed([]);
+                        describe(undefined);
+                        const r = await api("live/news", {});
+                        feed(r.items);
+                        say(labels[r.status] || r.status);
+                      })
+                    }
+                  >
+                    Pobierz wiadomości
+                  </button>
+                </details>
                 <small>
                   Ekspozycja to udział powiązanych aktywów. Scenariusze są
                   hipotezami.
                 </small>
-                {news.map((x) => {
-                  const d = detail?.id === x.id ? detail.data : null;
-                  return (
-                    <article key={x.id}>
-                      <small>
-                        {x.source} · {date(x.published)}{" "}
-                        {x.stale && "· Archiwum"}
-                      </small>
-                      <h2>{x.title}</h2>
-                      <p>
-                        {x.symbols.join(", ")} · {pct(x.exposure)}
-                      </p>
-                      <small>
-                        Bezpośrednio {pct(x.direct)} · pośrednio{" "}
-                        {pct(x.indirect)}
-                      </small>
-                      {x.url?.startsWith("https://") && (
-                        <a
-                          href={x.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Źródło ↗
-                        </a>
-                      )}
-                      <Fork scenarios={x.scenarios} />
-                      {(["context", "local", "claude"] as const).map(
-                        (mode, i) => (
-                          <button
-                            key={mode}
-                            className="card full"
-                            onClick={() => {
-                              if (
-                                mode === "claude" &&
-                                !confirm(
-                                  "Wysłać nagłówek i publiczne instrumenty do Anthropic? Jeśli włączono udostępnianie agregatów, dołączone będą statystyki historyczne i makro. To pojedyncze żądanie może być płatne.",
-                                )
-                              )
-                                return;
-                              run(async () => {
-                                describe(undefined);
-                                describe({
-                                  id: x.id,
-                                  data: await api("live/explain", {
-                                    uid: x.id,
-                                    mode,
-                                    consent: mode === "claude",
-                                  }),
-                                });
-                              });
-                            }}
+                {news
+                  .filter(
+                    (x) =>
+                      !focus ||
+                      x.id === focus ||
+                      !news.some((y) => y.id === focus),
+                  )
+                  .map((x) => {
+                    const d = detail?.id === x.id ? detail.data : null;
+                    return (
+                      <article key={x.id}>
+                        <small>
+                          {x.source} · {date(x.published)}{" "}
+                          {x.stale && "· Archiwum"}
+                        </small>
+                        <h2>{x.title}</h2>
+                        <p>
+                          {x.symbols.join(", ")} · {pct(x.exposure)}
+                        </p>
+                        <small>
+                          Bezpośrednio {pct(x.direct)} · pośrednio{" "}
+                          {pct(x.indirect)}
+                        </small>
+                        {x.url?.startsWith("https://") && (
+                          <a
+                            href={x.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
                           >
-                            {
-                              [
-                                "Reakcje historyczne",
-                                "Analiza lokalna",
-                                "Analiza Claude ↗",
-                              ][i]
-                            }
-                          </button>
-                        ),
-                      )}
-                      {d && (
-                        <>
-                          <p>{labels[d.status] || d.status}</p>
-                          <p>{d.analysis?.summary || d.local_summary}</p>
-                          {d.analysis && (
-                            <details>
-                              <summary>
-                                Rozwiń analizę · bez nowego zapytania
-                              </summary>
-                              {d.analysis?.mechanisms.map((line, i) => (
-                                <p key={i}>{line}</p>
-                              ))}
-                              {d.analysis?.scenarios.map((x) => (
-                                <p key={x.title}>
-                                  <b>{x.title}</b> {x.conditions}
-                                </p>
-                              ))}
-                              {d.analysis?.missing_data.map((line, i) => (
-                                <small key={i}>{line}</small>
-                              ))}
-                            </details>
-                          )}
-                          {!!d.context.observed_reactions?.length && (
-                            <details>
-                              <summary>Automatyczne obserwacje</summary>
-                              <small>
-                                Różnica zwrotów względem benchmarku. Mediana od
-                                pięciu różnych dat wejścia. Dane bez niezależnej
-                                weryfikacji.
-                              </small>
-                              {d.context.observed_reactions.map((x, i) => (
-                                <p key={i}>
-                                  {x.asset} względem {x.benchmark} · {x.horizon}{" "}
-                                  sesji · n={x.count} · {pct(x.median)}
-                                </p>
-                              ))}
-                            </details>
-                          )}
-                          {!Object.keys(d.context.historical_data).length && (
-                            <small>Brak danych historycznych.</small>
-                          )}
-                          {Object.entries(d.context.historical_data).map(
-                            ([k, v]) => (
-                              <div key={k}>
-                                {k}
-                                <EventStudy
-                                  asset={k}
-                                  category={x.category}
-                                  run={run}
-                                />
-                                {Object.entries(v).map(([h, m]) => (
-                                  <div key={h}>
-                                    {h} · n={m.count} · mediana {pct(m.median)}{" "}
-                                    · {m.benchmark}
-                                    {m.excess_path && (
-                                      <details>
-                                        <summary>
-                                          Przebieg nadwyżki · {m.path_count}{" "}
-                                          ścieżek
-                                        </summary>
-                                        <Line
-                                          values={m.excess_path.median.map(
-                                            (v) => v * 100,
-                                          )}
-                                          dates={m.excess_path.median.map(
-                                            (_, i) => "D+" + i,
-                                          )}
-                                        />
-                                        <small>
-                                          Mediana różnicy skumulowanych zwrotów
-                                          w punktach procentowych. Zakres
-                                          końcowy P10–P90 ·{" "}
-                                          {m.excess_path.band_10_90
-                                            .map((series) => pct(series.at(-1)))
-                                            .join(" – ")}
-                                        </small>
-                                      </details>
-                                    )}
-                                  </div>
+                            Źródło ↗
+                          </a>
+                        )}
+                        <Fork scenarios={x.scenarios} />
+                        {(["context", "local", "claude"] as const).map(
+                          (mode, i) => (
+                            <button
+                              key={mode}
+                              className={
+                                mode === "local" ? "primary" : "card full"
+                              }
+                              onClick={() => {
+                                if (
+                                  mode === "claude" &&
+                                  !confirm(
+                                    "Wysłać nagłówek i publiczne instrumenty do Anthropic? Jeśli włączono udostępnianie agregatów, dołączone będą statystyki historyczne i makro. To pojedyncze żądanie może być płatne.",
+                                  )
+                                )
+                                  return;
+                                run(async () => {
+                                  describe(undefined);
+                                  describe({
+                                    id: x.id,
+                                    data: await api("live/explain", {
+                                      uid: x.id,
+                                      mode,
+                                      consent: mode === "claude",
+                                    }),
+                                  });
+                                });
+                              }}
+                            >
+                              {
+                                [
+                                  "Reakcje historyczne",
+                                  "Analiza lokalna",
+                                  "Analiza Claude ↗",
+                                ][i]
+                              }
+                            </button>
+                          ),
+                        )}
+                        {d && (
+                          <>
+                            <p>{labels[d.status] || d.status}</p>
+                            <p>{d.local_summary}</p>
+                            {d.analysis && <p>{d.analysis.summary}</p>}
+                            {d.extraction && (
+                              <blockquote>
+                                „{d.extraction.evidence}”
+                                <small>
+                                  {d.extraction.event_type} · Ollama
+                                  {d.cached ? " · z pamięci" : ""}
+                                </small>
+                              </blockquote>
+                            )}
+                            {d.analysis && (
+                              <details>
+                                <summary>
+                                  Rozwiń analizę · bez nowego zapytania
+                                </summary>
+                                {d.analysis?.mechanisms.map((line, i) => (
+                                  <p key={i}>{line}</p>
                                 ))}
-                              </div>
-                            ),
-                          )}
-                        </>
-                      )}
-                    </article>
-                  );
-                })}
+                                {d.analysis?.scenarios.map((x) => (
+                                  <p key={x.title}>
+                                    <b>{x.title}</b> {x.conditions}
+                                  </p>
+                                ))}
+                                {d.analysis?.missing_data.map((line, i) => (
+                                  <small key={i}>{line}</small>
+                                ))}
+                              </details>
+                            )}
+                            {!!d.context.observed_reactions?.length && (
+                              <details>
+                                <summary>Automatyczne obserwacje</summary>
+                                <small>
+                                  Różnica zwrotów względem benchmarku. Mediana
+                                  od pięciu różnych dat wejścia. Dane bez
+                                  niezależnej weryfikacji.
+                                </small>
+                                {d.context.observed_reactions.map((x, i) => (
+                                  <p key={i}>
+                                    {x.asset} względem {x.benchmark} ·{" "}
+                                    {x.horizon} sesji · n={x.count} ·{" "}
+                                    {pct(x.median)}
+                                  </p>
+                                ))}
+                              </details>
+                            )}
+                            {!Object.keys(d.context.historical_data).length && (
+                              <small>Brak danych historycznych.</small>
+                            )}
+                            {Object.entries(d.context.historical_data).map(
+                              ([k, v]) => (
+                                <div key={k}>
+                                  {k}
+                                  <EventStudy
+                                    asset={k}
+                                    category={x.category}
+                                    run={run}
+                                  />
+                                  {Object.entries(v).map(([h, m]) => (
+                                    <div key={h}>
+                                      {h} · n={m.count} · mediana{" "}
+                                      {pct(m.median)} · {m.benchmark}
+                                      {m.excess_path && (
+                                        <details>
+                                          <summary>
+                                            Przebieg nadwyżki · {m.path_count}{" "}
+                                            ścieżek
+                                          </summary>
+                                          <Line
+                                            values={m.excess_path.median.map(
+                                              (v) => v * 100,
+                                            )}
+                                            dates={m.excess_path.median.map(
+                                              (_, i) => "D+" + i,
+                                            )}
+                                          />
+                                          <small>
+                                            Mediana różnicy skumulowanych
+                                            zwrotów w punktach procentowych.
+                                            Zakres końcowy P10–P90 ·{" "}
+                                            {m.excess_path.band_10_90
+                                              .map((series) =>
+                                                pct(series.at(-1)),
+                                              )
+                                              .join(" – ")}
+                                          </small>
+                                        </details>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              ),
+                            )}
+                          </>
+                        )}
+                      </article>
+                    );
+                  })}
               </>
             )}
             {tab === 4 && rules && (
@@ -1941,7 +2207,7 @@ export function Live({ version }: { version: React.ReactNode }) {
           </fieldset>
         </>
       )}
-      {version}
+      {(!book || tab === 8) && version}
       {(busy || message) && (
         <p role="status">{busy ? "Pobieranie danych…" : message}</p>
       )}

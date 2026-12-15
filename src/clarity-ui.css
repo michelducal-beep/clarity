@@ -1,0 +1,319 @@
+body:has(.live),
+body:has(.demo) {
+  background-image: linear-gradient(160deg, #041323, #010a13 65%);
+  background-attachment: fixed;
+}
+main:has(.live) {
+  max-width: 660px;
+  padding: calc(10px + env(safe-area-inset-top)) 0 42px;
+}
+main .live {
+  padding: 10px clamp(14px, 4vw, 24px) 90px;
+  line-height: 1.4;
+}
+.live header > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: clamp(19px, 5.6vw, 26px);
+}
+.live header > div {
+  display: flex;
+}
+.live header button {
+  color: #dfecff;
+  min-width: 40px;
+  padding: 6px;
+}
+.brandmark {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 7px solid #229bff;
+  border-right-color: transparent;
+  transform: rotate(-30deg);
+  position: relative;
+}
+.brandmark:after {
+  content: "";
+  position: absolute;
+  background: #28adff;
+  width: 14px;
+  height: 5px;
+  left: 5px;
+  top: 5px;
+  transform: rotate(30deg);
+}
+.horizon {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 18px 4px 23px;
+  color: #cad9e8;
+  font-size: 14px;
+  background: radial-gradient(ellipse at 92% 53%, #1262bd70, transparent 46%);
+}
+.horizon:before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 23%;
+  left: 65%;
+  width: 92%;
+  aspect-ratio: 1;
+  border-radius: 100%;
+  background:
+    radial-gradient(
+      circle at 21% 5%,
+      #99dfff 0%,
+      #2380d960 4%,
+      transparent 15%
+    ),
+    linear-gradient(165deg, #126dd0, #02101f 15%);
+  box-shadow:
+    0 -1px 2px #c6edff,
+    0 -5px 16px #067eff;
+  mask-image:
+    linear-gradient(130deg, transparent 0%, black 12%),
+    linear-gradient(black, transparent 32%);
+  mask-composite: intersect;
+}
+.horizon strong {
+  display: block;
+  color: white;
+  letter-spacing: -0.035em;
+  font-size: clamp(21px, 5.8vw, 30px);
+  line-height: 1.14;
+  max-width: 73%;
+  margin-top: 5px;
+  text-wrap: balance;
+}
+nav.cdock {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 660px);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: linear-gradient(#081828fa, #020c18fa);
+  border-top: 1px solid #1d3346;
+  padding: 8px 0 calc(10px + env(safe-area-inset-bottom));
+  z-index: 40;
+}
+nav.cdock button {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 0;
+  min-height: 48px;
+  color: #d4dfed;
+  font-size: clamp(10px, 2.9vw, 13px);
+}
+nav.cdock [aria-current] {
+  color: #39b4ff;
+}
+nav.cdock [aria-current] svg {
+  filter: drop-shadow(0 0 7px #007bff);
+  stroke-width: 2.4;
+}
+.live article,
+.live form,
+.live details,
+.live .actionRow,
+.tiles button,
+main .overview .card {
+  background: linear-gradient(158deg, #10263b, #051524 76%);
+  border: 1px solid #1b3347;
+  border-radius: 14px;
+}
+.live button.primary,
+.segments button[aria-pressed="true"] {
+  color: white;
+  background: linear-gradient(#159dff, #0058be);
+  box-shadow: inset 0 1px #ffffff42;
+}
+.live .actionRow {
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  color: white;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.live .wealth {
+  display: block;
+  font-size: clamp(24px, 6.6vw, 34px);
+  line-height: 1.25;
+  margin: 3px 0 8px;
+  letter-spacing: -0.025em;
+}
+.snapshot button {
+  color: white;
+  text-align: left;
+  padding: 0;
+}
+.live .snapshot {
+  margin-top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) 1fr;
+  align-items: center;
+}
+.snapshot .curve output,
+.snapshot .curve input {
+  display: none;
+}
+.curve {
+  text-align: center;
+  color: #bdcfe1;
+  font-size: 12px;
+}
+.curve svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+.live .curve input[type="range"] {
+  accent-color: #00dead;
+  padding: 0;
+  display: block;
+}
+.tiles,
+.segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.tiles button,
+.segments button {
+  font-size: clamp(11px, 3vw, 14px);
+  color: white;
+  padding: 8px 3px;
+}
+.tiles button {
+  min-height: 102px;
+}
+.tiles strong {
+  display: block;
+  margin: 10px 0;
+  font-size: clamp(17px, 4.4vw, 23px);
+}
+.segments {
+  padding: 2px;
+  border-radius: 19px;
+  border: 1px solid #1e3649;
+  background: #071726;
+}
+.segments button {
+  border-radius: 18px;
+  min-height: 36px;
+}
+.structure {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  align-items: center;
+  gap: 6%;
+  margin-top: 8px;
+  font-size: clamp(12px, 3.3vw, 15px);
+}
+.structure .row {
+  padding-block: 5px;
+}
+.structure b {
+  margin-left: auto;
+}
+.structure i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 100%;
+}
+.live p[role="status"] {
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  z-index: 41;
+}
+main:has(.demo) {
+  padding-bottom: calc(108px + env(safe-area-inset-bottom));
+}
+.demo button {
+  min-height: 36px;
+}
+@media (min-width: 900px) {
+  main:has(.demo) {
+    padding-inline: 32px;
+  }
+}
+.live .paired {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.paired i {
+  display: block;
+  background: #0085ff;
+  height: 7px;
+  margin: 3px 0;
+  border-radius: 4px;
+}
+.paired i + i {
+  background: #65c7ff;
+}
+.live .meter {
+  display: block;
+  width: 60%;
+  margin: 12px auto 0;
+}
+main .live :is(article, form, details) {
+  background: linear-gradient(155deg, #10253a, #041321);
+  border-color: #1d3448;
+  border-radius: 14px;
+}
+.live button.actionRow,
+.live .tiles button,
+.live .snapshot button,
+.live button.full {
+  color: #f7fbff;
+}
+.live .snapshot button {
+  width: 100%;
+  grid-column: 1/-1;
+}
+.live .snapshot:has(.curve) button {
+  grid-column: 1;
+}
+.live .snapshot:has(.curve) .wealth {
+  font-size: clamp(18px, 5.5vw, 28px);
+}
+.live .tiles button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 14px;
+}
+.live .tiles strong {
+  color: #25e4b7;
+}
+.live .tiles button:first-child strong {
+  color: white;
+}
+.live .snapshot button:first-line {
+  color: #d8e6f4;
+}
+nav.cdock button[aria-current="page"] {
+  color: #39b4ff;
+}
+.live blockquote {
+  margin: 12px 0;
+  border-left: 3px solid #23bcff;
+  padding-left: 12px;
+}
+.live .segments button[aria-pressed="true"] {
+  color: white;
+}
+.live .horizon:before,
+.overview .horizon:before {
+  mask-image: linear-gradient(black, transparent 32%);
+  box-shadow:
+    0 -1px 3px #a5e3ff,
+    0 -6px 24px #067eff;
+}

@@ -42,6 +42,7 @@ def check(engine, width):
     if width == 320:
         page.get_by_label("Token Clarity").fill(os.environ["CLARITY_TOKEN"])
         page.get_by_text("Otwórz portfel USD").click()
+        page.get_by_role("button", name="Ustawienia", exact=True).click()
         page.get_by_text("API v1 ·",exact=False).wait_for()
         page.get_by_text("API v1 ·",exact=False).click()
         page.get_by_text("Centrum wiedzy",exact=True).click()
@@ -175,7 +176,7 @@ def check(engine, width):
             )
             compare(page, png, engine.name, route)
         assert page.evaluate(
-            "document.querySelector('nav.bottom').getBoundingClientRect().bottom<=innerHeight+1"
+            "document.querySelector('nav.cdock').getBoundingClientRect().bottom<=innerHeight+1"
         )
         assert (
             page.evaluate("getComputedStyle(document.body).backgroundColor")
@@ -209,7 +210,8 @@ def check(engine, width):
               patch.object(live_market.providers, "news", news)):
 
             click("Rynek USD →")
-            has("gotówka")
+            has("Twój portfel dziś")
+            click("Portfel")
             previous = page.locator(".live .wealth").inner_text()
             click("Aktywa")
             page.get_by_role('textbox',name='Instrument',exact=True).fill("NVDA")
@@ -252,13 +254,24 @@ def check(engine, width):
             click("Porównaj przed i po · bez zapisu")
             has("119 wspólnych zwrotów")
             has("Ekspozycja po symulacji")
+            click("Symulator")
+            has("Znajdź instrument")
+            assert not page.locator('[name="quantity"]').count()
             click("Wpływ")
+            page.get_by_text("Odśwież źródło",exact=True).click()
             click("Pobierz wiadomości")
             has("NVIDIA earnings update")
             has("NVDA · 100.00%")
             click("Reakcje historyczne")
             has("n=0")
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            for title in ("Start", "Portfel", "Symulator", "Clarity AI", "Wpływ"):
+                page.locator("nav.cdock").get_by_role("button", name=title, exact=True).click()
+                if title in ("Start", "Wpływ", "Clarity AI"):
+                    has("NVIDIA earnings update")
+                if os.getenv("CLARITY_SHOTS"):
+                    page.screenshot(path=str(folder / f"{engine.name}-live-{title}.png"))
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             click("Alerty")
             page.get_by_text("Zużycie API i limity", exact=True).click()
             click("Sprawdź liczniki")
@@ -284,6 +297,7 @@ def check(engine, width):
             page.get_by_role("button",name="Zatwierdź zmianę").first.click()
             has("Przeliczono księgę.")
             expect(page.locator("body")).not_to_contain_text("NVDA → AAPL")
+            click("Ustawienia")
             click("Wróć do demo")
             has("Dywersyfikacja")
     server.should_exit = True

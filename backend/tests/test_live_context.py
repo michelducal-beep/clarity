@@ -254,3 +254,27 @@ def test_daily_only_pending_held_assets(feed, monkeypatch):
     assert run(o.daily({}, reg))["series"] == 0
     assert run(o.daily({"A": 1}, reg))["status"] == "partial"
     assert calls == ["A.US", "SPY.US"]
+
+
+def test_archive_reprices_without_provider(feed, monkeypatch):
+    _, registry, weights = feed
+    run(lc.headlines(weights, registry))
+    monkeypatch.setattr(lc.providers, "news", lambda: pytest.fail("unexpected fetch"))
+    item, = lc.recent_items({"NVDA": 1.0}, registry)
+    assert item["direct"] == 1 and item["stale"]
+    assert lc.recent_items({}, registry)[0]["exposure"] is None
+
+
+def test_nasdaq_segment_quote(monkeypatch):
+    import live_market as market
+
+    async def quote(url, params):
+        return {"symbol": "NVDA", "mic_code": "XNGS"}
+
+    monkeypatch.setattr(market.providers, "config", lambda name: "fixture")
+    monkeypatch.setattr(market.providers, "fetch", quote)
+    assert run(market.twelve("NVDA", "XNAS"))["symbol"] == "NVDA"
+    with pytest.raises(ValueError):
+        run(market.twelve("NVDA", "XNYS"))
+    with pytest.raises(ValueError):
+        run(market.twelve("AAPL", "XNAS"))

@@ -206,6 +206,14 @@ def _feed(rows, registry, weights, available):
             item["acquired"] = known[uid]["acquired"]
     if rows:
         store.archive(ARCHIVE, rows)
+    items = recent_items(weights, registry, rows)
+    observed.capture(items, registry)
+    observed.settle()
+    return feed_result(items, available)
+
+
+def recent_items(weights, registry, rows=None):
+    """Price the archive against the current book without triggering provider calls."""
     recent = store.records(ARCHIVE, limit=100)
     recent.sort(key=lambda r: r["published"], reverse=True)
     index, edges = _index(registry), store.records("edges", limit=1000)
@@ -213,11 +221,13 @@ def _feed(rows, registry, weights, available):
     for row in recent[:30]:
         item = _exposure(row, weights, registry, index, edges)
         age = (instant() - datetime.fromisoformat(row["published"])).total_seconds()
-        item["stale"] = row["id"] not in rows or age > 86400
+        item["stale"] = (rows is not None and row["id"] not in rows) or age > 86400
         items.append(item)
     impact.cluster(items)
-    observed.capture(items, registry)
-    observed.settle()
+    return items
+
+
+def feed_result(items, available):
     if not available:
         status = (
             "stale_data"

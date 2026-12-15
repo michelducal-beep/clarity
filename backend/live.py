@@ -339,6 +339,14 @@ async def simulate(c: Candidate, book: Book = "main"):
     return result
 
 
+@router.get("/news")
+async def archived_news(book: Book = "main"):
+    p = await dashboard(book)
+    weights = p["weights"] if p["status"] == "success" else {}
+    items = await asyncio.to_thread(live_context.recent_items, weights, market.registry())
+    return dict(items=items, basis="current_weights", source="archive", revision=p["revision"])
+
+
 @router.post("/news")
 async def news(book: Book = "main"):
     p = await dashboard(book)

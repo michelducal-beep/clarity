@@ -1,3 +1,4 @@
+import {Dock,Horizon} from "./Clarity"
 import {RiskCheck, Asset, Mark, Mix, Spark, Strip, Trend, Compare, usd} from "./Market"
 import {Stress, Pulse} from "./Stress"
 import {Atlas} from "./Atlas"
@@ -34,13 +35,7 @@ type Position = ReturnType<typeof portfolio>;
 type Props = { p: Position };
 const pct = (x: number) =>
   Number.isFinite(x) ? (100 * x).toFixed(2).replace(".", ",") + "%" : "—";
-const nav = [
-  ["home", "Start", "M3 10L12 3L21 10V21H3ZM9 21V13H15V21"],
-  ["portfolio", "Portfel", "M3 6H21V20H3ZM8 6V3H16V6M3 12H21"],
-  ["sim","Symulator","M3 18L9 10L14 14L21 5M14 5H21V12"],
-  ["impact", "Wpływ", "M2 12H6L10 3L14 21L18 12H22"],
-  ["analysis", "Analiza", "M4 20V10M10 20V4M16 20V7M22 20V15"],
-];
+const routes=["home","portfolio","impact","sim","ai"]
 const go = (page: string) => (location.hash = page);
 const active = (w: number[]) => w.flatMap((x, i) => (x > 0 ? [i] : []));
 function Icon({ d }: { d: string }) {
@@ -95,7 +90,7 @@ function Home({p}:{p:Position}) {
  const order=p.w.map((v:number,i:number)=>({v,i})).filter(({v})=>v>0).sort((a,b)=>b.v-a.v)
  return <div className="overview">
  <div>
- <div className="row balance"><button onClick={()=>toggle(!hide)} aria-label="Ukryj lub pokaż wartość">{example?"Portfel przykładowy":"Wartość portfela"} <Icon d="M2 12Q12 -3 22 12Q12 27 2 12M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12"/></button><small>USD · 4 PLN demo</small></div>
+ <Horizon caption="Twój portfel dziś" title={example?"Przegląd przykładowego portfela":"Twoje inwestycje w skrócie"}/><div className="row balance"><button onClick={()=>toggle(!hide)} aria-label="Ukryj lub pokaż wartość">{example?"Portfel przykładowy":"Wartość portfela"} <Icon d="M2 12Q12 -3 22 12Q12 27 2 12M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12"/></button><small>USD · demo</small></div>
  <h1 className="wealth">{hide?"••••••":usd(value)}</h1>
  {!example&&<small>Wynik księgi · {hide?"—":usd(p.equity-p.net)}</small>}
  <Trend daily={r.daily} end={p.modelTotal||124580} hide={hide}/>
@@ -699,13 +694,13 @@ type Headline = {
     { kind: string; evidence: string; fraction?: number }
   >;
 };
-function News({ p, alerts = false }: Props & { alerts?: boolean }) {
+function News({ p, alerts = false,ai=false }: Props & { ai?:boolean; alerts?: boolean }) {
   const [article, write] = useState("");
   const [published, setPublished] = useState<string>();
   const [items, show] = useState<Headline[]>([]);
   return (
     <>
-      <Feed p={p} />
+      {!ai&&<> <Feed p={p} />
       <h2>
         {alerts ? "Archiwum · powiązane wiadomości" : "Wiadomości zewnętrzne"}
       </h2>
@@ -833,6 +828,7 @@ function News({ p, alerts = false }: Props & { alerts?: boolean }) {
           return x.date + " · DFF " + x.percent + "%";
         }}
       />
+      </>}
       <label>
         Tekst do analizy lokalnej
         <textarea
@@ -1120,6 +1116,7 @@ function DemoApp() {
     stress:["Stres cenowy",<Stress w={p.w}/>],
     research: ["Badania", <Research />],
     sim: ["Symulator", <Sim p={p} />],
+    ai: ["Clarity AI", <News p={p} ai />],
     impact: ["Wpływ", <News p={p} />],
     notifications: [
       "Powiadomienia",
@@ -1178,7 +1175,7 @@ function DemoApp() {
         </span>
       </header>
       <div className="demo" style={{display:"flex",alignItems:"center",gap:6}}>
-        DEMO · CENY SYNTETYCZNE
+        DEMO · CENY SYNTETYCZNE <button onClick={()=>go("analysis")}>Analiza</button>
         <button style={{marginLeft:"auto",color:"#87bbff",fontSize:13}} onClick={()=>go("live")}>Rynek USD →</button>
       </div>
       {p.total > p.modelTotal && <p className="card">
@@ -1194,18 +1191,7 @@ function DemoApp() {
       <section data-page={page} key={page}>
         {content}
       </section>
-      <nav className="bottom">
-        {nav.map(([s, t, d]) => (
-          <button
-            key={s}
-            className={page === s ? "active" : ""}
-            onClick={() => go(s)}
-          >
-            <Icon d={d} />
-            {t}
-          </button>
-        ))}
-      </nav>
+      <Dock active={routes.indexOf(page)} open={i=>go(routes[i])}/>
     </>
   );
 }

@@ -24,7 +24,7 @@ from pipeline import assets, feed, mentions, utc
 from providers import IntegrationUnavailable, local_ai
 
 retrieval = ContextVar("retrieval", default=())
-PROMPT = "extract-3"
+PROMPT = "extract-4"
 outputs = TTLCache(maxsize=256, ttl=3600)
 queue = asyncio.Lock()
 monitor = {}

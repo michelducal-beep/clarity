@@ -26,7 +26,7 @@ with sync_playwright() as pw:
         page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/#home")
         for width in (390,320,430,1440):
             page.set_viewport_size({"width":width,"height":920 if width==1440 else 844})
-            for route in ["home","analysis","search","sim","impact","event0","stress","portfolio","research","notifications","knowledge","info"]:
+            for route in ["home","ai","analysis","search","sim","impact","event0","stress","portfolio","research","notifications","knowledge","info"]:
                 page.evaluate("(r)=>location.hash=r",route)
                 page.locator(f'section[data-page="{route}"]').wait_for(timeout=4000)
                 page.evaluate("window.scrollTo(0,0)")
