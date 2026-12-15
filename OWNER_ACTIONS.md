@@ -56,3 +56,5 @@ W panelu API v1 otwórz stan integracji. Testuj tylko usługi, do których masz 
 ## Opcjonalne zbieranie reakcji
 
 Wiadomości w zakładce Wpływ inicjują obserwacje. Przy kolejnych pobraniach aplikacja wykorzystuje zapisane historie. Aby harmonogram sam odświeżał potrzebne szeregi, ustaw LIVE_DAILY_REACTIONS=1 w backend/.env i uruchom ponownie aktywny harmonogram. Włącz wiadomości w Alertach do automatycznego pobierania. Opcja domyślnie wyłączona, bo odświeżenia zużywają limity. Sprawdź zadanie reactions w /live/jobs. Brak wyników w pierwszych dniach jest oczekiwany.
+
+W przypadku rzeczywistego wydzielenia lub pełnej wymiany wybierz w Aktywach instrument otrzymany, następnie rodzaj operacji i pozycję źródłową. Sprawdź datę, ilość, identyfikator pozycji wyciągu i procent przenoszonego kosztu. Nie używaj tej ścieżki przy rozliczeniach mieszanych. Przed zatwierdzeniem porównaj podsumowanie z wyciągiem.

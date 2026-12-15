@@ -49,3 +49,9 @@ W `src/Live.tsx` pozostawiono obliczenia ilościowe po stronie API. Demo w `src/
 Wszystkie powyższe prywatne trasy wymagają Bearer. Księga domyślna to main. Zmiana zapisów tworzy nową przestrzeń dla chwilowych wycen, a historię dzienną oblicza się ponownie. Wcześniejsze wyceny pozostają w archiwum.
 
 POST /live/risk zwraca metrics.fear.score i components. POST /live/explain udostępnia context.observed_reactions z instrumentem, benchmarkiem, horyzontem, liczbą dat i medianą w ułamku lub null. Zadanie reactions zapisuje w result liczbę odświeżanych serii, niepowodzeń i zamkniętych obserwacji. Przetwarzanych jest do 3000 ostatnich zgłoszeń przez maksymalnie 180 dni. Podsumowanie przegląda do 5000 ostatnich zamkniętych wyników.
+
+## Zmiany struktury własności
+
+POST /live/trades obsługuje spinoff (wydzielenie) i exchange (pełna wymiana). asset_id oznacza otrzymany instrument, parent_id źródłowy, quantity łączną liczbę nowych jednostek, cost_percent procent przenoszonego kosztu, broker_ref unikalny identyfikator pozycji wyciągu w księdze. Oba instrumenty muszą być akcjami. Pełna wymiana wymaga 100%, a wydzielenie wartości między 0 i 100 z wyłączeniem granic. Powtórzenie aktywnego broker_ref z innym uid daje 409. Zmiana identyfikatorów wymaga anulowania.
+
+POST /live/explain udostępnia excess_path tylko przy dostatecznej liczbie zweryfikowanych ścieżek. W Live USD mediana dzienna jest prezentowana w punktach procentowych. Kwantyle końcowe pokazują rozrzut obserwacji.

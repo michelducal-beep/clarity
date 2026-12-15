@@ -38,3 +38,9 @@ END-TO-END VERIFIED poniżej dotyczy wyłącznie kontrolowanego scenariusza prze
 2. Rozszerzyć testy na archiwalnych wersjach danych. Ocenić wpływ przeżywalności, nakładania okresów i wielokrotnych eksperymentów. Automatyczna ocena dryfu i promocja modelu pozostają poza obecną wersją.
 3. Dokończyć typowanie odpowiedzi starszych tras, filtrowanie historii po uprawnieniach przed ewentualną wersją wieloosobową oraz pomiary dostarczalności po ponowieniach. Przetestować zachowanie urządzenia po wygaśnięciu subskrypcji.
 4. Rozszerzyć PCA o czynniki ekonomiczne, a medianę obrotu o spread i głębokość po uzyskaniu pokrycia danych. Nie wyprowadzać przyczynowości ze współzmienności ani globalnych wniosków z próby portfela.
+
+## Dodatkowe ścieżki odbioru
+
+- AUTOMATED TESTS PASSED dla częściowej alokacji kosztu wydzielenia i pełnej wymiany bezgotówkowej. Weryfikacja obejmuje korektę, odtworzenie i odrzucenie duplikatu. Wymagane niezależne porównanie z wyciągiem.
+- AUTOMATED TESTS PASSED dla presji spadkowej i datowanych obserwacji automatycznych. Kalibracja i walidacja próby wymagają rzeczywistej historii.
+- IMPLEMENTED dla wykresu nadwyżki w widoku Wpływ przy dostatecznej liczbie zweryfikowanych pełnych ścieżek.

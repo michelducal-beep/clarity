@@ -75,3 +75,5 @@ Dziennik rewizji, historyczne FX, stronicowanie operacji, powrót online i atomo
 [Checkpoint 0af09cb](ENGINEERING_COMPLETION_REPORT.md) · 156 Python, 21 JS, 16 kombinacji E2E, CI i Vercel READY. Odbiór całości BLOCKED.
 
 Wznowienie po b479004 · automatyczne obserwacje dla Wpływu i presja spadkowa w Ryzyku. 159 Python, 21 JS. Dane rzeczywiste wymagają osobnego odbioru.
+
+Wydzielenia i pełna wymiana bezgotówkowa, wykres zweryfikowanych reakcji. 161 Python i 21 JS. Wydzielenie i anulowanie przetestowane w Chromium i WebKit z SQLite i PostgreSQL.

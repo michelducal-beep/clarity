@@ -47,3 +47,7 @@ Wynik 0–100 jest średnią czterech składników po 25%. Obejmują rangę odch
 Wiadomość ze świeżego źródła i jednoznaczne powiązanie podmiotu przez dostawcę rozpoczynają obserwację. Pierwsza wspólna cena po dniu odczytu UTC jest bazą. Różnicę skumulowanych zwrotów liczymy po 1, 5, 10, 20 i 60 wspólnych obserwacjach. Akcje USD porównujemy ze SPY, krypto z BTC. Nie porównujemy instrumentu z nim samym. Luki powyżej pięciu dni przerywają próbę. Brak rekonstrukcji reakcji bezpośrednio w chwili ogłoszenia.
 
 W analizie nowego zdarzenia uwzględniamy tylko wyniki zapisane przed jego publikacją, z tej samej kategorii i dla tego samego aktywa. Mediana wymaga pięciu różnych dat bazowych. Horyzonty mogą się nakładać. Osobne archiwum nie zasila zweryfikowanych obserwacji Research Lab. Dane są opisowe, bez wnioskowania przyczynowego.
+
+## Wydzielenie i pełna wymiana akcji
+
+Operacja przenosi ułamek aktualnego łącznego kosztu ze źródła na instrument otrzymany. Przy wydzieleniu stan jednostek źródłowych pozostaje bez zmian. Przy pełnej wymianie spada do zera. Ilość otrzymana dodaje się do wcześniejszego stanu. Nie powstaje nowy przepływ zewnętrzny ani wynik zrealizowany. Księga wymaga potwierdzenia wartości z wyciągu. Model dotyczy wyłącznie operacji bezgotówkowych z zachowaniem kosztu. Nie stosować do zbycia z wypłatą, dopłat, umorzeń ułamków ani należności podatkowych.

@@ -405,3 +405,30 @@ def test_outbox_commits_with_alert_or_rolls_back(client, monkeypatch):
     assert live.notify("main", [event])
     assert store.get_record("push_status:main", "test")["pending"]
     assert len(store.records("live_alerts:main")) == 1
+
+
+def test_exchange_route(client, monkeypatch):
+    entries = {
+        "NVDA": dict(kind="equity", mic="XNAS", ticker="NVDA"),
+        "B": dict(kind="equity", mic="XNYS", ticker="B"),
+        "C": dict(kind="crypto"),
+    }
+    monkeypatch.setattr(m, "registry", lambda: entries)
+    assert client.post("/live/trades", json=purchase()).status_code == 200
+    action = dict(
+        uid="ex",
+        parent_id="NVDA",
+        asset_id="C",
+        quantity="0.5",
+        kind="exchange",
+        broker_ref="evt-1",
+        cost_percent="100",
+        at="2025-01-04T11:00:00Z",
+    )
+    assert client.post("/live/trades", json=action).status_code == 422
+    action["asset_id"] = "B"
+    assert client.post("/live/trades", json=action).status_code == 200
+    assert (
+        client.post("/live/trades", json=dict(action, uid="other")).status_code == 409
+    )
+    assert live.ledger.positions(live.ledger.trades("main")) == {"B": 0.5}

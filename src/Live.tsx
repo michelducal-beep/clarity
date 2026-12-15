@@ -54,6 +54,9 @@ type Book = {
   nav: { at: string; value: number }[];
   trades: {
     uid: string;
+    parent_id?: string;
+    cost_percent?: string;
+    broker_ref?: string;
     asset_id: string;
     at: string;
     kind: string;
@@ -182,7 +185,16 @@ type Detail = {
     }[];
     historical_data: Record<
       string,
-      Record<string, { count: number; benchmark: string; median?: number }>
+      Record<
+        string,
+        {
+          count: number;
+          benchmark: string;
+          median?: number;
+          path_count?: number;
+          excess_path?: { median: number[]; band_10_90: number[][] };
+        }
+      >
     >;
   };
 };
@@ -225,6 +237,8 @@ const labels: Record<string, string> = {
   withdraw: "Wypłata",
   deposit: "Wpłata",
   dividend: "Dywidenda",
+  spinoff: "Wydzielenie spółki",
+  exchange: "Pełna wymiana akcji",
   split: "Split / scalenie",
 };
 function QuoteLine({ q }: { q?: Quote }) {
@@ -747,6 +761,7 @@ export function Live({ version }: { version: React.ReactNode }) {
   const cash = op === "deposit" || op === "withdraw";
   const funded =
     !!book && book.status === "success" && book.holdings.length > 0;
+  const reorg = op === "exchange" || op === "spinoff";
   const submit = async (form: HTMLFormElement) => {
     const data = new FormData(form);
     const raw = Object.fromEntries(data.entries());
@@ -765,6 +780,21 @@ export function Live({ version }: { version: React.ReactNode }) {
       uid: pending.current.uid,
       at: raw.at ? new Date(String(raw.at)).toISOString() : pending.current.at,
     };
+    if (
+      reorg &&
+      !window.confirm(
+        "Potwierdź zgodność z wyciągiem brokera. " +
+          raw.parent_id +
+          " → " +
+          selected +
+          " · otrzymano " +
+          raw.quantity +
+          " · przeniesienie kosztu " +
+          raw.cost_percent +
+          "%",
+      )
+    )
+      return;
     await api("live/trades", t);
     pending.current = undefined;
     go(0);
@@ -976,9 +1006,16 @@ export function Live({ version }: { version: React.ReactNode }) {
                     .slice(offset, offset + 50)
                     .map((t) => (
                       <div key={JSON.stringify(t)}>
-                        {labels[t.kind]} · {t.asset_id} · {t.quantity}{" "}
-                        {t.price && " × " + t.price} {t.currency} · prowizja{" "}
-                        {t.fee} · FX {t.fx_usd}
+                        {labels[t.kind]} · {t.parent_id && t.parent_id + " → "}
+                        {t.asset_id}{" "}
+                        {t.broker_ref &&
+                          " · " +
+                            t.broker_ref +
+                            " · " +
+                            t.cost_percent +
+                            "% kosztu"}{" "}
+                        · {t.quantity} {t.price && " × " + t.price} {t.currency}{" "}
+                        · prowizja {t.fee} · FX {t.fx_usd}
                         <br />
                         <small>{date(t.at)}</small>
                         <details>
@@ -1023,6 +1060,7 @@ export function Live({ version }: { version: React.ReactNode }) {
                               </select>
                             </label>
                             {Object.entries({
+                              cost_percent: "Przenoszony koszt (%)",
                               quantity: "Ilość lub kwota",
                               price: "Cena",
                               fee: "Prowizja",
@@ -1244,6 +1282,8 @@ export function Live({ version }: { version: React.ReactNode }) {
                     "sell",
                     "dividend",
                     "split",
+                    "spinoff",
+                    "exchange",
                     "deposit",
                     "withdraw",
                   ].map((x) => (
@@ -1275,7 +1315,48 @@ export function Live({ version }: { version: React.ReactNode }) {
                         required
                       />
                     </label>
-                    {!cash && op !== "split" && op !== "dividend" && (
+                    {reorg && (
+                      <>
+                        <p>
+                          Wybierz w wyszukiwarce instrument otrzymany. Wpisz
+                          łączną liczbę nowych jednostek. Tylko rozliczenia bez
+                          gotówki i podatków.
+                        </p>
+                        <label>
+                          Pozycja źródłowa
+                          <select name="parent_id" required defaultValue="">
+                            <option value="">Wybierz</option>
+                            {book.holdings
+                              .filter((h) => h.asset_id !== selected)
+                              .map((h) => (
+                                <option key={h.asset_id}>{h.asset_id}</option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Przeniesiony koszt nabycia (%)
+                          <input
+                            type="number"
+                            step="any"
+                            min="0.000000000001"
+                            max={op === "exchange" ? 100 : 99.999999999999}
+                            required
+                            readOnly={op === "exchange"}
+                            defaultValue={op === "exchange" ? 100 : undefined}
+                            name="cost_percent"
+                          />
+                        </label>
+                        <label>
+                          Unikalny identyfikator wpisu u brokera
+                          <input
+                            name="broker_ref"
+                            required
+                            pattern="([a-zA-Z0-9._:]|-){1,80}"
+                          />
+                        </label>
+                      </>
+                    )}
+                    {!cash && !reorg && op !== "split" && op !== "dividend" && (
                       <label>
                         Cena wykonania
                         <input
@@ -1287,7 +1368,7 @@ export function Live({ version }: { version: React.ReactNode }) {
                         />
                       </label>
                     )}
-                    {op !== "split" && (
+                    {!reorg && op !== "split" && (
                       <>
                         <label>
                           Waluta transakcji
@@ -1598,10 +1679,34 @@ export function Live({ version }: { version: React.ReactNode }) {
                               <div key={k}>
                                 {k}
                                 {Object.entries(v).map(([h, m]) => (
-                                  <p key={h}>
+                                  <div key={h}>
                                     {h} · n={m.count} · mediana {pct(m.median)}{" "}
                                     · {m.benchmark}
-                                  </p>
+                                    {m.excess_path && (
+                                      <details>
+                                        <summary>
+                                          Przebieg nadwyżki · {m.path_count}{" "}
+                                          ścieżek
+                                        </summary>
+                                        <Line
+                                          values={m.excess_path.median.map(
+                                            (v) => v * 100,
+                                          )}
+                                          dates={m.excess_path.median.map(
+                                            (_, i) => "D+" + i,
+                                          )}
+                                        />
+                                        <small>
+                                          Mediana różnicy skumulowanych zwrotów
+                                          w punktach procentowych. Zakres
+                                          końcowy P10–P90 ·{" "}
+                                          {m.excess_path.band_10_90
+                                            .map((series) => pct(series.at(-1)))
+                                            .join(" – ")}
+                                        </small>
+                                      </details>
+                                    )}
+                                  </div>
                                 ))}
                               </div>
                             ),

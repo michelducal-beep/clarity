@@ -28,7 +28,12 @@ Amount = Annotated[Decimal, Field(gt=0, le=10**12, max_digits=25, decimal_places
 class Trade(BaseModel, extra="forbid", allow_inf_nan=False):
     uid: str = Field(pattern=r"^[a-zA-Z0-9._:-]{1,100}$")
     asset_id: str = Field(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")
-    kind: Literal["buy", "sell", "deposit", "withdraw", "dividend", "split"]
+    kind: Literal[
+        "buy", "sell", "deposit", "withdraw", "dividend", "split", "spinoff", "exchange"
+    ]
+    parent_id: str | None = Field(default=None, min_length=1, max_length=100)
+    cost_percent: Decimal | None = Field(default=None, gt=0, le=100, decimal_places=12)
+    broker_ref: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9._:-]{1,80}$")
     quantity: Amount
     price: Amount | None = None
     currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
@@ -47,7 +52,14 @@ class Trade(BaseModel, extra="forbid", allow_inf_nan=False):
         if isinstance(data, dict):
             if not isinstance(data.get("at"), (str, datetime)):
                 raise ValueError("Expected timestamp with zone")  # noqa: TRY004
-            for key in ("quantity", "fee", "price", "fx_usd", "nav_before_usd"):
+            for key in (
+                "cost_percent",
+                "quantity",
+                "fee",
+                "price",
+                "fx_usd",
+                "nav_before_usd",
+            ):
                 val = data.get(key)
                 if val is not None and (
                     isinstance(val, bool)
@@ -70,6 +82,22 @@ class Trade(BaseModel, extra="forbid", allow_inf_nan=False):
             raise ValueError("Supply the execution-date FX rate")
         if self.asset_id.strip() != self.asset_id or not self.asset_id:
             raise ValueError("Invalid asset ID")
+        if self.kind in ("exchange", "spinoff"):
+            if (
+                not self.parent_id
+                or self.parent_id in ("CASH", self.asset_id)
+                or not self.broker_ref
+                or self.currency != "USD"
+                or self.fee
+                or self.nav_before_usd is not None
+                or not self.cost_percent
+                or (self.kind == "exchange") != (self.cost_percent == 100)
+            ):
+                raise ValueError("Invalid broker allocation")
+        elif any(
+            v is not None for v in (self.parent_id, self.cost_percent, self.broker_ref)
+        ):
+            raise ValueError("Unexpected reorganization fields")
         if self.kind == "split" and (
             self.currency != "USD"
             or self.fee
@@ -123,6 +151,11 @@ def append(book: str, trade: Trade) -> None:
                 raise HTTPException(409, "Trade ID already used with different data")
             return
         records = _records(sql, namespace)
+        if trade.broker_ref and any(
+            r["trade"].get("broker_ref") == trade.broker_ref and not r.get("cancelled")
+            for r in records
+        ):
+            raise HTTPException(409, "Broker entry already posted")
         rows = [r["trade"] for r in records if not r.get("cancelled")]
         if len(records) >= 10000:
             raise HTTPException(422, "Maximum 10000 entries per book")
@@ -185,6 +218,16 @@ def _replay(entries, state=None):
             state.fees += t.fee * fx
             if t.kind in ("deposit", "withdraw"):
                 state.fund(t, q * fx if t.kind == "deposit" else -q * fx)
+            elif t.kind in ("spinoff", "exchange"):
+                parent = t.parent_id
+                if state.units[parent] <= 0 or state.units[asset] + q > 10**18:
+                    raise HTTPException(422, "Missing predecessor or invalid quantity")
+                moved = state.costs[parent] * t.cost_percent / 100
+                state.costs[parent] -= moved
+                state.costs[asset] += moved
+                state.units[asset] += q
+                if t.kind == "exchange":
+                    state.units[parent] = ZERO
             elif t.kind == "split":
                 units = state.units[asset] * q
                 if not Decimal("1e-12") <= units <= 10**18:
@@ -347,7 +390,11 @@ def correct(book, change):
     namespace = _namespace(book)
     old, new = change.before, change.replacement
     if new and (
-        new.uid != old.uid or new.kind != old.kind or new.asset_id != old.asset_id
+        new.uid != old.uid
+        or new.kind != old.kind
+        or new.asset_id != old.asset_id
+        or new.parent_id != old.parent_id
+        or new.broker_ref != old.broker_ref
     ):
         raise HTTPException(422, "Identity change requires cancellation")
     with store.database() as sql:

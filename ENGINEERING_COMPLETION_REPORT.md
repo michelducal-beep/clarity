@@ -46,7 +46,7 @@ Status dotyczy wskazanego zakresu. Dla każdej pozycji LIVE DATA VERIFIED, FINAN
 
 ## Kontynuacja
 
-1. Prace programistyczne pozostające po tym etapie obejmują uzgadnianie przejęć i wydzieleń z brokerem, ocenę pokrycia automatycznie gromadzonych analogii, przeniesienie pozostałych wykresów badawczych do USD, poszerzenie miar sentymentu oraz testy wszystkich formularzy. Przechowywanie zdarzenia nie potwierdza uprawnienia do wypłaty. Nie generować transakcji z samego komunikatu.
+1. Prace programistyczne pozostające po tym etapie obejmują automatyczne uzgadnianie mieszanych rozliczeń pieniężno-akcyjnych z brokerem, ocenę pokrycia automatycznie gromadzonych analogii, przeniesienie pozostałych wykresów badawczych do USD, poszerzenie miar sentymentu oraz testy wszystkich formularzy. Przechowywanie zdarzenia nie potwierdza uprawnienia do wypłaty. Nie generować transakcji z samego komunikatu.
 2. Rzeczywiste dane są potrzebne do potwierdzenia walut notowań, opóźnień, korekt cen, dat publikacji i jakości dopasowania wiadomości. Uzgodnić NAV z niezależnym wyciągiem.
 3. Niezależna walidacja powinna zbadać dobór próby, przeżywalność, błędy wielokrotnych porównań, koszty wykonania i stabilność progów poza próbą. [Metodologia](FINANCIAL_METHODOLOGY.md).
 4. [Jeden proces odbioru właściciela](OWNER_ACTIONS.md) obejmuje Windows, klucze lokalne, Ollama, sieć prywatną, notowania, diagnostykę i iPhone. Wyłączony komputer nie obsłuży prywatnego API, zadań ani lokalnego modelu.
@@ -54,3 +54,9 @@ Status dotyczy wskazanego zakresu. Dla każdej pozycji LIVE DATA VERIFIED, FINAN
 ## Aktualizacja po b479004
 
 AUTOMATED TESTS PASSED dla zbierania datowanych reakcji i fear-1. Moduły observed, live_context, nightly, live_features i Live.tsx. Lokalnie 159 testów Python, 21 JS, TypeScript, build i Ruff. Zweryfikowano deduplikację, odcięcie przyszłych wyników, niepełne szeregi, minimalną długość okna i wagi. Wymagane dalsze pomiary na rzeczywistych wiadomościach. Domyślna praca z lokalnym archiwum nie inicjuje pobierania nowych szeregów.
+
+## Aktualizacja po a17bc4d
+
+Dodano rozliczenie wydzielenia i pełnej wymiany akcji w live_book, weryfikację instrumentów w live, formularz potwierdzenia oraz wykres nadwyżek na pełnych ścieżkach w Live.tsx. Zmiany kosztów i ilości są odtwarzane także w historii. Bez automatycznych wpisów z kalendarza. Wykluczono operacje mieszane i podatkowe.
+
+161 testów Pythona i 21 JS zaliczonych. Ruff, TypeScript i build poprawne. Chromium i WebKit na SQLite i PostgreSQL przeszły bazowe scenariusze na czterech szerokościach. Rozszerzony test 390 px wykrył rozbieżność walidacji myślnika w identyfikatorze brokera. Po poprawce wydzielenie i anulowanie przeszły na obu silnikach i obu bazach. Wymiana akcji ma testy księgi i API. Wykres wymaga pełnych ścieżek z Research Lab. Nie potwierdzono go na rzeczywistym zbiorze. Właściciel wykonuje [odbiór lokalny](OWNER_ACTIONS.md).

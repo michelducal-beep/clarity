@@ -206,3 +206,48 @@ def test_history_converts_native_close_only_with_same_day_fx(monkeypatch):
     data = asyncio.run(live_nav.build([entry.model_dump(mode="json")], registry))
     assert data["missing"] == 1
     assert data["points"][0]["value"] == 120
+
+
+def test_broker_actions_preserve_cost_and_replay():
+    book.append("main", trade("initial"))
+
+    def delivery(uid, kind, asset, share, ref):
+        return trade(
+            uid,
+            kind=kind,
+            asset_id=asset,
+            quantity=3,
+            price=None,
+            parent_id="AAPL",
+            broker_ref=ref,
+            cost_percent=share,
+        )
+
+    spin = delivery("one", "spinoff", "B", 25, "ref1")
+    book.append("main", spin)
+    book.append("main", spin)
+    with pytest.raises(HTTPException):
+        book.append("main", delivery("other", "spinoff", "B", 25, "ref1"))
+    exchange = delivery("two", "exchange", "C", 100, "ref2")
+    book.append("main", exchange)
+
+    def costs():
+        result = book.value(book.trades("main"), {})
+        assert result["net_flows_usd"] == 200
+        assert result["realized_usd"] == 0
+        return {r["asset_id"]: r["cost_usd"] for r in result["holdings"]}
+
+    assert costs() == {"B": 50, "C": 150}
+    book.correct(
+        "main",
+        book.Correction(
+            before=spin,
+            replacement=delivery("one", "spinoff", "B", 20, "ref1"),
+            reason="broker revision",
+        ),
+    )
+    assert costs() == {"B": 40, "C": 160}
+    with pytest.raises(HTTPException):
+        book.append("main", delivery("third", "exchange", "D", 100, "ref3"))
+    with pytest.raises(ValidationError):
+        delivery("partial", "exchange", "B", 50, "ref4")

@@ -265,7 +265,19 @@ async def refresh(book: Book = "main"):
 @router.post("/trades")
 def record(trade: ledger.Trade, book: Book = "main"):
     if trade.asset_id != "CASH":
-        listing(trade.asset_id)
+        destination = listing(trade.asset_id)
+        if trade.parent_id:
+            source = listing(trade.parent_id)
+            if (
+                source.get("kind") != "equity"
+                or destination.get("kind") != "equity"
+                or (
+                    source.get("mic")
+                    and source["mic"] == destination.get("mic")
+                    and source.get("ticker") == destination.get("ticker")
+                )
+            ):
+                raise HTTPException(422, "Expected two distinct equity listings")
     ledger.append(book, trade)
     return dict(status="success", uid=trade.uid)
 

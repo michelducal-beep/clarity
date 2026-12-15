@@ -4,7 +4,7 @@
 
 ## Sprawdzone
 
-Pełny pytest w backend uruchamia również testy w katalogu głównym backend. GitHub Actions od 45313ca również uruchamia pełny zestaw. Lokalnie 156 zaliczonych, dwie przestrogi zgodności środowiska. TypeScript, kompilacja, 21 testów Node, Ruff w konfiguracji CI i Chromium oraz WebKit na 320, 390, 430 i 1440 px zakończyły się powodzeniem.
+Pełny pytest w backend uruchamia również testy w katalogu głównym backend. GitHub Actions od 45313ca również uruchamia pełny zestaw. Lokalnie 161 zaliczonych, dwie przestrogi zgodności środowiska. TypeScript, kompilacja, 21 testów Node, Ruff w konfiguracji CI i Chromium oraz WebKit na 320, 390, 430 i 1440 px zakończyły się powodzeniem.
 
 - Testy sprawdzają m.in. rozliczenie częściowej sprzedaży po splicie i scaleniu, zerowe przepływy, brak notowań, ponowienie zapisu oraz ochronę starego symbolu.
 - Weryfikacja obejmuje referencyjne obliczenia VaR, Sharpe, Sortino, sumę wkładów, zgodność bety i korelacji dla identycznych zwrotów, zmianę ekspozycji i ten sam dzień stresu przed i po. Stałe szeregi lub zbyt małe próby mogą nie dać wyniku.
