@@ -2,9 +2,11 @@
 
 **Odbiór całości — BLOCKED.** Wersję na develop przygotowano do lokalnej weryfikacji. Nie wykonano wdrożenia na produkcję, merge do main ani zakupów. [Macierz 30 kryteriów](CLARITY_1_0_READINESS.md) rozróżnia wykonanie, testy kontrolowane i zewnętrzny odbiór.
 
+[Nowsze wyniki i pozostałe ograniczenia](ENGINEERING_COMPLETION_REPORT.md). Poniższe pomiary opisują etap do 52d8eff.
+
 ## Wynik dla właściciela
 
-Uruchom [procedurę odbioru](OWNER_ACTIONS.md) raz w swojej kopii projektu. Jeśli konfiguracja już istnieje, nie wpisuj ponownie kluczy. Do analizy własnego rachunku używaj [Rynek USD](http://127.0.0.1:8000/#live). Start bez fragmentu adresu nadal otwiera oznaczone demo. Tryb USD używa prywatnego API i oddzielnej księgi. Nie używa syntetycznych cen ani cen wykonania do zastępowania brakujących notowań.
+Uruchom [procedurę odbioru](OWNER_ACTIONS.md) raz w swojej kopii projektu. Jeśli konfiguracja już istnieje, nie wpisuj ponownie kluczy. Do analizy własnego rachunku używaj [Rynek USD](http://127.0.0.1:8000/#live). Po ostatniej zmianie strona startowa otwiera Live USD. Tryb USD używa prywatnego API i oddzielnej księgi. Nie używa syntetycznych cen ani cen wykonania do zastępowania brakujących notowań.
 
 ## Zakres zmian od c6da7af
 

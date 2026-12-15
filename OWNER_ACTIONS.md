@@ -24,7 +24,7 @@ Oczekiwany wynik to `local_status=ok` oraz osobno `NVDA`, `BTC`, `valuation` i `
 .\live.ps1
 ```
 
-Otwórz [Rynek USD](http://127.0.0.1:8000/#live). Użyj lokalnie wartości CLARITY_TOKEN. Strona główna bez #live nadal otwiera oznaczone demo. Sprawdź giełdę, walutę, godzinę notowania i wycenę względem własnego rachunku. Nie wpisuj próbnych operacji do właściwej księgi. Analiza hipotetyczna w Aktywach nie zmienia pozycji. W Ryzyku sprawdź źródła i benchmark. We Wpływie sprawdź nagłówek i analizę lokalną. Przekaż tylko nazwy działających ekranów i kody błędów.
+Otwórz [Rynek USD](http://127.0.0.1:8000/#live). Użyj lokalnie wartości CLARITY_TOKEN. Strona główna otwiera Live USD. Demo jest pod #home. Sprawdź giełdę, walutę, godzinę notowania i wycenę względem własnego rachunku. Nie wpisuj próbnych operacji do właściwej księgi. Analiza hipotetyczna w Aktywach nie zmienia pozycji. W Ryzyku sprawdź źródła i benchmark. We Wpływie sprawdź nagłówek i analizę lokalną. Przekaż tylko nazwy działających ekranów i kody błędów.
 
 W razie braków sprawdź [mapowanie ustawień](docs/live-setup.md). Jeśli masz już zainstalowany model, `ollama list` pozwala lokalnie sprawdzić jego tag. Model tekstowy wskazuje OLLAMA_MODEL. Model wizyjny nie jest obowiązkowy.
 
@@ -46,3 +46,9 @@ W razie braków sprawdź [mapowanie ustawień](docs/live-setup.md). Jeśli masz 
 | `.\live.ps1 -Mode Restore -Source 'C:\kopie\plik.sqlite3'` | Użyj własnej ścieżki z Backup. Plik .sha256 musi leżeć obok. Wynik trafia do nowego pliku restored-*.sqlite3. |
 
 Automatyczne kopie SQLite powstają obok bazy w katalogu .clarity-backups. Pozostaje siedem ostatnich automatycznych kopii oraz ręczne. Zabezpiecz folder lokalnymi uprawnieniami i szyfrowaniem dysku. Zachowaj niezależną kopię poza komputerem. Po odtworzeniu zatrzymaj aplikację, ustaw CLARITY_DB na pełną ścieżkę nowego pliku, uruchom Check i porównaj historię. Powrót do poprzedniego CLARITY_DB nie wymaga usuwania danych. PostgreSQL ma [oddzielne procedury](docs/setup.md). Przekazuj wyłącznie wynik kontroli, nigdy kopię bazy, ścieżki użytkownika ani pliki konfiguracyjne.
+
+## Połączenie poza komputerem
+
+Najprostszy odbiór wykonaj przez prywatny HTTPS jak w punkcie dotyczącym iPhone’a. Nie wystawiaj portu 8000 na Internet. Jeżeli chcesz użyć [podglądu develop](https://clarity-git-develop-clarity-1cc0.vercel.app), zweryfikuj najpierw autorów i wersję buildu. Każdy przyszły build pod tym aliasem staje się zaufanym klientem. W `backend/.env` ustaw `CLARITY_PRIVATE_HOST` na własną nazwę hosta bez protokołu i `CLARITY_FRONTEND_ORIGIN=https://clarity-git-develop-clarity-1cc0.vercel.app`. Uruchom serwer ponownie. W ekranie połączenia wpisz własny adres HTTPS Tailscale. Jeśli przeglądarka blokuje sieć prywatną, skorzystaj z odnośnika do aplikacji bezpośrednio na tym serwerze. Puste CLARITY_FRONTEND_ORIGIN wyłącza zgodę po restarcie.
+
+W panelu API v1 otwórz stan integracji. Testuj tylko usługi, do których masz dostęp. Dla Claude wymagane są włączona integracja i model. Test pobiera metadane. W Aktywach porównaj kalendarz i dywidendy z wyciągiem. Dzienny import ustawiaj dopiero po ocenie limitu, przez `LIVE_DAILY_ACTIONS=1` przy czynnym harmonogramie głównej księgi. Zatrzymaj import ustawiając 0. Nie przesyłaj kluczy, tokenu, adresów urządzeń ani bazy.

@@ -71,3 +71,5 @@ Historia dzienna USD i import zdarzeń EODHD do weryfikacji. 152 testy Python i 
 Dodano analizę ekspozycji, obrotu i stabilności, diagnostykę integracji i trwałe ponowienia push. Lokalnie 154 Python i 21 JS. Powtórka E2E po usunięciu podwójnego potwierdzenia w teście.
 
 Dziennik rewizji, historyczne FX, stronicowanie operacji, powrót online i atomowy zapis alertu oraz kolejki. Lokalnie 156 testów Python, 21 JS, TypeScript, build i Ruff przeszły. Na poprzedniej rewizji 45313ca pełne CI zakończone sukcesem.
+
+[Checkpoint 0af09cb](ENGINEERING_COMPLETION_REPORT.md) · 156 Python, 21 JS, 16 kombinacji E2E, CI i Vercel READY. Odbiór całości BLOCKED.

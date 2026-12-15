@@ -21,3 +21,9 @@ Historia starsza niż dwa dni dla kryptowalut lub pięć dla akcji jest oznaczan
 ## Dane do dalszego odbioru
 
 Wymagane są próbki z rzeczywistej sesji oraz weekendu, niejednoznaczne tickery, giełda spoza USA, niezależne potwierdzenie splitu i kursu rozliczenia. Oznaczenia i statusy instrumentów aktualizuje się źródłowo przez /live/listing-events. Nie utożsamiamy obecności w katalogu z aktywnym obrotem. Przetworzone szeregi i rewizje są przechowywane w bazie. Nie archiwizujemy kompletnych surowych odpowiedzi wszystkich usług. Przed takim rozszerzeniem należy potwierdzić zasady licencji i retencji.
+
+## Kalendarz i księga USD
+
+Źródłami zdarzeń są [EODHD, dywidendy i splity](https://eodhd.com/financial-apis/api-splits-dividends) oraz [kalendarz wyników](https://eodhd.com/financial-apis/calendar-upcoming-earnings-ipos-and-splits). Kompletna odpowiedź trafia do pamięci na sześć godzin. Gdy jedno źródło zawodzi, poprzednie rekordy zachowują czas obserwacji. Rekordy grupowane są według stabilnego instrumentu, symbolu dostawcy, rodzaju i daty. Konflikt w tej samej odpowiedzi wymaga uzgodnienia u źródła. Nie sumujemy sprzecznych kwot. Dane testowe sprawdzają duplikaty, daty, reverse split, nieprawidłowy symbol i powrót po błędzie.
+
+Brakuje certyfikacji pełnego pokrycia praw do dywidendy, płatności, zmian warunków emisji i reorganizacji. Kursy transakcji pochodzą z księgi. Nie używamy ceny wykonania do zastępowania brakującego dziennego notowania. Brak odświeżenia jest jawny w polach missing i unavailable.

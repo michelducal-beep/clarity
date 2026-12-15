@@ -2,7 +2,7 @@
 
 **Decyzja — BLOCKED dla pełnego odbioru.** Gałąź develop nadaje się do prób integracyjnych. Do potwierdzenia pozostają Windows, sprzęt, uprawnienia źródeł, iOS i niezależna weryfikacja finansowa. Nie uruchomiono produkcji.
 
-[Jedna procedura właściciela](OWNER_ACTIONS.md) · [Raport](FINAL_IMPLEMENTATION_REPORT.md) · [Kontrakty](API_CONTRACTS.md) · [Metody](FINANCIAL_METHODOLOGY.md) · [Walidacja](MODEL_VALIDATION_REPORT.md) · [Jakość](DATA_QUALITY_REPORT.md) · [Bezpieczeństwo](SECURITY_AUDIT.md)
+[Jedna procedura właściciela](OWNER_ACTIONS.md) · [Raport](ENGINEERING_COMPLETION_REPORT.md) · [Kontrakty](API_CONTRACTS.md) · [Metody](FINANCIAL_METHODOLOGY.md) · [Walidacja](MODEL_VALIDATION_REPORT.md) · [Jakość](DATA_QUALITY_REPORT.md) · [Bezpieczeństwo](SECURITY_AUDIT.md)
 
 END-TO-END VERIFIED poniżej dotyczy wyłącznie kontrolowanego scenariusza przeglądarka → FastAPI → baza. Połączenia płatne i generację AI zastępowały kontrolowane odpowiedzi. Nie nadano LIVE DATA VERIFIED ani FINANCIALLY VALIDATED na podstawie tych prób.
 
@@ -34,7 +34,7 @@ END-TO-END VERIFIED poniżej dotyczy wyłącznie kontrolowanego scenariusza prze
 
 ## Dalsze prace programistyczne
 
-1. Zweryfikować pełny obieg publikacji i opóźnień na rzeczywistych odpowiedziach oraz obsługę zmian notowań między giełdami. Automatyczny kalendarz wyników i pełny import zdarzeń korporacyjnych mają status NOT STARTED w ścieżce USD.
+1. Zweryfikować pełny obieg publikacji i opóźnień na rzeczywistych odpowiedziach oraz obsługę zmian notowań między giełdami. Kalendarz, dywidendy i splity EODHD mają testy kontrolowane. Wymagają uzgodnienia z brokerem. Brakuje automatycznej obsługi złożonych reorganizacji.
 2. Rozszerzyć testy na archiwalnych wersjach danych. Ocenić wpływ przeżywalności, nakładania okresów i wielokrotnych eksperymentów. Automatyczna ocena dryfu i promocja modelu pozostają poza obecną wersją.
-3. Dokończyć typowanie odpowiedzi starszych tras, filtrowanie historii po uprawnieniach przed ewentualną wersją wieloosobową oraz odporne kolejkowanie niedostarczonych powiadomień. Przetestować zachowanie urządzenia po wygaśnięciu subskrypcji.
-4. Uzupełnić analizę wieloczynnikową i płynności po uzyskaniu pokrycia danych. Nie wyprowadzać przyczynowości ze współzmienności ani globalnych wniosków z próby portfela.
+3. Dokończyć typowanie odpowiedzi starszych tras, filtrowanie historii po uprawnieniach przed ewentualną wersją wieloosobową oraz pomiary dostarczalności po ponowieniach. Przetestować zachowanie urządzenia po wygaśnięciu subskrypcji.
+4. Rozszerzyć PCA o czynniki ekonomiczne, a medianę obrotu o spread i głębokość po uzyskaniu pokrycia danych. Nie wyprowadzać przyczynowości ze współzmienności ani globalnych wniosków z próby portfela.

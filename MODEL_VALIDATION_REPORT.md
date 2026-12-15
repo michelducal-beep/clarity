@@ -4,7 +4,7 @@
 
 ## Sprawdzone
 
-Pełny pytest w backend uruchamia również testy w katalogu głównym backend. GitHub Actions wywołuje węższy zestaw backend/tests. Lokalnie 147 zaliczonych, dwie przestrogi zgodności środowiska. TypeScript, kompilacja, 20 testów Node, Ruff w konfiguracji CI i Chromium oraz WebKit na 320, 390, 430 i 1440 px zakończyły się powodzeniem.
+Pełny pytest w backend uruchamia również testy w katalogu głównym backend. GitHub Actions od 45313ca również uruchamia pełny zestaw. Lokalnie 156 zaliczonych, dwie przestrogi zgodności środowiska. TypeScript, kompilacja, 21 testów Node, Ruff w konfiguracji CI i Chromium oraz WebKit na 320, 390, 430 i 1440 px zakończyły się powodzeniem.
 
 - Testy sprawdzają m.in. rozliczenie częściowej sprzedaży po splicie i scaleniu, zerowe przepływy, brak notowań, ponowienie zapisu oraz ochronę starego symbolu.
 - Weryfikacja obejmuje referencyjne obliczenia VaR, Sharpe, Sortino, sumę wkładów, zgodność bety i korelacji dla identycznych zwrotów, zmianę ekspozycji i ten sam dzień stresu przed i po. Stałe szeregi lub zbyt małe próby mogą nie dać wyniku.
@@ -18,11 +18,11 @@ Linux, Python 3.12, stały generator danych, jeden wątek OpenBLAS, skrypt tests
 
 | Aktywa | Mediana | p95 |
 |---|---:|---:|
-| 10 | 218 ms | 231 ms |
-| 50 | 528 ms | 666 ms |
-| 100 | 1049 ms | 1098 ms |
+| 10 | 202 ms | 219 ms |
+| 50 | 616 ms | 739 ms |
+| 100 | 1305 ms | 1505 ms |
 
-100 aktywów jest próbą obciążeniową funkcji. Publiczny zakres analizy prywatnego API pozostaje do 50. Pomiary nie obejmują dostawców ani generacji AI. Osobna próba stresu 1825 cen trwała 801 ms. Zapis 10 000 i 100 000 małych rekordów wiadomości SQLite trwał odpowiednio 138 i 1172 ms. Odczyt ostatnich 100 rekordów z rozgrzanej bazy zajął 0,9 i 0,5 ms. Są to pojedyncze pomiary zapisu i odczytu, bez klasyfikacji tekstów. Nie należy interpretować różnicy jako przyspieszenia większej bazy.
+100 aktywów jest próbą obciążeniową funkcji. Publiczny zakres analizy prywatnego API pozostaje do 50. Pomiary nie obejmują dostawców ani generacji AI. Osobna próba stresu 1825 cen trwała 1390 ms. Zapis 10 000 i 100 000 małych rekordów wiadomości SQLite trwał odpowiednio 188 i 2182 ms. Odczyt ostatnich 100 rekordów z rozgrzanej bazy zajął 2,6 i 0,7 ms. Są to pojedyncze pomiary zapisu i odczytu, bez klasyfikacji tekstów. Nie należy interpretować różnicy jako przyspieszenia większej bazy.
 
 ## Procedura walidacji finansowej
 

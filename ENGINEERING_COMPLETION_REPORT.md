@@ -1,0 +1,52 @@
+# Clarity 1.0 · checkpoint 15 grudnia 2026
+
+**Gotowy do prób integracyjnych. Pełny odbiór pozostaje BLOCKED.** Rozpoczęto od 52d8eff na develop, 147 testów Pythona i 20 JS. Start prowadził do demo, odwołania do API zakładały wspólny host, a księga USD nie obsługiwała korekt. Wcześniejszy zakres znajduje się w [raporcie poprzedniego etapu](FINAL_IMPLEMENTATION_REPORT.md).
+
+## Zmiany na develop
+
+| Commit | Moduły i decyzje |
+|---|---|
+| 2a9a7e0 | app.tsx, Live.tsx, services.js, main, boundary, vercel.json. Domyślna księga USD, osobne demo, test wersji bez sekretu, ograniczenie origin i CSP. live_book i live odtwarzają zależne transakcje pod blokadą. |
+| 246191c | live_nav, actions, nightly i Live. Wycena rzeczywistych historycznych ilości, jawne braki cen, rozdzielenie informacji emitenta od operacji na rachunku. |
+| 45313ca | live_features, push, live, connections, cloud_status, live_doctor, konfiguracja, CI i testy. PCA, stabilność, stres, obrót, symulowana zmiana ekspozycji, diagnostyka modeli i wznowienia wysyłki. |
+| 0af09cb | store, push, live, live_book, live_nav, live_features, app i Live. Atomowy zapis skrzynki i kolejki, kontrola poprzednich wersji, kurs FX z dnia wyceny, obsługa powrotu sieci i 50 formularzy na stronę. |
+| Dokumentacja | Niniejszy raport, README, TASK_STATUS, macierz gotowości, poprzedni raport, procedura odbioru, umowy API, metodologia, walidacja, jakość i bezpieczeństwo. |
+
+[Porównanie zmian kodu](https://github.com/michelducal-beep/clarity/compare/52d8eff...0af09cb) · [CI kodu zakończone sukcesem](https://github.com/michelducal-beep/clarity/actions/runs/49539087666)
+
+## Dowody
+
+- Python 156 zaliczonych, dwie przestrogi środowiska. Node 21 zaliczonych. TypeScript, build i Ruff w zakresie CI przeszły. Testy obejmują awarię pomiędzy zapisami, odrzucenie sprzecznych korekt, ilość 10⁻¹², kursy FX, split, dywidendę i brak ceny.
+- Po usunięciu podwójnego potwierdzenia dialogu w tests/browser.py zaliczono po osiem kombinacji na SQLite i PostgreSQL. Chromium i WebKit, szerokości 320, 390, 430 i 1440. Test logowania i zdarzeń offline/online na 320, korekta i dziennik na 390. tests/layout.py sprawdził 96 widoków demo. Ten zakres nie obejmuje każdej kombinacji pól ani fizycznego telefonu.
+- Vercel potwierdził READY dla 0af09cb na aliasie develop. Nie zmieniano main ani produkcji. Nie zakupiono usług.
+- tests/load_suite.py, pięć powtórzeń, mediana i p95 w ms dla 10 aktywów 202/219, dla 50 aktywów 616/739, dla 100 aktywów 1305/1505. 1825 cen w teście stresu zajęło 1390 ms. Zapis 100 tys. rekordów SQLite trwał 2182 ms. Utrzymano limit 50 ze względu na brak pomiaru kosztu i opóźnień dostawców przy 100.
+
+## Kryteria końcowe
+
+Status dotyczy wskazanego zakresu. Dla każdej pozycji LIVE DATA VERIFIED, FINANCIALLY VALIDATED i OWNER ACCEPTANCE PASSED pozostają niepotwierdzone. Szczegóły wcześniejszych funkcji zawiera [macierz](CLARITY_1_0_READINESS.md).
+
+| Kryteria | Najwyższy potwierdzony etap | Zakres i ograniczenia |
+|---|---|---|
+| 1–2 produkt | BLOCKED | Działa wspólna ścieżka prywatna. Pozostałe rozszerzenia opisano poniżej. |
+| 3–5 Live i demo | END-TO-END VERIFIED | Start, rozdzielenie ksiąg, kontrolowane odpowiedzi w testach. |
+| 6–8 formularze, wykresy i błędy | AUTOMATED TESTS PASSED | Kluczowe ścieżki, brak pełnego przeglądu wszystkich stanów. |
+| 9 księga | END-TO-END VERIFIED | Zakup, korekta i historia zmian. Anulowanie i historyczny NAV przetestowano na poziomie kodu. |
+| 10–11 ryzyko, analiza zakupu | AUTOMATED TESTS PASSED | Porównanie przed i po, lokalny przesiew. Brak pełnego modelu makro i głębokości rynku. |
+| 12–13 wiadomości i wpływ | END-TO-END VERIFIED | Kontrolowane wiadomości i ekspozycja. Brak potwierdzenia kompletności strumienia. |
+| 14–16 strach, historia i scenariusze | AUTOMATED TESTS PASSED | Wskaźniki cenowe, analogie i warunki. Brak skalibrowanych prognoz. |
+| 17–18 wiedza i cechy | AUTOMATED TESTS PASSED | Archiwum, import i rewizje. Brak pełnej historii publikacji. |
+| 19–21 AI i koszty | AUTOMATED TESTS PASSED | Kontekst, walidacja i limity. Bez generacji na sprzęcie właściciela. |
+| 22–24 zadania i alerty | AUTOMATED TESTS PASSED | Jeden proces, ponowienia głównej księgi, możliwe powtórzenie po utracie potwierdzenia. |
+| 25–26 kopie i migracje | INTEGRATION VERIFIED | Testowe bazy oraz odtworzenie w CI. |
+| 27 Windows | IMPLEMENTED | Brak natywnego odbioru. |
+| 28 PWA | END-TO-END VERIFIED | Kontrolowany test przeglądarkowy. |
+| 29 Vercel | INTEGRATION VERIFIED | Build podglądu. Połączenie z rzeczywistym tailnetem pozostaje otwarte. |
+| 30–31 regresja i bezpieczeństwo | AUTOMATED TESTS PASSED | CI, kontrola dostępu i audyt zależności w zakresie workflow. Brak audytu instalacji. |
+| 32–34 dokumentacja i dług | IMPLEMENTED | Przegląd źródeł i jawny wykaz braków. |
+
+## Kontynuacja
+
+1. Prace programistyczne pozostające po tym etapie obejmują uzgadnianie przejęć i wydzieleń z brokerem, automatyczne gromadzenie datowanych analogii, przeniesienie pozostałych wykresów badawczych do USD, poszerzenie miar sentymentu oraz testy wszystkich formularzy. Przechowywanie zdarzenia nie potwierdza uprawnienia do wypłaty. Nie generować transakcji z samego komunikatu.
+2. Rzeczywiste dane są potrzebne do potwierdzenia walut notowań, opóźnień, korekt cen, dat publikacji i jakości dopasowania wiadomości. Uzgodnić NAV z niezależnym wyciągiem.
+3. Niezależna walidacja powinna zbadać dobór próby, przeżywalność, błędy wielokrotnych porównań, koszty wykonania i stabilność progów poza próbą. [Metodologia](FINANCIAL_METHODOLOGY.md).
+4. [Jeden proces odbioru właściciela](OWNER_ACTIONS.md) obejmuje Windows, klucze lokalne, Ollama, sieć prywatną, notowania, diagnostykę i iPhone. Wyłączony komputer nie obsłuży prywatnego API, zadań ani lokalnego modelu.

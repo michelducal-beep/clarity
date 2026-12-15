@@ -33,3 +33,17 @@ Pola asset_path i excess_path powstają od 10 kompletnych ścieżek. Oś X oznac
 ## Integracja widoku
 
 W `src/Live.tsx` pozostawiono obliczenia ilościowe po stronie API. Demo w `src/app.tsx` nadal korzysta z osobnego katalogu, przykładów i symulacji. Wskaźniki w demo nie powinny być przepinane na księgę USD bez zmiany kontraktu. Po błędzie sprawdź status i czas ostatniej obserwacji. Pojedynczy token nie jest mechanizmem separacji właścicieli.
+
+## Rozszerzenia Live USD v1
+
+| Trasa | Kontrakt |
+|---|---|
+| GET /health | Publiczna odpowiedź status ok, api_version 1. Bez dostawców i danych księgi. |
+| POST /live/corrections | before jako oryginalny Trade, replacement jako pełny Trade o tej samej tożsamości albo null dla anulowania, reason od 3 do 250 znaków. Konflikt 409 wymaga ponownego odczytu. Błąd odtworzenia 422 wycofuje zmianę. |
+| GET /live/journal | current i previous po maksymalnie limit rekordów, domyślnie po 50, najwyżej 250. Czas przy previous oznacza zastąpienie. |
+| POST /live/history | points z at, value, net, profit, twr w procentach albo null. missing liczy dni bez kompletu cen, unavailable obejmuje też źródła archiwalne. |
+| POST /live/actions?asset_id=… | items do ręcznego uzgodnienia, missing wymienia nieodświeżone rodzaje. Daty ISO i observed. Brak zapisu transakcji. |
+| POST /live/risk | screen korzysta z lokalnej historii. Nowe metrics.factor_risk, half_volatility i stress_correlations. Źródła zawierają median_turnover_usd. |
+| GET /integrations oraz POST /integrations/test/{name} | Ostatni test w procesie serwera i test na żądanie. Claude i Ollama zwracają dostępność modelu, bez generowania odpowiedzi. |
+
+Wszystkie powyższe prywatne trasy wymagają Bearer. Księga domyślna to main. Zmiana zapisów tworzy nową przestrzeń dla chwilowych wycen, a historię dzienną oblicza się ponownie. Wcześniejsze wyceny pozostają w archiwum.
