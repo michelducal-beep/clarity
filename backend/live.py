@@ -22,6 +22,7 @@ import usage
 import spending
 import push
 import nightly
+import factory
 import comparisons
 import listings
 
@@ -189,6 +190,7 @@ async def retry_push():
 
 @asynccontextmanager
 async def lifespan(app):
+    builder=asyncio.create_task(factory.worker())
     try:
         minutes = int(os.getenv("LIVE_REFRESH_MINUTES", "0"))
         cap = int(os.getenv("LIVE_MAX_ASSETS", "0"))
@@ -205,6 +207,8 @@ async def lifespan(app):
     try:
         yield
     finally:
+        builder.cancel()
+        await asyncio.gather(builder,return_exceptions=True)
         if delivery:
             delivery.cancel()
             await asyncio.gather(delivery, return_exceptions=True)

@@ -285,6 +285,8 @@ app.include_router(intelligence_router)
 from live import router as live_router
 
 app.include_router(live_router)
+from factory import router as factory_router
+app.include_router(factory_router)
 from push import router as push_router
 
 app.include_router(push_router)

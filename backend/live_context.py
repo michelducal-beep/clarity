@@ -334,6 +334,9 @@ def _context(uid, weights, registry):
         <= datetime.fromisoformat(row["published"])
     }
     history = _history(row, keys)
+    from factory import context as card_context
+
+    known_cards = card_context(keys, datetime.fromisoformat(row["published"]))
     analogues = {
         k: {h: v["ids"] for h, v in history[k].items() if v.get("ids")} for k in keys
     }
@@ -372,6 +375,7 @@ def _context(uid, weights, registry):
         },
         portfolio_exposure=event["exposure"],
         historical_data=history,
+        asset_cards=known_cards,
         observed_reactions=observed.summarize(row, keys),
         current_macro=regimes.panel(),
         current_snapshot=next(

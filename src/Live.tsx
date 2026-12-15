@@ -1,3 +1,4 @@
+import { Factory } from "./Factory";
 import { useEffect, useRef, useState } from "react";
 import {
   api,
@@ -887,6 +888,7 @@ export function Live({ version }: { version: React.ReactNode }) {
               </p>
               <p>Wycena księgi · {date(book.as_of)}</p>
               <Diagnostics run={run} />
+              <Factory run={run} />
               <button
                 onClick={() => {
                   location.reload();

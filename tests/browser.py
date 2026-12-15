@@ -43,6 +43,12 @@ def check(engine, width):
         page.get_by_label("Token Clarity").fill(os.environ["CLARITY_TOKEN"])
         page.get_by_text("Otwórz portfel USD").click()
         page.get_by_text("API v1 ·",exact=False).wait_for()
+        page.get_by_text("API v1 ·",exact=False).click()
+        page.get_by_text("Centrum wiedzy",exact=True).click()
+        page.get_by_text("Odśwież raport",exact=True).click()
+        page.get_by_text("Waliduj modele",exact=True).wait_for()
+        page.get_by_text("Sprawdź zakres bez pobierania",exact=True).click()
+        page.get_by_text("Zatwierdź zakres i uruchom",exact=True).wait_for()
         assert os.environ["CLARITY_TOKEN"] not in page.url
         page.evaluate("window.dispatchEvent(new Event('offline'))")
         page.get_by_text("Offline ·",exact=False).wait_for()

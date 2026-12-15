@@ -1,6 +1,9 @@
 """GET gateway for explicitly configured market sources. No credentials in diagnostics."""
 
 import asyncio
+from contextvars import ContextVar
+
+factory_charge = ContextVar("factory_charge", default=None)
 import usage
 import hashlib
 import json
@@ -81,6 +84,8 @@ async def fetch(url, params, headers=None, raw=False):
         ):
             for delay in (0.5, 1, None):
                 charge(name)
+                if factory_charge.get():
+                    factory_charge.get()()
                 try:
                     await asyncio.to_thread(usage.charge, name)
                 except usage.BudgetExceeded:
@@ -101,7 +106,14 @@ async def fetch(url, params, headers=None, raw=False):
                         if code == 200:
                             data = bytearray()
                             async for chunk in res.aiter_bytes():
-                                if len(data) + len(chunk) > (24_000_000 if parsed.netloc == "data.sec.gov" and parsed.path.startswith("/api/xbrl/companyfacts/") else 8_000_000):
+                                if len(data) + len(chunk) > (
+                                    24_000_000
+                                    if parsed.netloc == "data.sec.gov"
+                                    and parsed.path.startswith(
+                                        "/api/xbrl/companyfacts/"
+                                    )
+                                    else 8_000_000
+                                ):
                                     raise ValueError()
                                 data.extend(chunk)
                             value = bytes(data) if raw else json.loads(data)
