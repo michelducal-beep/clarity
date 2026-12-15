@@ -9,3 +9,6 @@
 | Symulacja zakupu | Symulator albo szczegóły aktywa |
 | Archiwum i kontekst | Wpływ oraz Clarity AI |
 | Badania i funkcje syntetyczne | Demo → Analiza. Pełne przeniesienie do USD pozostaje otwarte |
+| Badanie odporności | Symulator → Future Lab |
+| Rozmowa z lokalnym modelem | Clarity AI → Zapytaj o portfel |
+| Korelacje i ekspozycje | Portfel → Analiza portfela → Korelacje albo Dywersyfikacja |

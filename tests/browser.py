@@ -230,7 +230,8 @@ def check(engine, width):
             has("Operacja zapisana")
             click("Odśwież ceny z API")
             has("Historia wycen USD")
-            has("$250.00" if previous=="$0.00" else "$500.00")
+            previous_value = "$250.00" if previous=="$0.00" else "$500.00"
+            has(previous_value)
             page.get_by_text("Operacje ·",exact=False).first.click()
             page.get_by_text("Korekta lub anulowanie").first.click()
             page.locator('.live [name="reason"]').first.fill("Test korekty")
@@ -252,6 +253,12 @@ def check(engine, width):
             has("pokrycie 0.00%")
             click("Pobierz historię i oblicz")
             has("119 wspólnych zwrotów")
+            click("Korelacje")
+            has("Do porównania korelacji")
+            click("Dywersyfikacja")
+            has("Efektywna liczba pozycji")
+            click("Ryzyko")
+            has("Ryzyko historyczne")
             click("Aktywa")
             page.get_by_role('textbox',name='Instrument',exact=True).fill("BTC")
             click("Znajdź instrument")
@@ -260,8 +267,16 @@ def check(engine, width):
             click("Porównaj przed i po · bez zapisu")
             has("119 wspólnych zwrotów")
             has("Ekspozycja po symulacji")
+            has("Zmiana po symulacji")
+            assert page.locator(".difference").count() >= 3
             click("Symulator")
             has("Zmień aktywo")
+            click("Future Lab ›")
+            has("Historyczne wyniki")
+            page.get_by_label("Zmiana ceny pozycji").fill("-100")
+            expect(page.locator(".lab .wealth")).to_have_text("$0.00")
+            click("Wyzeruj zmiany")
+            expect(page.locator(".lab .wealth")).to_have_text(previous_value)
             assert not page.locator('[name="quantity"]').count()
             click("Wpływ")
             page.get_by_text("Odśwież źródło",exact=True).click()
@@ -278,6 +293,24 @@ def check(engine, width):
                 if os.getenv("CLARITY_SHOTS"):
                     page.screenshot(path=str(folder / f"{engine.name}-live-{title}.png"))
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            click("Clarity AI")
+            import portfolio_chat
+
+            async def answer(model, prompt, payload, schema):
+                assert "NVDA" in payload["facts"]["wagi"]
+                assert "historia" in payload["facts"]
+                return '{"answer":"Test kontekstu NVDA","sources":["wagi","historia"]}'
+
+            with patch.dict(os.environ, {"OLLAMA_MODEL":"fixture"}), patch.object(
+                    portfolio_chat.providers,"local_completion",answer):
+                page.get_by_label("Zapytaj o portfel").fill("Co dominuje?")
+                click("Zapytaj Clarity AI")
+                has("Test kontekstu NVDA")
+                click("Start")
+                click("Clarity AI")
+                has("Test kontekstu NVDA")
+                click("Wyczyść rozmowę")
+                expect(page.locator("body")).not_to_contain_text("Test kontekstu NVDA")
             click("Alerty")
             page.get_by_text("Zużycie API i limity", exact=True).click()
             click("Sprawdź liczniki")

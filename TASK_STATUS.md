@@ -4,6 +4,10 @@
 
 Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Tryb demonstracyjny na stronie startowej zachowuje dotychczasowe dane. Oba tryby używają osobnych ksiąg.
 
+## Analiza i rozmowa z portfelem
+
+Backend 141410e i kolejne zmiany interfejsu opisano w [instrukcji odbioru](docs/PORTFOLIO_INSIGHTS.md). Wyniki 185 testów Python i 22 Node dotyczą środowiska kontrolowanego. Pozostaje odbiór lokalnego modelu, dostawców oraz urządzeń właściciela. Zakres otwarty opisuje raport produktu.
+
 ## Nowy interfejs USD
 
 Zacznij od [raportu produktu](docs/FINAL_PRODUCT_STATUS.md). Główny adres otwiera logowanie. Test syntetyczny jest dostępny przez #home. Sprawdź najnowszy przebieg Actions na develop oraz pliki Clarity-QA. Poprzednie liczby i opisy poniżej dotyczą wcześniejszych wersji.

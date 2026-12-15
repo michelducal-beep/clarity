@@ -1,3 +1,15 @@
+import {
+  Chat,
+  Breakdown,
+  MiniHistory,
+  ReactionRange,
+  Comparison,
+  FutureLab,
+  Quarter,
+  type Summary,
+  type Replay,
+  type Turn,
+} from "./Insights";
 import { Dock, Glyph, Horizon, Curve, Structure } from "./Clarity";
 import { Factory } from "./Factory";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +42,8 @@ type Quote = {
   error?: string;
 };
 type Holding = {
+  name?: string;
+  ticker?: string;
   asset_id: string;
   quantity: number;
   cost_usd: number;
@@ -37,7 +51,7 @@ type Holding = {
   value_usd: number | null;
   unrealized_usd: number | null;
 };
-type Book = {
+export type Book = {
   revision: string;
   as_of: string;
   total_usd: number | null;
@@ -70,6 +84,7 @@ type Book = {
   }[];
 };
 type Metric = {
+  exposures?: Record<string, Record<string, number>>;
   fear: { score: number | null; components: Record<string, number | null> };
   factor_risk: number[];
   half_volatility: number[];
@@ -100,7 +115,10 @@ type Metric = {
   contributions: number[] | null;
   correlation: (number | null)[][];
 };
-type Report = {
+export type Report = {
+  amount_usd?: number;
+  funding?: string;
+  replay?: Replay;
   pressure?: {
     status: string;
     score: number | null;
@@ -148,13 +166,18 @@ type Report = {
   >;
   individual: Record<
     string,
-    { volatility: number; drawdown: number; stress_score: number | null }
+    {
+      recent_index?: number[];
+      volatility: number;
+      drawdown: number;
+      stress_score: number | null;
+    }
   >;
   after?: { metrics: Metric };
   sensitivity?: { leader: string; shift: number; metrics: Metric };
   proposed?: Record<string, number>;
 };
-type Item = {
+export type Item = {
   importance?: number | null;
   category: string;
   id: string;
@@ -387,31 +410,52 @@ type Macro = {
   >;
 };
 
-function Gauge({ value }: { value: number | null }) {
+function Gauge({
+  value,
+  metrics,
+}: {
+  value: number | null;
+  metrics?: Summary["metrics"];
+}) {
   return (
     <article>
       <b>Clarity Diversification Score</b>
-      <svg
-        viewBox="0 0 220 119"
-        className="meter"
-        role="img"
-        aria-label={"Dywersyfikacja " + score(value)}
-      >
-        {["#1b334d", "#06dfaa"].map((c, i) => (
-          <path
-            key={c}
-            d="M18 105 A92 92 0 0 1 202 105"
-            fill="none"
-            stroke={c}
-            strokeWidth="17"
-            pathLength="100"
-            strokeDasharray={i ? (value ?? 0) + " 100" : undefined}
-          />
-        ))}
-        <text x="110" y="95" textAnchor="middle" fill="white" fontSize="22">
-          {score(value)} / 100
-        </text>
-      </svg>
+      <div className={metrics ? "factorGauge" : ""}>
+        <svg
+          viewBox="0 0 220 119"
+          className="meter"
+          role="img"
+          aria-label={"Dywersyfikacja " + score(value)}
+        >
+          {["#1b334d", "#06dfaa"].map((c, i) => (
+            <path
+              key={c}
+              d="M18 105 A92 92 0 0 1 202 105"
+              fill="none"
+              stroke={c}
+              strokeWidth="17"
+              pathLength="100"
+              strokeDasharray={i ? (value ?? 0) + " 100" : undefined}
+            />
+          ))}
+          <text x="110" y="95" textAnchor="middle" fill="white" fontSize="22">
+            {score(value)} / 100
+          </text>
+        </svg>
+        {metrics && (
+          <div>
+            <small>
+              Koncentracja HHI <b>{metrics.capital_hhi.toFixed(3)}</b>
+            </small>
+            <small>
+              Zmienność <b>{pct(metrics.volatility)}</b>
+            </small>
+            <small>
+              Obsunięcie <b>{pct(metrics.drawdown)}</b>
+            </small>
+          </div>
+        )}
+      </div>
     </article>
   );
 }
@@ -696,6 +740,7 @@ const tabs = [
   "Ustawienia",
   "Optymalizacja",
   "Scenariusze",
+  "Future Lab",
 ];
 const dock = [5, 0, 3, 6, 7];
 export function Live({
@@ -706,6 +751,8 @@ export function Live({
   expired: boolean;
 }) {
   const [searchOpen, searching] = useState(false);
+  const [mode, analysis] = useState(0);
+  const [simulation, simulate] = useState<Report>();
   const [offset, page] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [connected, setConnected] = useState(false);
@@ -796,6 +843,7 @@ export function Live({
     setConnected(true);
     if (!info) setInfo(await api("status"));
     display(undefined);
+    simulate(undefined);
     feed([]);
     describe(undefined);
   }
@@ -819,6 +867,7 @@ export function Live({
           if (next.revision !== book.revision) page(0);
           setBook(next);
           display(undefined);
+          simulate(undefined);
           feed([]);
           describe(undefined);
         }
@@ -839,6 +888,7 @@ export function Live({
           say("Brak łączności. Wycena wymaga ponownego sprawdzenia.");
           setBook({ ...book, status: "stale" });
           display(undefined);
+          simulate(undefined);
           price(undefined);
         }
       }
@@ -848,6 +898,20 @@ export function Live({
       clearInterval(timer);
     };
   }, [book, busy, quote]);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [cached, setCached] = useState<{ key: string; history: Summary }>();
+  const key = book?.revision + JSON.stringify(book?.weights);
+  const summary =
+    book?.status !== "success"
+      ? undefined
+      : report?.status === "success" && !report.proposed
+        ? report
+        : cached?.key === key
+          ? cached.history
+          : undefined;
+  useEffect(() => {
+    setTurns([]);
+  }, [book?.revision]);
   const [focus, focusEvent] = useState("");
   const [archiveError, archiveFailed] = useState(false);
   useEffect(() => {
@@ -860,6 +924,13 @@ export function Live({
       try {
         const r = await api("live/news");
         if (disposed || r.revision !== book?.revision) return;
+        if (
+          r.weights &&
+          book?.status === "success" &&
+          JSON.stringify(r.weights) !== JSON.stringify(book.weights)
+        )
+          return;
+        setCached(r.history ? { key, history: r.history } : undefined);
         feed(r.items);
         archiveFailed(false);
       } catch {
@@ -876,6 +947,8 @@ export function Live({
     };
   }, [book, busy, online]);
   function navigate(i: number, event = "") {
+    if (i === 2) analysis(0);
+    if (i === 6) searching(false);
     focusEvent(event);
     go(i);
     say("");
@@ -888,7 +961,7 @@ export function Live({
     price(undefined);
     inspect(undefined);
     show(undefined);
-    display(undefined);
+    simulate(undefined);
     if (tab !== 6) go(1);
     price(await api("live/quote?asset_id=" + encodeURIComponent(id)));
   }
@@ -1070,7 +1143,13 @@ export function Live({
           <Dock
             disabled={busy}
             active={
-              tab === 10 ? 2 : [1, 2, 9].includes(tab) ? 1 : dock.indexOf(tab)
+              tab === 11
+                ? 3
+                : tab === 10
+                  ? 2
+                  : [1, 2, 9].includes(tab)
+                    ? 1
+                    : dock.indexOf(tab)
             }
             open={(i) => navigate(dock[i])}
           />
@@ -1097,25 +1176,48 @@ export function Live({
                 </article>
                 <div className="tiles">
                   <button onClick={() => navigate(2)}>
-                    Ocena portfela<strong>—</strong>
-                    <span>Profil ryzyka ›</span>
+                    Obsunięcie
+                    <strong
+                      className={summary?.metrics?.drawdown ? "adverse" : ""}
+                    >
+                      {pct(summary?.metrics?.drawdown)}
+                    </strong>
+                    <span>Maksimum ›</span>
                   </button>
-                  <button onClick={() => navigate(2)}>
+                  <button
+                    onClick={() => {
+                      navigate(2);
+                      analysis(1);
+                    }}
+                  >
                     Dywersyfikacja
                     <strong>
-                      {report?.status === "success"
-                        ? score(report.metrics?.diversification_score ?? null)
-                        : "—"}
+                      {score(summary?.metrics?.diversification_score ?? null)}
                     </strong>
                     <span>
-                      {report?.status === "success" ? "na 100" : "Oblicz ›"}
+                      {summary?.metrics?.diversification_score != null
+                        ? "na 100"
+                        : "Oblicz ›"}
                     </span>
                   </button>
                   <button onClick={() => navigate(10)}>
-                    Perspektywa kwartalna<strong>—</strong>
-                    <span>Scenariusze ›</span>
+                    Historia 90 dni
+                    <strong
+                      className={
+                        (summary?.replay?.median ?? 0) < 0 ? "adverse" : ""
+                      }
+                    >
+                      {pct(summary?.replay?.median)}
+                    </strong>
+                    <span>Mediana ›</span>
                   </button>
                 </div>
+                {summary && (
+                  <small>
+                    Stałe wagi · {summary.observations} zwrotów do{" "}
+                    {summary.as_of}
+                  </small>
+                )}
                 <h2>Kluczowe wydarzenia dla Twojego portfela</h2>
                 {news
                   .filter((x) => x.exposure != null && x.exposure > 0)
@@ -1158,6 +1260,7 @@ export function Live({
             {tab === 10 && (
               <>
                 <h2>Perspektywa kwartalna</h2>
+                <Quarter summary={summary} open={() => navigate(2)} />
                 <p>
                   Brak zweryfikowanej prognozy na 3 miesiące. Poniższe warianty
                   dotyczą wydarzeń i nie określają horyzontu ani
@@ -1187,7 +1290,7 @@ export function Live({
                 </button>
               </>
             )}
-            {[0, 1, 2, 9].includes(tab) && (
+            {[0, 1, 9].includes(tab) && (
               <div className="segments">
                 {["Przegląd", "Pozycje", "Ryzyko", "Optymalizacja"].map(
                   (t, i) => (
@@ -1252,7 +1355,9 @@ export function Live({
                 <Structure weights={book.weights} />
                 <h2>Wnioski i działania</h2>
                 <button className="actionRow" onClick={() => navigate(2)}>
-                  Analiza portfela ›
+                  <span className="analysisLink">
+                    <Glyph index={2} /> Analiza portfela ›
+                  </span>
                 </button>
                 <button className="actionRow" onClick={() => navigate(6)}>
                   Porównaj alokacje ›
@@ -1425,10 +1530,54 @@ export function Live({
                 </details>
               </>
             )}
+            {tab === 11 && (
+              <FutureLab
+                key={key}
+                book={book}
+                summary={summary}
+                navigate={navigate}
+              />
+            )}
+            {tab === 1 && book.holdings.length > 0 && (
+              <article className="positions">
+                <b>Twoje pozycje</b>
+                {book.holdings.map((h) => {
+                  const line = report?.individual?.[h.asset_id]?.recent_index;
+                  return (
+                    <button
+                      key={h.asset_id}
+                      onClick={() => run(() => pick(h.asset_id))}
+                    >
+                      <div className="row">
+                        <b>{h.ticker || h.asset_id}</b>
+                        {line && <MiniHistory values={line} />}
+                        <b>{money(h.value_usd)}</b>
+                      </div>
+                      <small>
+                        {h.name} · {h.quantity} szt. ·{" "}
+                        {pct(book.weights[h.asset_id])}
+                      </small>
+                      <small>
+                        Cena {money(book.quotes[h.asset_id]?.price_usd ?? null)}{" "}
+                        · wynik {money(h.unrealized_usd)}
+                      </small>
+                    </button>
+                  );
+                })}
+                {report?.metrics && (
+                  <small>
+                    Miniwykresy · do 21 wspólnych okresów do {report.as_of}
+                  </small>
+                )}
+              </article>
+            )}
             {(tab === 1 || tab === 6) && (
               <>
                 {tab === 6 && (
-                  <p>Sprawdź, co zmieni nowa inwestycja w Twoim portfelu.</p>
+                  <div className="labEntry">
+                    <span>Sprawdź zmianę portfela.</span>
+                    <button onClick={() => navigate(11)}>Future Lab ›</button>
+                  </div>
                 )}
                 {tab === 6 && selected && (
                   <button
@@ -1499,14 +1648,14 @@ export function Live({
                         key={"simulation-" + selected}
                         className="sim-input"
                         onChange={() => {
-                          if (report?.proposed) display(undefined);
+                          if (simulation?.proposed) simulate(undefined);
                         }}
                         onSubmit={(e) => {
                           e.preventDefault();
                           const d = new FormData(e.currentTarget);
                           run(async () => {
-                            display(undefined);
-                            display(
+                            simulate(undefined);
+                            simulate(
                               await api("live/simulate", {
                                 asset_id: selected,
                                 amount_usd: Number(d.get("amount")),
@@ -1523,10 +1672,15 @@ export function Live({
                           step="any"
                           min=".01"
                           name="amount"
+                          defaultValue={simulation?.amount_usd}
                           required
                           placeholder="Kwota USD"
                         />
-                        <select name="funding" aria-label="Finansowanie">
+                        <select
+                          name="funding"
+                          defaultValue={simulation?.funding}
+                          aria-label="Finansowanie"
+                        >
                           <option value="additional">Nowe środki</option>
                           <option value="cash">Gotówka</option>
                           <option value="rebalance">Przesunięcie</option>
@@ -1536,32 +1690,37 @@ export function Live({
                         </button>
                       </form>
                     )}
-                    {report?.proposed && (
+                    {simulation?.proposed && (
                       <>
+                        <Comparison report={simulation} />
                         <article>
                           <b>Struktura portfela</b>
                           <small>Obecnie / Po symulacji · bez gotówki</small>
-                          {Object.entries(report.proposed).map(([id, w]) => (
-                            <div key={id} className="paired">
-                              <div className="row">
-                                {id}
-                                <span>
-                                  {pct(book.weights[id] ?? 0)} → {pct(w)}
-                                </span>
+                          {Object.entries(simulation.proposed).map(
+                            ([id, w]) => (
+                              <div key={id} className="paired">
+                                <div className="row">
+                                  {id}
+                                  <span>
+                                    {pct(book.weights[id] ?? 0)} → {pct(w)}
+                                  </span>
+                                </div>
+                                <i
+                                  style={{ width: pct(book.weights[id] ?? 0) }}
+                                />
+                                <i style={{ width: pct(w) }} />
                               </div>
-                              <i
-                                style={{ width: pct(book.weights[id] ?? 0) }}
-                              />
-                              <i style={{ width: pct(w) }} />
-                            </div>
-                          ))}
+                            ),
+                          )}
                         </article>
-                        {report.after && (
+                        {simulation.after && (
                           <Gauge
-                            value={report.after.metrics.diversification_score}
+                            value={
+                              simulation.after.metrics.diversification_score
+                            }
                           />
                         )}
-                        <Analytics report={report} />
+                        <Analytics report={simulation} />
                       </>
                     )}
                     <Events
@@ -1873,17 +2032,54 @@ export function Live({
             )}
             {tab === 2 && (
               <>
-                <h2>Ryzyko portfela</h2>
-                <small>
-                  Brak zbiorczej oceny kondycji. Wynik dywersyfikacji mierzy
-                  niezależność pozycji na podstawie wag i korelacji
-                  bezwzględnych. Jeśli próba wystarcza, 30% oceny pochodzi z
-                  sesji spadkowych.
-                </small>
-                {report?.metrics && !report.proposed && (
-                  <Gauge value={report.metrics.diversification_score} />
+                <button className="analysisBack" onClick={() => navigate(0)}>
+                  ‹ Portfel
+                </button>
+                <div className="segments analysis">
+                  {["Przegląd", "Dywersyfikacja", "Ryzyko", "Korelacje"].map(
+                    (label, i) => (
+                      <button
+                        key={label}
+                        aria-pressed={i === mode}
+                        onClick={() => analysis(i)}
+                      >
+                        {label}
+                      </button>
+                    ),
+                  )}
+                </div>
+                {mode < 2 && (
+                  <>
+                    {summary?.metrics && (
+                      <Gauge
+                        value={summary.metrics.diversification_score}
+                        metrics={summary.metrics}
+                      />
+                    )}
+                    <details>
+                      <summary>Jak liczymy dywersyfikację?</summary>
+                      <small>
+                        Wynik mierzy niezależność pozycji według wag i korelacji
+                        bezwzględnych. Gdy próba wystarcza, 30% oceny pochodzi z
+                        sesji spadkowych.
+                      </small>
+                    </details>
+                    {mode === 0 && <Structure weights={book.weights} />}
+                  </>
                 )}
-                <Structure weights={book.weights} />
+                {report?.metrics && (
+                  <>
+                    <small>
+                      {labels[report.status] || report.status} · {report.as_of}
+                    </small>
+                    <Breakdown report={report} mode={mode} />
+                  </>
+                )}
+                {mode === 0 && (
+                  <button className="actionRow" onClick={() => navigate(11)}>
+                    Test odporności portfela ›
+                  </button>
+                )}
                 {!funded ? (
                   <p>
                     Potrzebne otwarte pozycje i aktualne wyceny. Odśwież ceny w
@@ -1946,10 +2142,32 @@ export function Live({
                     </>
                   )}
                 </details>
-                {report && !report.proposed && <Analytics report={report} />}
+                {report && (
+                  <>
+                    {mode === 2 || !report.metrics ? (
+                      <Analytics report={report} />
+                    ) : (
+                      <details>
+                        <summary>
+                          Pełny raport · {report.observations} wspólnych zwrotów
+                        </summary>
+                        <Analytics report={report} />
+                      </details>
+                    )}
+                  </>
+                )}
               </>
             )}
 
+            {tab === 7 && (
+              <Chat
+                book={book}
+                news={news}
+                turns={turns}
+                update={setTurns}
+                run={run}
+              />
+            )}
             {(tab === 3 || tab === 7) && (
               <>
                 {!focus && (
@@ -2158,24 +2376,7 @@ export function Live({
                                             Przebieg nadwyżki · {m.path_count}{" "}
                                             ścieżek
                                           </summary>
-                                          <Line
-                                            values={m.excess_path.median.map(
-                                              (v) => v * 100,
-                                            )}
-                                            dates={m.excess_path.median.map(
-                                              (_, i) => "D+" + i,
-                                            )}
-                                          />
-                                          <small>
-                                            Mediana różnicy skumulowanych
-                                            zwrotów w punktach procentowych.
-                                            Zakres końcowy P10–P90 ·{" "}
-                                            {m.excess_path.band_10_90
-                                              .map((series) =>
-                                                pct(series.at(-1)),
-                                              )
-                                              .join(" – ")}
-                                          </small>
+                                          <ReactionRange path={m.excess_path} />
                                         </details>
                                       )}
                                     </div>

@@ -195,3 +195,18 @@ def test_quarter_replay_excludes_large_start_gaps():
     dates = [str(d.date()) for d in days]
     selected = dates[:1] + dates[10:]
     assert lf.replay(selected, np.zeros(len(selected)))["count"] == 66
+
+
+def test_chat_snapshot_bound_to_weights_and_time(source):
+    import portfolio_chat
+
+    weights = {"A": 1.0}
+    report = run(weights)
+    assert report["individual"]["A"]["recent_index"][0] == 100
+    summary = portfolio_chat.snapshot(weights)
+    assert summary["replay"]["count"] == 69
+    assert summary["metrics"]["diversification_score"] == 0
+    assert portfolio_chat.snapshot({"B": 1.0}) is None
+    report["as_of"] = str((today - timedelta(days=6)).date())
+    lf.store.archive("live_features", {lf.portfolio_key([weights]): report})
+    assert portfolio_chat.snapshot(weights) is None

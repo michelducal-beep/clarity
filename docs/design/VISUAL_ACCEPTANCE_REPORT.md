@@ -15,7 +15,9 @@ Uruchom npm run build, następnie python tests/reference_ui.py w środowisku tes
 | A lewa | [Start](implementation/start.png) | Zachowano trzy karty i linię wartości. Ukryto zbędny suwak na małym wykresie. Ikony zastępują zdjęcia |
 | A środkowa, B lewa | [Portfel](implementation/portfolio.png) | Cztery zakładki, pierścień i interaktywny wykres. Brak etykiet osi i bety w nagłówku |
 | A prawa | [Wpływ](implementation/impact.png) | Wyróżniono parametry wydarzenia. Rozkład reakcji wymaga obserwacji. Brakuje zdjęcia |
-| B środkowa | [Analiza](implementation/analysis.png) | Wskaźnik półkolisty i pierścień. Opis metodologii zajmuje więcej miejsca |
+| B środkowa | [Analiza](implementation/analysis.png) | Wskaźnik półkolisty i pierścień. Metodologia jest rozwijana. Podzakładki rozdzielają miary i korelacje |
 | B prawa | [Symulator](implementation/simulator.png) | Zwijany wybór aktywa pozwala zobaczyć wynik na pierwszym ekranie. Poziome słupki porównują pozycje zamiast sektorów |
 
 Zestawienie prywatne z dwoma oryginalnymi planszami dostarczono właścicielowi oddzielnie.
+
+Aktualizacja obejmuje również [Future Lab](implementation/future-lab.png) i [Clarity AI](implementation/chat.png). Skrypt kontroluje odczyt wybranego okresu z pasma P10–P90.
