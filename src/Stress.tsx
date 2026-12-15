@@ -1,6 +1,6 @@
 import {useMemo,useState} from "react";
 import {catalog,market} from "./risk.js";
-import {pressure} from "./stress.js";
+import {pressure} from "./stress-utils.js";
 import "./stress.css";
 
 type Props={w:number[]};

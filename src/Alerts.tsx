@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { defaultPrefs, localNotices, mergeNotices } from "./alerts.js";
+import { defaultPrefs, localNotices, mergeNotices } from "./alerts-utils.js";
 import { stats } from "./risk.js";
 type Notice = {
   id: string;

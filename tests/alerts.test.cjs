@@ -4,7 +4,7 @@ const {
   mergeNotices,
   localNotices,
   defaultPrefs: p,
-} = require("../src/alerts.js");
+} = require("../src/alerts-utils.js");
 test("deduplicate news and preserve read flag", () => {
   const rows = [
     { id: "a", score: 40, title: "A" },

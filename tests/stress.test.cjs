@@ -1,6 +1,6 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {pressure}=require("../src/stress.js");
+const {pressure}=require("../src/stress-utils.js");
 test("pressure rejects missing history and invalid prices",()=>{
   for (const series of [Array(272).fill(0), [...Array(272).fill(0),NaN], Array(273).fill(-1.1)])
     assert.deepEqual(pressure(series),[]);
