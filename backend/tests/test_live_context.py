@@ -141,3 +141,36 @@ def test_model_failures_and_numerical_invention(feed, monkeypatch):
     )
     with pytest.raises(ValueError, match="numeric"):
         lc._validated(raw, {"event": {}, "evidence_ids": [uid]})
+
+
+def test_cache_persists_without_model_retry(feed, monkeypatch):
+    _, registry, weights = feed
+    uid = run(lc.headlines(weights, registry))["items"][0]["id"]
+    calls = []
+
+    async def cloud(payload):
+        calls.append(True)
+        return dict(
+            analysis=dict(
+                summary="Brak danych",
+                mechanisms=[],
+                missing_data=["Konsensus"],
+                evidence_ids=[uid],
+                scenarios=[
+                    dict(title=t, conditions="Jeśli zmieni się marża")
+                    for t in ("A", "B")
+                ],
+            )
+        )
+
+    monkeypatch.setattr(lc.claude_analysis, "analyze", cloud)
+    monkeypatch.setenv("CLARITY_CLOUD_AI_ENABLED", "1")
+    assert run(lc.explain(uid, weights, registry, "claude"))["analysis"]
+    lc.intelligence.cache.clear()
+    result = run(lc.explain(uid, weights, registry, "claude"))
+    assert result["cached"] and len(calls) == 1
+    with pytest.raises(ValueError):
+        lc._validated(
+            dict(result["analysis"], summary="Z pewnością nastąpi wzrost"),
+            {"event": {}, "evidence_ids": [uid]},
+        )

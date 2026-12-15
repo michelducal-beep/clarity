@@ -61,6 +61,18 @@ type Metric = {
   stress_score: number | null;
   drawdown: number;
   capital_hhi: number;
+  regime: {
+    latest: { trend: string; volatility: string; reference: number } | null;
+  };
+  concentration: Record<
+    string,
+    {
+      coverage: number;
+      largest: string | null;
+      weight: number | null;
+      test_outside: string | null;
+    }
+  >;
   var_95: number;
   es: number;
   sharpe_zero: number | null;
@@ -122,6 +134,7 @@ type Profile = {
   metrics: Record<string, { value: number; unit: string }>;
 };
 type Detail = {
+  local_summary?: string;
   status: string;
   analysis?: {
     summary: string;
@@ -352,6 +365,44 @@ function Analytics({ report: r }: { report: Report }) {
           korelacja ujemna także obniża wynik. Oceniaj go wraz ze zmiennością i
           obsunięciem.
         </p>
+      </details>
+      <details>
+        <summary>Koncentracja i warunki rynkowe</summary>
+        {m.regime.latest ? (
+          <p>
+            Trend z 60 obserwacji ·{" "}
+            {m.regime.latest.trend === "up"
+              ? "wzrostowy"
+              : m.regime.latest.trend === "down"
+                ? "spadkowy"
+                : "płaski"}
+            . Zmienność ·{" "}
+            {m.regime.latest.volatility === "high"
+              ? "wysoka"
+              : m.regime.latest.volatility === "low"
+                ? "niska"
+                : "typowa"}
+            . Próba porównawcza · {m.regime.latest.reference} okien.
+          </p>
+        ) : (
+          <small>Za mało danych o warunkach rynkowych.</small>
+        )}
+        {(["sector", "country", "currency", "kind"] as const).map(
+          (field, i) => {
+            const c = m.concentration[field];
+            return (
+              <p key={field}>
+                {["Sektor", "Kraj", "Waluta notowania", "Klasa aktywów"][i]} ·{" "}
+                {c.largest ?? "brak danych"} {pct(c.weight)}
+                <small>
+                  Pokrycie {pct(c.coverage)}{" "}
+                  {c.test_outside &&
+                    "· Ponad połowa kapitału w jednej grupie. Porównaj symulację poza tą grupą."}
+                </small>
+              </p>
+            );
+          },
+        )}
       </details>
       {r.proposed && (
         <article>
@@ -1203,7 +1254,7 @@ export function Live() {
                               [
                                 "Reakcje historyczne",
                                 "Analiza lokalna",
-                                "Rozwiń z Claude ↗",
+                                "Analiza Claude ↗",
                               ][i]
                             }
                           </button>
@@ -1212,18 +1263,25 @@ export function Live() {
                       {d && (
                         <>
                           <p>{labels[d.status] || d.status}</p>
-                          <p>{d.analysis?.summary}</p>
-                          {d.analysis?.mechanisms.map((line, i) => (
-                            <p key={i}>{line}</p>
-                          ))}
-                          {d.analysis?.scenarios.map((x) => (
-                            <p key={x.title}>
-                              <b>{x.title}</b> {x.conditions}
-                            </p>
-                          ))}
-                          {d.analysis?.missing_data.map((line, i) => (
-                            <small key={i}>{line}</small>
-                          ))}
+                          <p>{d.analysis?.summary || d.local_summary}</p>
+                          {d.analysis && (
+                            <details>
+                              <summary>
+                                Rozwiń analizę · bez nowego zapytania
+                              </summary>
+                              {d.analysis?.mechanisms.map((line, i) => (
+                                <p key={i}>{line}</p>
+                              ))}
+                              {d.analysis?.scenarios.map((x) => (
+                                <p key={x.title}>
+                                  <b>{x.title}</b> {x.conditions}
+                                </p>
+                              ))}
+                              {d.analysis?.missing_data.map((line, i) => (
+                                <small key={i}>{line}</small>
+                              ))}
+                            </details>
+                          )}
                           {!Object.keys(d.context.historical_data).length && (
                             <small>Brak danych historycznych.</small>
                           )}

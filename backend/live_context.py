@@ -427,6 +427,16 @@ def _validated(raw, evidence):
         re.I,
     ):
         raise ValueError("Unsupported claim")
+    if re.search(
+        r"\$[A-Za-z]|\b(?:buy now|sell now|will definitely|guaranteed|na sto procent|bez ryzyka|z pewnością|jedyną przyczyną|pewny zysk|prawdopodobieństwo wynosi)\b",
+        prose,
+        re.I,
+    ):
+        raise ValueError("Unsafe claim")
+    if not any(v.strip() for v in parsed["missing_data"]) and not re.search(
+        r"niepew|brak danych|nie wiadomo|nie można|ogranicz", prose, re.I
+    ):
+        raise ValueError("Uncertainty not addressed")
     return parsed
 
 
@@ -488,12 +498,21 @@ async def _cloud(ctx):
     async with intelligence.lock:
         if key in intelligence.cache:
             return dict(intelligence.cache[key], cached=True)
+        previous = store.get_record("unverified_cloud_v1", key)
+        if previous:
+            cached = previous["result"]
+            _validated(cached["analysis"], evidence)
+            return dict(cached, cached=True)
         if intelligence.attempts.get("count", 0) >= 10:
             raise HTTPException(429, "Cloud limit reached")
         intelligence.attempts["count"] = intelligence.attempts.get("count", 0) + 1
         async with asyncio.timeout(100):
             result = await claude_analysis.analyze(evidence)
         result["analysis"] = _validated(result["analysis"], evidence)
+        store.archive(
+            "unverified_cloud_v1",
+            {key: dict(result=result, at=instant().isoformat(), verified=False)},
+        )
         intelligence.cache[key] = result
         return dict(result, cached=False)
 
@@ -505,6 +524,16 @@ async def explain(uid, weights, registry, mode="context"):
     event = ctx["event"]
     response = dict(
         status="success", context=ctx, analysis=None, cached=False, mode=mode
+    )
+    exposure = event["exposure"]
+    share = (
+        "Nie ma aktualnej wyceny do obliczenia ekspozycji."
+        if exposure is None
+        else f"Powiązane aktywa stanowią {exposure:.2%} zainwestowanej części portfela."
+    )
+    response["local_summary"] = (
+        share
+        + " Powiązanie z nagłówkiem nie określa kierunku ani skali zmiany ceny. Sprawdź źródło i warunki scenariuszy."
     )
     if mode == "context":
         return response
