@@ -141,6 +141,36 @@ async def smoke(app, probe):
         }
 
 
+async def serve(server):
+    stop = ROOT / ".venv" / "stop-request"
+    stop.unlink(missing_ok=True)
+
+    async def watch():
+        while not stop.exists():
+            await asyncio.sleep(0.5)
+        stop.unlink(missing_ok=True)
+        server.should_exit = True
+
+    watcher = asyncio.create_task(watch())
+    try:
+        await server.serve()
+    finally:
+        watcher.cancel()
+        await asyncio.gather(watcher, return_exceptions=True)
+
+
+def maintenance(args):
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT / "backend" / ".env")
+    sys.path.insert(0, str(ROOT / "backend"))
+    import recovery
+
+    result = recovery.backup() if args.backup else recovery.restore(args.restore)
+    print("OK", result)
+    return 0
+
+
 async def launch(args):
     os.chdir(ROOT)
     report = {"utc": datetime.now(timezone.utc).isoformat(), "probe": args.probe}
@@ -154,6 +184,16 @@ async def launch(args):
         from main import app
         import store
 
+        import recovery
+
+        stage = "backup"
+        if (
+            not os.getenv("DATABASE_URL")
+            and recovery.source().is_file()
+            and recovery.source().stat().st_size
+        ):
+            recovery.backup(True)
+            report["sqlite_backup"] = "verified"
         stage = "schema"
         with store.database() as sql:
             version = sql("SELECT MAX(version) FROM clarity_schema").fetchone()[0]
@@ -177,11 +217,21 @@ async def launch(args):
     if not args.check_only:
         import uvicorn
 
-        print("Clarity http://127.0.0.1:8000  |  Ctrl+C", flush=True)
+        print("Clarity http://127.0.0.1:8000/#live  |  Ctrl+C", flush=True)
         config = uvicorn.Config(
             app, host="127.0.0.1", port=8000, access_log=False, log_level="warning"
         )
-        await uvicorn.Server(config).serve()
+        task = (
+            asyncio.create_task(recovery.automatic())
+            if not os.getenv("DATABASE_URL")
+            else None
+        )
+        try:
+            await serve(uvicorn.Server(config))
+        finally:
+            if task:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
     return 0
 
 
@@ -195,6 +245,14 @@ if __name__ == "__main__":
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--refresh", action="store_true")
     try:
-        sys.exit(asyncio.run(launch(parser.parse_args())))
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument("--backup", action="store_true")
+        mode.add_argument("--restore", type=Path)
+        args = parser.parse_args()
+        sys.exit(
+            maintenance(args)
+            if args.backup or args.restore
+            else asyncio.run(launch(args))
+        )
     except Exception:
         sys.exit("Local setup failed. See docs/live-setup.md.")

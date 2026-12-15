@@ -21,6 +21,7 @@ import transport
 import usage
 import spending
 import push
+import nightly
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -132,12 +133,25 @@ async def scheduled(minutes, cap):
             if 0 < count <= cap:
                 report = await dashboard("main", True)
                 status = report["status"]
-                if status == "success" and preferences("main").enabled:
-                    news = await live_context.headlines(
-                        report["weights"], market.registry()
+                enabled = preferences("main").enabled
+                items = []
+                if status == "success":
+                    registry = market.registry()
+                    if enabled:
+                        news = await live_context.headlines(report["weights"], registry)
+                        items.extend(news["items"])
+                    items.extend(await nightly.close_jobs(report["weights"], registry))
+                elif enabled:
+                    items.append(
+                        nightly.alert(
+                            "stale",
+                            "Niepełna lub nieaktualna wycena. Sprawdź źródła.",
+                            {},
+                            market.now().isoformat(),
+                        )
                     )
-                    if notify("main", news["items"]):
-                        await push.dispatch("main")
+                if enabled and notify("main", items):
+                    await push.dispatch("main")
             else:
                 status = "empty" if not count else "over_limit"
             store.archive(
@@ -452,4 +466,12 @@ def snapshots(limit: int = Query(default=10, ge=1, le=50)):
         version=1,
         scope="shared_private_workspace",
         items=store.records("financial_snapshot_v1", limit=limit),
+    )
+
+
+@router.get("/jobs")
+def job_history():
+    return dict(
+        schedule=store.get_record("live_schedule", "main"),
+        items=store.records(nightly.JOBS, limit=100),
     )

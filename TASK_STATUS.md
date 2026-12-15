@@ -53,3 +53,5 @@ AUTOMATED TESTS PASSED · rozszerzenia ryzyka, reżimu, symulacji i splitów. 13
 AUTOMATED TESTS PASSED · FRED, wersjonowane migawki, import 10 i 60 sesji, reakcje oraz eksperymenty. 138 testów Python.
 
 AUTOMATED TESTS PASSED · podpis VAPID, rejestracja i usuwanie subskrypcji na odpowiedź 410, rezerwacja kosztów Claude. 140 Python i 20 Node. Fizyczne doręczenie oraz rzeczywista faktura wymagają odbioru.
+
+AUTOMATED TESTS PASSED · 142 testy Python. Odtworzenie do nowej bazy SQLite, retencja siedmiu kopii automatycznych, wznowienie procesów UTC i benchmarki. Natywne uruchomienie PowerShell pozostaje do sprawdzenia.

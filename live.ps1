@@ -1,10 +1,25 @@
 [CmdletBinding()]
-param([switch]$CheckOnly, [switch]$Probe, [switch]$Refresh)
+param([switch]$CheckOnly, [switch]$Probe, [switch]$Refresh,
+      [ValidateSet('Start','Stop','Check','Probe','Update','Backup','Restore','Diagnostics')]
+      [string]$Mode='Start', [string]$Source)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    if (-not (Get-Command node.exe -ErrorAction SilentlyContinue) -or
-        -not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+    if ($Mode -eq 'Stop') {
+        if (Test-Path .venv) { New-Item -ItemType File -Path .venv/stop-request -Force | Out-Null }
+        Write-Host 'Stop requested for this local Clarity instance.'
+        return
+    }
+    if ($Mode -eq 'Update') {
+        if ((git branch --show-current) -ne 'develop') { throw 'Switch to develop first.' }
+        git pull --ff-only origin develop
+        if ($LASTEXITCODE -ne 0) { throw 'Update failed. Local files preserved.' }
+        $Refresh=$true
+    }
+    if ($Mode -in 'Check','Probe','Diagnostics','Update') { $CheckOnly=$true }
+    if ($Mode -eq 'Probe') { $Probe=$true }
+    if ($Mode -notin 'Backup','Restore' -and (-not (Get-Command node.exe -ErrorAction SilentlyContinue) -or
+        -not (Get-Command npm.cmd -ErrorAction SilentlyContinue))) {
         throw 'Install Node.js 22.13+ and npm, then open a fresh PowerShell window.'
     }
     $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
@@ -26,12 +41,19 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'pip failed. Check package index access and Python 3.12.' }
         Set-Content -Path $marker -Value $hash -Encoding ascii
     }
+    if ($Mode -eq 'Restore' -and -not $Source) { throw 'Supply -Source with the backup path.' }
     $options = @()
+    if ($Mode -eq 'Backup') { $options += '--backup' }
+    if ($Mode -eq 'Restore') { $options += @('--restore', $Source) }
     if ($Probe) { $options += '--probe' }
     if ($CheckOnly) { $options += '--check-only' }
     if ($Refresh) { $options += '--refresh' }
     & $python live_doctor.py @options
     if ($LASTEXITCODE -ne 0) { throw 'Clarity checks failed. See docs/live-setup.md.' }
+    if ($Mode -eq 'Probe') {
+        & $python tests/probe_market.py --probe
+        if ($LASTEXITCODE -ne 0) { throw 'Market verification incomplete.' }
+    }
 } finally {
     Pop-Location
 }
