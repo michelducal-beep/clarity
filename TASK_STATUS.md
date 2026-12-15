@@ -67,3 +67,5 @@ END-TO-END VERIFIED w środowisku testowym · [CI kodu 08a09e3](https://github.c
 Live USD otwiera się domyślnie. Dodano prywatne połączenie API v1 i korekty z kontrolą zależnych operacji. Lokalnie 149 Python i 20 JS, build poprawny.
 
 Historia dzienna USD i import zdarzeń EODHD do weryfikacji. 152 testy Python i 20 JS, build poprawny. Dane dostawców testowane na kontrolowanych odpowiedziach.
+
+Dodano analizę ekspozycji, obrotu i stabilności, diagnostykę integracji i trwałe ponowienia push. Lokalnie 154 Python i 21 JS. Powtórka E2E po usunięciu podwójnego potwierdzenia w teście.

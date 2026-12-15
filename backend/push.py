@@ -134,7 +134,41 @@ def unsubscribe(req: Subscription):
     return dict(status="removed")
 
 
-async def dispatch(book):
+_sending = set()
+
+
+async def dispatch(book, *, retry=False):
+    """One generic wakeup per active device, coalesced until delivery."""
+    if book in _sending:
+        return
+    _sending.add(book)
+    try:
+        await _deliver(book, retry)
+    finally:
+        _sending.discard(book)
+
+
+async def _deliver(book, retry):
+    kind = "push_status:" + book
+    devices = store.records("push:" + book, limit=10)
+    now = int(time.time())
+    if not retry and devices:
+        store.archive(
+            kind,
+            {
+                d["id"]: dict(
+                    status="queued",
+                    pending=True,
+                    attempts=0,
+                    at=now,
+                    due=now,
+                    expires=now + 900,
+                )
+                for d in devices
+            },
+        )
+    if not devices:
+        return
     try:
         vault = credentials()[3]
     except HTTPException:
@@ -142,29 +176,48 @@ async def dispatch(book):
     async with httpx.AsyncClient(
         timeout=6, follow_redirects=False, trust_env=False
     ) as client:
-        for record in store.records("push:" + book, limit=10):
+        for record in devices:
+            uid = record["id"]
+            job = store.get_record(kind, uid)
+            if not job or not job.get("pending") or job["due"] > now:
+                continue
+            if now >= job["expires"] or job["attempts"] >= 4:
+                store.archive(kind, {uid: dict(job, status="expired", pending=False)})
+                continue
+            attempt = job["attempts"] + 1
+            job.update(
+                attempts=attempt, due=now + 30 * 2 ** (attempt - 1), status="sending"
+            )
+            store.archive(kind, {uid: job})
             try:
                 url = vault.decrypt(record["endpoint"].encode()).decode()
                 audience = validate(url)
-                for attempt in range(2):
-                    response = await client.post(
-                        url,
-                        content=b"",
-                        headers={
-                            "Authorization": authorization(audience),
-                            "TTL": "900",
-                            "Urgency": "normal",
-                        },
+                response = await client.post(
+                    url,
+                    content=b"",
+                    headers={
+                        "Authorization": authorization(audience),
+                        "TTL": str(job["expires"] - now),
+                        "Urgency": "normal",
+                    },
+                )
+                code = response.status_code
+                if code in (404, 410):
+                    remove(book, uid)
+                status = str(code)
+                pending = code >= 500 or code in (408, 429)
+                if code == 429 and response.headers.get("Retry-After", "").isdigit():
+                    job["due"] = max(
+                        job["due"], now + int(response.headers["Retry-After"][:9])
                     )
-                    if response.status_code in (404, 410):
-                        remove(book, record["id"])
-                    if response.status_code < 500 or attempt:
-                        break
-                    await asyncio.sleep(0.5)
-                status = str(response.status_code)
             except (httpx.HTTPError, InvalidToken, HTTPException, ValueError):
                 status = "unavailable"
+                pending = True
             store.archive(
-                "push_status:" + book,
-                {record["id"]: dict(status=status, at=int(time.time()))},
+                kind,
+                {
+                    uid: dict(
+                        job, status=status, pending=pending and attempt < 4, at=now
+                    )
+                },
             )

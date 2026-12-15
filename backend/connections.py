@@ -19,6 +19,7 @@ fields = {
     "Marketaux": "MARKETAUX_API_KEY",
     "SEC": "SEC_USER_AGENT",
     "Ollama": "OLLAMA_MODEL",
+    "Claude": "ANTHROPIC_API_KEY",
     "FRED": "",
     "Fed": "",
     "ECB": "",
@@ -65,6 +66,14 @@ async def validate(name):
             raise ValueError()
         if payload["data"]:
             return str(payload["data"][0]["published_at"])[:35]
+    elif name == "Claude":
+        from cloud_status import claude_metadata
+
+        async with httpx.AsyncClient(timeout=6, trust_env=False) as client:
+            result = await claude_metadata(client)
+            record(name, metadata=result)
+            if result != "metadata_verified":
+                raise ValueError()
     elif name == "Ollama":
         async with httpx.AsyncClient(timeout=6, trust_env=False) as client:
             response = await client.get(p.model_url() + "/api/tags")
@@ -77,9 +86,11 @@ async def validate(name):
         return str((await p.fred())["date"])
     elif name == "State Street":
         from knowledge import spy
+
         return (await spy())["report_date"].isoformat()
     elif name == "OpenFIGI":
         from knowledge import figi_candidates
+
         if not await figi_candidates("US0378331005"):
             raise ValueError()
     elif name == "GLEIF":

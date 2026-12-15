@@ -167,6 +167,22 @@ async def scheduled(minutes, cap):
         await asyncio.sleep(minutes * 60)
 
 
+async def retry_push():
+    while True:
+        await asyncio.sleep(30)
+        try:
+            rules = preferences("main")
+            hour = datetime.now(UTC).hour
+            a, b = rules.quiet_from, rules.quiet_until
+            quiet = a <= hour < b if a <= b else hour >= a or hour < b
+            if rules.enabled and not quiet:
+                await push.dispatch("main", retry=True)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).warning("Push retry failed")
+
+
 @asynccontextmanager
 async def lifespan(app):
     try:
@@ -179,9 +195,15 @@ async def lifespan(app):
         if minutes >= 15 and 1 <= cap <= 50
         else None
     )
+    delivery = (
+        asyncio.create_task(retry_push()) if os.getenv("CLARITY_VAPID_KEY") else None
+    )
     try:
         yield
     finally:
+        if delivery:
+            delivery.cancel()
+            await asyncio.gather(delivery, return_exceptions=True)
         if task:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
@@ -260,9 +282,13 @@ async def current(book):
 @router.post("/risk")
 async def risk(book: Book = "main"):
     p = await current(book)
-    return await live_features.analyze(
-        p["weights"], await asyncio.to_thread(market.registry)
-    )
+    registry = await asyncio.to_thread(market.registry)
+    result = await live_features.analyze(p["weights"], registry)
+    if result["status"] == "success":
+        result["screen"] = await asyncio.to_thread(
+            live_features.screen, p["weights"], registry, datetime.now(UTC).date()
+        )
+    return result
 
 
 @router.post("/simulate")

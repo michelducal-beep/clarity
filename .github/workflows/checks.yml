@@ -16,12 +16,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r backend/requirements-test.txt -c backend/linux-py312.lock
-      - run: ruff check --select E9,F63,F7,F82 backend tests setup_demo.py
+      - run: ruff check --select E9,F63,F7,F82 backend tests setup_demo.py live_doctor.py
       - name: Dependency audit
         run: |
           npm audit --audit-level=high
           pipx run pip-audit --no-deps --disable-pip -r backend/linux-py312.lock -f json -o audit.json
-      - run: python -m pytest tests --junitxml=../results.xml
+      - run: python -m pytest --junitxml=../results.xml
         working-directory: backend
       - run: python -m playwright install --with-deps chromium webkit
       - name: PWA and private API

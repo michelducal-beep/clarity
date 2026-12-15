@@ -36,6 +36,7 @@ type Holding = {
   unrealized_usd: number | null;
 };
 type Book = {
+  as_of: string;
   total_usd: number | null;
   cash_usd: number;
   dividends_usd: number;
@@ -63,6 +64,9 @@ type Book = {
   }[];
 };
 type Metric = {
+  factor_risk: number[];
+  half_volatility: number[];
+  stress_correlations: (number | null)[][] | null;
   volatility: number;
   diversification_score: number | null;
   stress_score: number | null;
@@ -90,6 +94,17 @@ type Metric = {
   correlation: (number | null)[][];
 };
 type Report = {
+  screen?: {
+    status: string;
+    tested: number;
+    targets: Record<string, string>;
+    items: {
+      asset: string;
+      delta: number;
+      daily_vol_delta: number;
+      gaps: string[];
+    }[];
+  };
   status: string;
   as_of: string;
   observations: number;
@@ -103,7 +118,13 @@ type Report = {
   };
   sources: Record<
     string,
-    { source: string; symbol: string; last: string; stale: boolean }
+    {
+      source: string;
+      symbol: string;
+      last: string;
+      stale: boolean;
+      median_turnover_usd: number | null;
+    }
   >;
   individual: Record<
     string,
@@ -450,12 +471,54 @@ function Analytics({ report: r }: { report: Report }) {
             <small>
               Zmienność {pct(r.individual[id].volatility)} · obsunięcie{" "}
               {pct(r.individual[id].drawdown)} · stres{" "}
-              {score(r.individual[id].stress_score)}
+              {score(r.individual[id].stress_score)} · mediana dziennego obrotu
+              z 20 sesji {money(v.median_turnover_usd)}
             </small>
           </p>
         ))}
         <small>Daty wspólne, godziny zamknięcia mogą się różnić.</small>
       </details>
+      <details>
+        <summary>Stabilność i czynniki statystyczne</summary>
+        <p>
+          Zmienność roczna w kolejnych połowach próby ·{" "}
+          {m.half_volatility.map((x) => pct(x)).join(" → ")}
+        </p>
+        <p>
+          Udział w wariancji według składowych PCA ·{" "}
+          {m.factor_risk.map((x) => pct(x)).join(" · ") || "brak"}
+        </p>
+        <p>Korelacje w dolnych 10% zwrotów portfela · {r.assets.join(" / ")}</p>
+        {m.stress_correlations?.map((row, i) => (
+          <p key={i}>
+            {r.assets[i]} · {row.map((x) => x?.toFixed(2) ?? "—").join(" / ")}
+          </p>
+        )) ?? "Potrzeba 20 obserwacji stresowych."}
+      </details>
+      {r.screen?.status === "success" && (
+        <details>
+          <summary>
+            Alternatywne ekspozycje · {r.screen.tested} porównań
+          </summary>
+          <p>
+            Dominujące ekspozycje powyżej 50% ·{" "}
+            {Object.values(r.screen.targets).join(", ") || "brak"}
+          </p>
+          <p>
+            Przesunięcie 5% proporcjonalnie z portfela. Tylko lokalne historie
+            ze wspólnymi datami. Wzrost punktacji nie gwarantuje zysku.
+          </p>
+          {r.screen.items.map((x) => (
+            <p key={x.asset}>
+              {x.asset} · +{x.delta.toFixed(2)} pkt · zmiana dziennej zmienności{" "}
+              {pct(x.daily_vol_delta)}
+            </p>
+          ))}
+          {!r.screen.items.length && (
+            <p>Brak potwierdzonej poprawy w dostępnej próbie.</p>
+          )}
+        </details>
+      )}
       {r.sensitivity && (
         <article>
           <h2>Test koncentracji</h2>
@@ -583,7 +646,7 @@ export function Live() {
           next.total_usd !== book.total_usd ||
           next.status !== book.status ||
           JSON.stringify(next.weights) !== JSON.stringify(book.weights) ||
-          next.trades.length !== book.trades.length
+          JSON.stringify(next.trades) !== JSON.stringify(book.trades)
         ) {
           setBook(next);
           display(undefined);
@@ -726,6 +789,8 @@ export function Live() {
                   .map((x) => x.replace(/_API_KEY|_MODEL|_USER_AGENT/g, ""))
                   .join(", ") || "brak kluczy"}
               </p>
+              <p>Wycena księgi · {date(book.as_of)}</p>
+              <Diagnostics run={run} />
               <button
                 onClick={() => {
                   location.reload();
@@ -1796,5 +1861,60 @@ function Events({
         </>
       )}
     </details>
+  );
+}
+
+function Diagnostics({
+  run,
+}: {
+  run: (fn: () => Promise<void>) => Promise<void>;
+}) {
+  const [checks, show] = useState<
+    {
+      name: string;
+      configured: boolean;
+      checked?: string;
+      validated?: boolean;
+    }[]
+  >([]);
+  return (
+    <>
+      <button onClick={() => run(async () => show(await api("integrations")))}>
+        Sprawdź stan integracji
+      </button>
+      <small>
+        Test odpyta wybraną usługę i może zużyć limit. Dla AI sprawdza tylko
+        dostępność modelu.
+      </small>
+      {checks.map((c) => (
+        <p key={c.name}>
+          {c.name} ·{" "}
+          {!c.configured
+            ? "Brak konfiguracji"
+            : c.validated === true
+              ? "Potwierdzono"
+              : c.validated === false
+                ? "Nie potwierdzono"
+                : "Brak testu"}{" "}
+          {c.checked && date(c.checked)}
+          {c.configured && (
+            <button
+              onClick={() =>
+                run(async () =>
+                  show(
+                    await api(
+                      "integrations/test/" + encodeURIComponent(c.name),
+                      {},
+                    ),
+                  ),
+                )
+              }
+            >
+              Testuj {c.name}
+            </button>
+          )}
+        </p>
+      ))}
+    </>
   );
 }

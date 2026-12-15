@@ -19,6 +19,7 @@ from market_data import aligned_returns
 VERSION = "live-usd-1"
 METHOD = {
     "version": VERSION,
+    "diagnostics_version": "PCA-risk-1",
     "diagnostics": "v2 zero annual hurdle, 95% historical loss, rolling 60 common returns",
     "index": "Daily fixed weights on intersecting dates; no flows or execution costs",
     "risk": "Ledoit-Wolf volatility, Euler contributions; sample Pearson and PCA",
@@ -278,7 +279,16 @@ def summarize(r, ids, registry, weights, days, annual):
     score, parts = diversity(r, w)
     negative = r[p < 0]
     portfolio_corr = matrix(correlation(np.column_stack([r, p])))[-1][:-1]
+    tail = r[p <= np.quantile(p, 0.10)]
+    halves = np.array_split(p, 2)
     metrics = {
+        "factor_risk": [float(x / sum(groups)) for x in reversed(groups)]
+        if sum(groups) > 1e-18
+        else [],
+        "half_volatility": [float(x.std(ddof=1) * math.sqrt(annual)) for x in halves],
+        "stress_correlations": matrix(correlation(tail))
+        if len(tail) >= 20 and np.ptp(p) > 1e-12
+        else None,
         "beta_vs_spy": beta,
         "volatility": volatility,
         "capital_hhi": float(w @ w),
@@ -440,7 +450,16 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
             and sum(volumes[:-1]) > 0
         ):
             relative = volumes[-1] / (sum(volumes[:-1]) / 20)
+        recent = [source_bars[d] for d in sorted(source_bars)[-20:]]
+        turnover = [
+            b["volume"] * b["close"]
+            for b in recent
+            if b.get("volume") is not None and b.get("close")
+        ]
         sources[uid] = {
+            "median_turnover_usd": float(np.median(turnover))
+            if len(turnover) == 20 and np.isfinite(turnover).all()
+            else None,
             "relative_volume_20": relative,
             "source": record["source"],
             "symbol": record["symbol"],
@@ -491,3 +510,96 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
     if after is None:
         regimes.save_features(result)
     return result
+
+
+def screen(weights, registry, today):
+    """Compare a 5% shift on a fixed common sample using locally cached series."""
+    cached = {
+        (x["source"], x["symbol"]): x
+        for x in store.records("live_bars", limit=500)
+        if x.get("version") == VERSION
+    }
+
+    def prices(key):
+        rec = cached[mapping(registry[key])]
+        if (today - date.fromisoformat(max(rec["bars"]))).days > 5:
+            raise ValueError()
+        return {day: b["price"] for day, b in rec["bars"].items()}
+
+    try:
+        base = {k: prices(k) for k in weights}
+        mapped = {mapping(registry[k]) for k in weights}
+        panel = aligned_returns(base, str(today - timedelta(days=1)))
+        if len(panel["dates"]) < 60 or panel["quality"]["largest_gap"] > 10:
+            raise ValueError()
+    except (ValueError, TypeError, KeyError):
+        return dict(status="insufficient_evidence", items=[])
+    targets = {}
+    for field in ("country", "sector", "kind"):
+        groups = {}
+        for k, w in weights.items():
+            value = registry[k].get(field)
+            if value and value != "unknown":
+                groups[value] = groups.get(value, 0) + w
+        for value, w in groups.items():
+            if w > 0.5:
+                targets[field] = value
+    results = []
+    tested = 0
+    if targets:
+        for k, item in sorted(registry.items()):
+            if k in weights or item.get("activity", "active") != "active":
+                continue
+            gaps = [
+                f
+                for f, v in targets.items()
+                if item.get(f) and item[f] not in ("unknown", v)
+            ]
+            if not gaps:
+                continue
+            try:
+                symbol = mapping(item)
+                if symbol in mapped:
+                    continue
+                candidate = prices(k)
+                combined = aligned_returns(
+                    {**base, k: candidate}, str(today - timedelta(days=1))
+                )
+                if combined["dates"] != panel["dates"]:
+                    continue
+                r = np.asarray(combined["returns"])
+                ids = combined["assets"]
+                w = np.array([weights.get(i, 0.0) for i in ids])
+                alt = w * 0.95
+                alt[ids.index(k)] = 0.05
+                before, parts = diversity(r, w)
+                after, new = diversity(r, alt)
+                tested += 1
+                if (
+                    before is None
+                    or after is None
+                    or after <= before
+                    or (parts["downside"] is None) != (new["downside"] is None)
+                ):
+                    continue
+                results.append(
+                    dict(
+                        asset=k,
+                        gaps=gaps,
+                        delta=round(after - before, 4),
+                        daily_vol_delta=float(
+                            (r @ alt).std(ddof=1) - (r @ w).std(ddof=1)
+                        ),
+                    )
+                )
+                mapped.add(symbol)
+            except (ValueError, KeyError, TypeError):
+                continue
+            if tested >= 100:
+                break
+    return dict(
+        status="success",
+        targets=targets,
+        tested=tested,
+        items=sorted(results, key=lambda x: -x["delta"])[:5],
+    )

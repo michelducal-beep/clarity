@@ -51,30 +51,8 @@ def build(refresh=False):
 
 
 async def claude_metadata(client):
-    """Model availability only. No prompts, portfolio data or text generation."""
-    model = os.getenv("ANTHROPIC_MODEL", "")
-    key = os.getenv("ANTHROPIC_API_KEY")
-    if not key or not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", model):
-        return "missing_or_invalid"
-    if os.getenv("CLARITY_CLOUD_AI_ENABLED") != "1":
-        return "disabled"
-    try:
-        response = await client.get(
-            "https://api.anthropic.com/v1/models/" + model,
-            headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
-        )
-        if response.status_code == 429:
-            return "rate_limited"
-        if response.status_code != 200:
-            return "unverified"
-        body = response.json()
-        return (
-            "metadata_verified"
-            if body.get("type") == "model" and body.get("id")
-            else "unverified"
-        )
-    except Exception:
-        return "unverified"
+    from cloud_status import claude_metadata as check
+    return await check(client)
 
 
 async def smoke(app, probe):
@@ -119,6 +97,9 @@ async def smoke(app, probe):
                 name = item["name"]
                 if name not in connections.fields:
                     continue
+                if name == "Claude" and item.get("metadata"):
+                    rows[name]["check"] = item["metadata"]
+                    continue
                 rows[name]["check"] = (
                     "not_configured"
                     if configured[name] is False
@@ -130,10 +111,6 @@ async def smoke(app, probe):
                     if item.get("http") == 429
                     else "unverified"
                 )
-            async with httpx.AsyncClient(
-                trust_env=False, follow_redirects=False, timeout=10
-            ) as cloud:
-                rows["Claude"]["check"] = await claude_metadata(cloud)
         return {
             "database": response.json()["storage"],
             "local_api_with_auth": "verified",

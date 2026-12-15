@@ -141,3 +141,37 @@ def test_crypto_rolls_full_window_each_day(source):
     new, fallback = asyncio.run(lf.history("CoinGecko", "bitcoin", today.date()))
     assert not fallback and len(new["bars"]) == len(old["bars"]) + 1
     assert max(new["bars"]) == str(yesterday)
+
+
+def test_screen_and_statistical_controls(source):
+    rng = np.random.default_rng(42)
+    series = {}
+    for key in reg:
+        provider, symbol = lf.mapping(reg[key])
+        values = np.cumprod(1 + rng.normal(0, 0.01, len(days))) * 100
+        series[key] = {str(d.date()): float(v) for d, v in zip(days, values)}
+        lf.store.archive(
+            "live_bars",
+            {
+                key: dict(
+                    source=provider,
+                    symbol=symbol,
+                    version=lf.VERSION,
+                    bars={d: dict(price=v) for d, v in series[key].items()},
+                )
+            },
+        )
+    result = lf.screen({"A": 1.0}, reg, today.date())
+    assert result["tested"] == 1 and result["items"][0]["asset"] == "B"
+    metrics = lf.compute(series, {"A": 0.5, "B": 0.5}, None, reg, today.date())[
+        "metrics"
+    ]
+    assert sum(metrics["factor_risk"]) == pytest.approx(1)
+    assert metrics["stress_correlations"] is None
+    import statistics
+
+    x, y = [list(s.values()) for s in series.values()]
+    returns = [(x[i] / x[i - 1] + y[i] / y[i - 1]) / 2 - 1 for i in range(1, 81)]
+    assert metrics["half_volatility"][0] == pytest.approx(
+        statistics.stdev(returns) * 252**0.5
+    )

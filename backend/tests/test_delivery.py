@@ -67,3 +67,25 @@ def test_persistent_reservation(monkeypatch):
     monkeypatch.setenv("CLARITY_CLAUDE_USD_DAY", "NaN")
     with pytest.raises(spending.BudgetExceeded):
         spending.reserve()
+
+
+def test_push_restarts_and_deduplicates(monkeypatch):
+    req = push.Subscription(endpoint="https://web.push.apple.com/restart")
+    push.subscribe(req)
+    calls = []
+
+    async def send(*args, **kwargs):
+        calls.append(1)
+        return push.httpx.Response(503 if len(calls) == 1 else 201)
+
+    monkeypatch.setattr(push.httpx.AsyncClient, "post", send)
+    asyncio.run(push.dispatch("main"))
+    asyncio.run(push.dispatch("main", retry=True))
+    assert len(calls) == 1
+    row = store.get_record("push_status:main", req.uid())
+    assert row["pending"]
+    store.archive("push_status:main", {req.uid(): dict(row, due=0)})
+    asyncio.run(push.dispatch("main", retry=True))
+    asyncio.run(push.dispatch("main", retry=True))
+    assert len(calls) == 2
+    assert not store.get_record("push_status:main", req.uid())["pending"]
