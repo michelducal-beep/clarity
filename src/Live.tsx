@@ -155,6 +155,7 @@ type Report = {
   proposed?: Record<string, number>;
 };
 type Item = {
+  importance?: number | null;
   category: string;
   id: string;
   title: string;
@@ -704,6 +705,7 @@ export function Live({
   version: React.ReactNode;
   expired: boolean;
 }) {
+  const [searchOpen, searching] = useState(false);
   const [offset, page] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [connected, setConnected] = useState(false);
@@ -880,6 +882,7 @@ export function Live({
     if (i === 4) run(() => notifications());
   }
   async function pick(id: string) {
+    searching(false);
     setReference("");
     choose(id);
     price(undefined);
@@ -1121,9 +1124,12 @@ export function Live({
                   .map((x) => (
                     <button
                       key={x.id}
-                      className="full"
+                      className="full headline"
                       onClick={() => navigate(3, x.id)}
                     >
+                      <span className="eventGlyph" aria-hidden="true">
+                        <Glyph index={2} />
+                      </span>
                       <b>{x.title}</b>
                       <small>
                         {x.stale ? "Archiwum · " : ""}
@@ -1421,58 +1427,77 @@ export function Live({
             )}
             {(tab === 1 || tab === 6) && (
               <>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const d = new FormData(e.currentTarget);
-                    run(async () => {
-                      list([]);
-                      const r = await api(
-                        "live/search?q=" +
-                          encodeURIComponent(String(d.get("q"))) +
-                          "&kind=" +
-                          d.get("kind"),
-                      );
-                      list(r.items);
-                      if (!r.items.length)
-                        say(labels[r.status] || "Brak wyników");
-                    });
-                  }}
-                >
-                  <label>
-                    Instrument
-                    <input
-                      required
-                      name="q"
-                      maxLength={80}
-                      placeholder="np. NVDA lub Bitcoin"
-                    />
-                  </label>
-                  <select name="kind" aria-label="Źródło katalogu">
-                    <option value="registry">Mój katalog i SEC</option>
-                    <option value="sec">Wyszukaj w SEC · USA</option>
-                    <option value="equity">Akcje · Twelve Data</option>
-                    <option value="crypto">Krypto · CoinGecko</option>
-                  </select>
-                  <button className="primary">Znajdź instrument</button>
-                </form>
-                <div className="scroll">
-                  {results.map((a) => (
-                    <button
-                      className="full"
-                      key={a.id}
-                      onClick={() => run(() => pick(a.id))}
+                {tab === 6 && (
+                  <p>Sprawdź, co zmieni nowa inwestycja w Twoim portfelu.</p>
+                )}
+                {tab === 6 && selected && (
+                  <button
+                    className="actionRow"
+                    onClick={() => searching(!searchOpen)}
+                    aria-expanded={searchOpen}
+                  >
+                    {" "}
+                    {selected} · Zmień aktywo {searchOpen ? "⌃" : "⌄"}
+                  </button>
+                )}
+                {(tab === 1 || searchOpen || !selected) && (
+                  <>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const d = new FormData(e.currentTarget);
+                        run(async () => {
+                          list([]);
+                          const r = await api(
+                            "live/search?q=" +
+                              encodeURIComponent(String(d.get("q"))) +
+                              "&kind=" +
+                              d.get("kind"),
+                          );
+                          list(r.items);
+                          if (!r.items.length)
+                            say(labels[r.status] || "Brak wyników");
+                        });
+                      }}
                     >
-                      {a.name} · {a.ticker} · {a.exchange} · {a.currency}
-                    </button>
-                  ))}
-                </div>
+                      <label>
+                        Instrument
+                        <input
+                          required
+                          name="q"
+                          maxLength={80}
+                          placeholder="np. NVDA lub Bitcoin"
+                        />
+                      </label>
+                      <select name="kind" aria-label="Źródło katalogu">
+                        <option value="registry">Mój katalog i SEC</option>
+                        <option value="sec">Wyszukaj w SEC · USA</option>
+                        <option value="equity">Akcje · Twelve Data</option>
+                        <option value="crypto">Krypto · CoinGecko</option>
+                      </select>
+                      <button className="primary">Znajdź instrument</button>
+                    </form>
+                    <div className="scroll">
+                      {results.map((a) => (
+                        <button
+                          className="full"
+                          key={a.id}
+                          onClick={() => run(() => pick(a.id))}
+                        >
+                          {a.name} · {a.ticker} · {a.exchange} · {a.currency}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 {selected && (
                   <>
-                    <h2>{selected}</h2>
+                    {tab === 1 && <h2>{selected}</h2>}
                     <QuoteLine q={quote} />
                     {funded && (
                       <form
+                        key={"simulation-" + selected}
+                        className="sim-input"
                         onChange={() => {
                           if (report?.proposed) display(undefined);
                         }}
@@ -1927,11 +1952,16 @@ export function Live({
 
             {(tab === 3 || tab === 7) && (
               <>
-                <h2>
-                  {tab === 7
-                    ? "Wybierz wydarzenie do analizy"
-                    : "Wiadomości i ekspozycja"}
-                </h2>
+                {!focus && (
+                  <>
+                    {" "}
+                    <h2>
+                      {tab === 7
+                        ? "Wybierz wydarzenie do analizy"
+                        : "Wiadomości i ekspozycja"}
+                    </h2>
+                  </>
+                )}{" "}
                 {focus && (
                   <button onClick={() => focusEvent("")}>
                     ‹ Wszystkie wydarzenia
@@ -1944,27 +1974,32 @@ export function Live({
                       : "Brak zapisanych wiadomości"}
                   </p>
                 )}
-                <details>
-                  <summary>Odśwież źródło</summary>
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      run(async () => {
-                        feed([]);
-                        describe(undefined);
-                        const r = await api("live/news", {});
-                        feed(r.items);
-                        say(labels[r.status] || r.status);
-                      })
-                    }
-                  >
-                    Pobierz wiadomości
-                  </button>
-                </details>
-                <small>
-                  Ekspozycja to udział powiązanych aktywów. Scenariusze są
-                  hipotezami.
-                </small>
+                {!focus && (
+                  <>
+                    {" "}
+                    <details>
+                      <summary>Odśwież źródło</summary>
+                      <button
+                        className="primary"
+                        onClick={() =>
+                          run(async () => {
+                            feed([]);
+                            describe(undefined);
+                            const r = await api("live/news", {});
+                            feed(r.items);
+                            say(labels[r.status] || r.status);
+                          })
+                        }
+                      >
+                        Pobierz wiadomości
+                      </button>
+                    </details>
+                    <small>
+                      Ekspozycja to udział powiązanych aktywów. Scenariusze są
+                      hipotezami.
+                    </small>
+                  </>
+                )}{" "}
                 {news
                   .filter(
                     (x) =>
@@ -1975,12 +2010,28 @@ export function Live({
                   .map((x) => {
                     const d = detail?.id === x.id ? detail.data : null;
                     return (
-                      <article key={x.id}>
+                      <article
+                        className={focus ? "impactDetail" : ""}
+                        key={x.id}
+                      >
                         <small>
                           {x.source} · {date(x.published)}{" "}
                           {x.stale && "· Archiwum"}
                         </small>
                         <h2>{x.title}</h2>
+                        {focus && (
+                          <div className="eventFacts">
+                            <div>
+                              Powiązane symbole<b>{x.symbols.length}</b>
+                            </div>
+                            <div>
+                              Ekspozycja<b>{pct(x.exposure)}</b>
+                            </div>
+                            <div>
+                              Istotność<b>{pct(x.importance)}</b>
+                            </div>
+                          </div>
+                        )}
                         <p>
                           {x.symbols.join(", ")} · {pct(x.exposure)}
                         </p>

@@ -261,7 +261,7 @@ def check(engine, width):
             has("119 wspólnych zwrotów")
             has("Ekspozycja po symulacji")
             click("Symulator")
-            has("Znajdź instrument")
+            has("Zmień aktywo")
             assert not page.locator('[name="quantity"]').count()
             click("Wpływ")
             page.get_by_text("Odśwież źródło",exact=True).click()

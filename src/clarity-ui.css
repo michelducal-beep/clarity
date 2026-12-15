@@ -332,3 +332,69 @@ nav.cdock button[aria-current="page"] {
   min-width: 0;
   font-size: clamp(10px, 2.85vw, 14px);
 }
+.live .snapshot .curve input[type="range"] {
+  display: none;
+}
+.live .curve input[type="range"] {
+  height: 4px;
+  margin: 9px auto;
+}
+.live .headline {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: 4px 12px;
+  align-items: center;
+}
+.live .headline small {
+  margin: 0;
+  font-size: 12px;
+}
+.live button.headline b {
+  color: white;
+}
+.eventGlyph {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  height: 46px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #11477c, #071323);
+  color: #34caff;
+}
+.live .eventFacts {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 7px;
+  margin: 18px 0;
+  font-size: 12px;
+}
+.eventFacts b {
+  display: block;
+  font-size: 18px;
+}
+main .live article.impactDetail {
+  background:
+    radial-gradient(ellipse at 100% 0%, #124f81, transparent 28%),
+    linear-gradient(#0b2032, #03111e);
+}
+.live .impactDetail h2 {
+  font-size: 23px;
+  line-height: 1.15;
+}
+.live .sim-input {
+  padding: 10px 12px;
+}
+.live .sim-input .primary {
+  margin-top: 8px;
+}
+.live .sim-input select {
+  margin-bottom: 4px;
+}
+.live .horizon:before {
+  border-top: 1px solid #5ec4ff;
+  box-shadow:
+    0 -1px 5px #46abff,
+    0 -10px 35px #0f72e8;
+  mask-image: linear-gradient(black, transparent 33%);
+}
