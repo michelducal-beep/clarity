@@ -432,3 +432,34 @@ def test_exchange_route(client, monkeypatch):
         client.post("/live/trades", json=dict(action, uid="other")).status_code == 409
     )
     assert live.ledger.positions(live.ledger.trades("main")) == {"B": 0.5}
+
+
+def test_local_chat_contract(client, monkeypatch):
+    import json
+    import portfolio_chat
+
+    monkeypatch.setenv("OLLAMA_MODEL", "test")
+    book = client.get("/live/portfolio").json()
+    body = dict(question="Jaka jest wartość?", revision=book["revision"])
+    assert client.post("/live/chat", json=dict(body, revision="changed")).status_code == 409
+    assert client.post("/live/chat", json=dict(body, question=" ")).status_code == 422
+    assert client.post("/live/chat", json=dict(body, facts={})).status_code == 422
+
+    async def fake(model, prompt, payload, schema):
+        assert model == "test"
+        assert set(payload["facts"]) == {"portfel"}
+        assert "trades" not in json.dumps(payload) and TOKEN not in json.dumps(payload)
+        return json.dumps(dict(answer="Brak pozycji.", sources=["portfel"]))
+
+    monkeypatch.setattr(portfolio_chat.providers, "local_completion", fake)
+    result = client.post("/live/chat", json=body).json()
+    assert result["sources"]["portfel"]["positions"] == 0
+    assert result["answer"] == "Brak pozycji."
+
+    async def invented(*args):
+        return json.dumps(dict(answer="Niepewne", sources=["fake"]))
+
+    monkeypatch.setattr(portfolio_chat.providers, "local_completion", invented)
+    assert client.post("/live/chat", json=body).json()["answer"] is None
+    monkeypatch.delenv("OLLAMA_MODEL")
+    assert client.post("/live/chat", json=body).json()["status"] == "provider_unavailable"

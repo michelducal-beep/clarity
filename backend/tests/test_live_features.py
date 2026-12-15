@@ -175,3 +175,23 @@ def test_screen_and_statistical_controls(source):
     assert metrics["half_volatility"][0] == pytest.approx(
         statistics.stdev(returns) * 252**0.5
     )
+
+
+def test_quarter_replay_compounds_with_correct_start_and_no_future_days():
+    dates = [str(d.date()) for d in days]
+    actual = lf.replay(dates, np.full(len(days), .001))
+    assert actual["count"] == 70
+    assert actual["median"] == pytest.approx(1.001**90 - 1)
+    sample = np.zeros(len(days))
+    sample[0] = -.80  # move into the first close is outside the first replay
+    sample[-1] = -.25
+    result = lf.replay(dates, sample)
+    assert result["worst"]["end"] == dates[-1]
+    assert result["worst"]["change"] == pytest.approx(-.25)
+    assert lf.replay(dates[:119], sample[:119]) == {"count": 29}
+
+
+def test_quarter_replay_excludes_large_start_gaps():
+    dates = [str(d.date()) for d in days]
+    selected = dates[:1] + dates[10:]
+    assert lf.replay(selected, np.zeros(len(selected)))["count"] == 66

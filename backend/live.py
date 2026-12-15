@@ -15,6 +15,7 @@ import live_context
 import live_features
 import live_market as market
 import live_profiles
+import portfolio_chat
 import regimes
 import store
 import transport
@@ -110,6 +111,10 @@ async def dashboard(book, refresh=False):
     quotes = await market.batch(ids, assets, refresh)
     report = await asyncio.to_thread(ledger.value, rows, quotes)
     report.update(quotes=quotes, book=book, mode="live", trades=rows)
+    for position in report["holdings"]:
+        asset = assets.get(position["asset_id"], {})
+        position["name"] = asset.get("name")
+        position["ticker"] = asset.get("ticker")
     report["revision"] = hashlib.sha256(repr(rows).encode()).hexdigest()
     nav_key = "live_nav:" + book + ":" + report["revision"]
     if refresh and ids and report["status"] == "success":
@@ -348,7 +353,20 @@ async def archived_news(book: Book = "main"):
     p = await dashboard(book)
     weights = p["weights"] if p["status"] == "success" else {}
     items = await asyncio.to_thread(live_context.recent_items, weights, market.registry())
-    return dict(items=items, basis="current_weights", source="archive", revision=p["revision"])
+    return dict(items=items, basis="current_weights", source="archive", revision=p["revision"],
+                weights=weights, history=await asyncio.to_thread(portfolio_chat.snapshot, weights))
+
+
+@router.post("/chat")
+async def chat(req: portfolio_chat.Question, book: Book = "main"):
+    p = await dashboard(book)
+    if req.revision != p["revision"]:
+        raise HTTPException(409, "Portfolio changed")
+    items = []
+    if p["status"] == "success" and p["weights"]:
+        items = await asyncio.to_thread(live_context.recent_items, p["weights"], market.registry())
+    facts = await asyncio.to_thread(portfolio_chat.context, p, items)
+    return await portfolio_chat.answer(req, facts)
 
 
 @router.post("/news")

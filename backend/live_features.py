@@ -17,8 +17,11 @@ import store
 from market_data import aligned_returns
 
 VERSION = "live-usd-1"
+
 METHOD = {
     "version": VERSION,
+    "recent_index": "Up to 21 common periods rebased to 100",
+    "replay": "90 calendar days, first close on or before start, maximum 5-day offset, overlapping windows, at least 30 endpoints",
     "diagnostics_version": "PCA-risk-1/fear-1",
     "diagnostics": "v2 zero annual hurdle, 95% historical loss, rolling 60 common returns",
     "index": "Daily fixed weights on intersecting dates; no flows or execution costs",
@@ -268,6 +271,32 @@ def fear(r, w, series):
     )
 
 
+def replay(days, daily):
+    """Compound fixed-weight returns between observed closes, never extrapolate."""
+    from bisect import bisect_right
+
+    dates = [date.fromisoformat(d) for d in days]
+    cumulative = np.cumsum(np.log1p(daily))
+    windows = []
+    for end, day in enumerate(dates):
+        target = day - timedelta(days=90)
+        start = bisect_right(dates, target) - 1
+        if start < 0 or (target - dates[start]).days > 5:
+            continue
+        change = float(np.expm1(cumulative[end] - cumulative[start]))
+        windows.append(dict(start=days[start], end=days[end], change=change))
+    if len(windows) < 30:
+        return {"count": len(windows)}
+    low, middle, high = np.quantile([x["change"] for x in windows], [.25, .5, .75])
+    return dict(count=len(windows), low=float(low), median=float(middle), high=float(high),
+                worst=min(windows, key=lambda x: x["change"]),
+                best=max(windows, key=lambda x: x["change"]))
+
+
+def portfolio_key(portfolios):
+    return hashlib.sha256(json.dumps(portfolios, sort_keys=True).encode()).hexdigest()
+
+
 def summarize(r, ids, registry, weights, days, annual):
     w = np.array([weights.get(i, 0.0) for i in ids])
     p = r @ w
@@ -348,6 +377,7 @@ def summarize(r, ids, registry, weights, days, annual):
     ]
     return {
         "weights": weights,
+        "replay": replay(days, p),
         "metrics": metrics,
         "charts": dict(
             dates=days,
@@ -378,6 +408,7 @@ def compute(series, weights, after, registry, today):
     report["sentiment_groups"] = signals.breadth(r, ids, registry, days, emotion)
     report["individual"] = {
         uid: {
+            "recent_index": (100 * np.cumprod(np.r_[1.0, 1 + col[-21:]])).tolist(),
             "returns": {str(n): signals.change(col, n) for n in (1, 5, 20, 60, 252)},
             "volatility": float(col.std(ddof=1) * math.sqrt(annual)),
             "stress_score": (features := emotion(col))["stress"][-1],
@@ -494,7 +525,7 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
             "stale": is_old,
         }
     result["sources"] = sources
-    key = hashlib.sha256(json.dumps(portfolios, sort_keys=True).encode()).hexdigest()
+    key = portfolio_key(portfolios)
     digest = hashlib.sha256(
         json.dumps(
             [
