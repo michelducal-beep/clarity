@@ -31,6 +31,8 @@ class Scope(BaseModel, extra="forbid"):
     macro: StrictBool = False
     events: StrictBool = False
     seed: StrictBool = False
+    cycles: int = Field(default=1, ge=1, le=90)
+    interval_hours: int = Field(default=24, ge=24, le=720)
 
 
 class Approval(Scope):
@@ -82,7 +84,7 @@ def plan(scope: Scope):
         scope=scope,
         jobs=jobs,
         digest=digest,
-        estimated_requests=estimate,
+        estimated_requests=estimate * scope["cycles"],
         limits=usage.overview(["SEC", "CoinGecko", "EODHD", "Marketaux", "FRED"]),
     )
 
@@ -113,6 +115,7 @@ def start(req: Approval):
         row = dict(
             proposal,
             status="running",
+            cycle=1,
             cursor=0,
             spent=0,
             attempt=0,
@@ -141,6 +144,8 @@ async def control(command: Literal["pause", "resume", "cancel"]):
         row["status"] = {"pause": "paused", "resume": "running", "cancel": "done"}[
             command
         ]
+        if command == "resume" and row.get("due"):
+            row["status"] = "waiting"
         if command == "cancel":
             row["cancelled"] = True
         save(row)
@@ -265,8 +270,17 @@ async def build(kind, key, scope):
 async def step():
     async with LOCK:
         row = state()
+        if row.get("status") == "waiting" and now() >= datetime.fromisoformat(
+            row["due"]
+        ):
+            row["status"] = "running"
         if row.get("status") != "running":
             return False
+        if row.get("due"):
+            if now() < datetime.fromisoformat(row["due"]):
+                return False
+            row.pop("due")
+            row.update(cursor=0, completed=0, errors=[], cycle=row["cycle"] + 1)
         kind, key = row["jobs"][row["cursor"]]
         row["attempt"] += 1
         save(row)
@@ -287,7 +301,17 @@ async def step():
         row["cursor"] += 1
         row["attempt"] = 0
         if row["cursor"] == len(row["jobs"]):
-            row.update(status="done", finished=now().isoformat())
+            if row.get("cycle", 1) < row["scope"].get("cycles", 1) and (
+                not row["scope"]["budget"] or row["spent"] < row["scope"]["budget"]
+            ):
+                row.update(
+                    status="waiting",
+                    due=(
+                        now() + timedelta(hours=row["scope"]["interval_hours"])
+                    ).isoformat(),
+                )
+            else:
+                row.update(status="done", finished=now().isoformat())
         save(row)
         return True
 

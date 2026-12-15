@@ -60,3 +60,58 @@ AUTOMATED TESTS PASSED dla zbierania datowanych reakcji i fear-1. Moduły observ
 Dodano rozliczenie wydzielenia i pełnej wymiany akcji w live_book, weryfikację instrumentów w live, formularz potwierdzenia oraz wykres nadwyżek na pełnych ścieżkach w Live.tsx. Zmiany kosztów i ilości są odtwarzane także w historii. Bez automatycznych wpisów z kalendarza. Wykluczono operacje mieszane i podatkowe.
 
 161 testów Pythona i 21 JS zaliczonych. Ruff, TypeScript i build poprawne. Chromium i WebKit na SQLite i PostgreSQL przeszły bazowe scenariusze na czterech szerokościach. Rozszerzony test 390 px wykrył rozbieżność walidacji myślnika w identyfikatorze brokera. Po poprawce wydzielenie i anulowanie przeszły na obu silnikach i obu bazach. Wymiana akcji ma testy księgi i API. Wykres wymaga pełnych ścieżek z Research Lab. Nie potwierdzono go na rzeczywistym zbiorze. Właściciel wykonuje [odbiór lokalny](OWNER_ACTIONS.md).
+
+# Financial Intelligence Factory · checkpoint po 60c7dcb
+
+**PARTIAL.** Dostępne są mechanizmy lokalnego zasilania i odbioru. Nie nadano FINANCIAL INTELLIGENCE ENGINEERING COMPLETE ani INVESTOR DEMO READY. Nie wykonano zakupów, merge do main ani zmian produkcji.
+
+Punkt wyjścia to 161 testów Pythona i 21 JavaScript, osobne mechanizmy archiwizacji, Research Lab, obsługa portfela, automatyczne obserwacje i fear-1. Brakowało wspólnego przebiegu zatwierdzanego przez operatora i panelu pokrycia. Obecne moduły korzystają z tego samego archiwum i adapterów.
+
+| Commit | Zmiana |
+|---|---|
+| 17f6779 | factory, transport, regimes, Live i Factory. Plan, limit, kolejka, trwałe karty, 16 serii FRED, rejestr wyników. |
+| 5c67523 | pressure, live_context, claude_analysis, factory_control, intelligence.ps1. Wskaźnik portfelowy, kontrola treści i klient Windows. |
+| 6b8d318 | impact, factory, Live. OLS, CAR, AAR, CAAR i bootstrap blokowy. |
+| b09a132 | findings, newsroom, live_context, Factory i testy. Rewizje ustaleń, dostępność w czasie, wyszukiwanie i wycofywanie. |
+| Niniejsza wersja | Zatwierdzane cykle, zachowanie terminu po restarcie i wspólny limit prób. Instrukcja Windows i opis odbioru. |
+
+## Odbiór techniczny
+
+177 testów Pythona, trzy ostrzeżenia zgodności środowiska, 21 testów Node, TypeScript, build i Ruff. Test przerwania symuluje anulowanie po zatwierdzeniu zapisu karty przed przesunięciem kursora. Test wznowienia sprawdza brak powielonych wersji. Nie odłączano fizycznego zasilania. Naprawiono brak pola fear w diagnostyce i konflikt selektora wyszukiwania po dodaniu drugiego formularza. [CI kodu](https://github.com/michelducal-beep/clarity/actions/runs/49580805043). Vercel potwierdził READY dla b09a132.
+
+[Benchmark CPU](AI_BENCHMARK_REPORT.md) mierzy reguły ekstrakcji i przetwarzanie do 10 000 wiadomości. [Walidacja](MODEL_VALIDATION_REPORT.md) dokumentuje ograniczenia testów modeli. Nie uruchomiono Qwen na GPU właściciela, generacji Claude ani rzeczywistego backfillu. Brak pomiaru wydajności dla 15 lat danych i 130 równocześnie aktualizowanych profili.
+
+## Kryteria z nowej specyfikacji
+
+Każdy status odnosi się do wskazanego zakresu. Dla całego zestawu pozostają niepotwierdzone LIVE DATA VERIFIED, FINANCIALLY VALIDATED i OWNER ACCEPTANCE PASSED.
+
+| Kryterium | Status | Dowód lub luka |
+|---|---|---|
+| 1 Fabryka | PARTIAL | Orkiestracja jednej instancji. Cykle ograniczone wspólnym budżetem. Brak rozproszonego wykonania. |
+| 2–3 Baza i cechy | AUTOMATED TESTS PASSED | [Wersje i czas dostępności](KNOWLEDGE_BASE_SCHEMA.md) |
+| 4 Katalog | IMPLEMENTED | Wyszukiwanie i kolejne partie do 500, odrębny limit analizy 50 aktywów. |
+| 5–7 Profile, start, przyrost | PARTIAL | [Pipeline](DATA_PIPELINE.md) buduje profile w zatwierdzonej partii. Brak gwarancji kompletności SEC i CoinGecko. Wyszukanie poza partią nie uruchamia automatycznie kosztownego pobrania. |
+| 8–9 Jakość i czas | PARTIAL | Kontrole luk, dat i cen oraz wersje kart. FRED dostarcza bieżącą wersję, brak archiwalnych rewizji sprzed instalacji. |
+| 10–13 Wydarzenia, analogie, reakcje | AUTOMATED TESTS PASSED | [Dobór próby](HISTORICAL_ANALOG_METHODOLOGY.md). Nie potwierdzono 500–1000 zweryfikowanych przypadków. |
+| 14 Badanie wydarzeń | AUTOMATED TESTS PASSED | [Okna, estymacja i ograniczenia](EVENT_STUDY_METHODOLOGY.md). Brak korekty na wiele równoległych hipotez. |
+| 15 Presja | PARTIAL | [Trzy grupy źródeł](FEAR_INDEX_METHODOLOGY.md). Brak walidacji kryzysów, indeksów globalnych, finansowania i likwidacji. |
+| 16 Reżim | AUTOMATED TESTS PASSED | Mechanizmy cenowe, bez klasyfikacji pełnego globalnego cyklu. |
+| 17–19 Wpływ, scenariusze i analiza zakupu | INTEGRATION VERIFIED | Integracja kontrolowana. Brak skalibrowanych prawdopodobieństw. |
+| 20 Wiedza | AUTOMATED TESTS PASSED | Rewizje badań z grup po co najmniej 10 rozłącznych obserwacji. |
+| 21 Pobieranie kontekstu | PARTIAL | Filtry strukturalne, tekst i czas. Dostępne porównanie dostarczonych embeddingów, brak lokalnego generatora i indeksu wektorowego. |
+| 22–23 Claude i Qwen | BLOCKED | Kod adapterów i testy zastępcze. Potrzebne świadoma zgoda na chmurę oraz instalacja lokalnego modelu. |
+| 24 Walidator | AUTOMATED TESTS PASSED | Testy odrzucenia fałszywych liczb, jednostek i instrukcji. Bez gwarancji prawdziwości treści. |
+| 25–27 Laboratorium i rejestr | AUTOMATED TESTS PASSED | Wersjonowanie badań, model sąsiadów i dwa odniesienia. Bez automatycznej promocji. |
+| 28 Drift | PARTIAL | Porównanie błędów walidacji i testu. Brak stałego pomiaru dryfu populacji. |
+| 29 Dziennik predykcji | AUTOMATED TESTS PASSED | Research Lab wymaga zgodności identyfikatorów oraz zapisu sprzed wejścia. |
+| 30–31 Kolejki i koszty | AUTOMATED TESTS PASSED | Punkt wznowienia i limit prób. Koszty dostawców należy potwierdzić według planów. |
+| 32–33 Panel i wykresy | PARTIAL | Raport i plan w przeglądarce. Nie wszystkie wizualizacje i operacje utrzymaniowe mają osobne kontrolki. Kopie przez PowerShell. |
+| 34 Powiadomienia | AUTOMATED TESTS PASSED | Potrzebna próba doręczenia na iOS. |
+| 35 Backup | INTEGRATION VERIFIED | Testowe SQLite i PostgreSQL, bez danych właściciela. |
+| 36 Windows | PARTIAL | Przetestowano klienta Python. Brak PowerShell i natywnego odbioru instalacji. |
+| 37–39 Testy, Live i bezpieczeństwo | AUTOMATED TESTS PASSED | Dane testowe odizolowane. Brak niezależnego audytu hosta i praw do komercyjnej prezentacji. |
+| 40 Odbiór | IMPLEMENTED | [Jedna procedura Windows](INTELLIGENCE_FACTORY_SETUP.md) i [lista właściciela](OWNER_ACTIONS.md). |
+
+## Następny etap
+
+Przetestować przechowywanie i wyszukiwanie na wieloletnich rewizjach oraz pomiar dryfu rozkładów i walidację na udokumentowanych reżimach. Sprawdzić generację lokalnych embeddingów względem aktualnego wyszukiwania na tym samym zbiorze. Dane źródłowe wymagają [potwierdzenia uprawnień](DATA_PROVIDER_CAPABILITIES.md). Osobno przeprowadzić [odbiór prezentacji](INVESTOR_DEMO_READINESS.md).

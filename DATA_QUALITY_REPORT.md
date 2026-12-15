@@ -27,3 +27,7 @@ Wymagane są próbki z rzeczywistej sesji oraz weekendu, niejednoznaczne tickery
 Źródłami zdarzeń są [EODHD, dywidendy i splity](https://eodhd.com/financial-apis/api-splits-dividends) oraz [kalendarz wyników](https://eodhd.com/financial-apis/calendar-upcoming-earnings-ipos-and-splits). Kompletna odpowiedź trafia do pamięci na sześć godzin. Gdy jedno źródło zawodzi, poprzednie rekordy zachowują czas obserwacji. Rekordy grupowane są według stabilnego instrumentu, symbolu dostawcy, rodzaju i daty. Konflikt w tej samej odpowiedzi wymaga uzgodnienia u źródła. Nie sumujemy sprzecznych kwot. Dane testowe sprawdzają duplikaty, daty, reverse split, nieprawidłowy symbol i powrót po błędzie.
 
 Brakuje certyfikacji pełnego pokrycia praw do dywidendy, płatności, zmian warunków emisji i reorganizacji. Kursy transakcji pochodzą z księgi. Nie używamy ceny wykonania do zastępowania brakującego dziennego notowania. Brak odświeżenia jest jawny w polach missing i unavailable.
+
+## Aktualizacja bazy wiedzy
+
+Rozróżniamy katalog, zbudowane karty, karty kompletne, liczbę cen, zweryfikowane obserwacje, automatyczne reakcje i wyniki badań. Liczność rekordów nie stanowi oceny jakości. Wyniki testów na próbie kontrolnej opisano w [benchmarku](AI_BENCHMARK_REPORT.md). Kontrakt źródeł i limity historii zestawiono w [tabeli dostawców](DATA_PROVIDER_CAPABILITIES.md).

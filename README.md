@@ -1,5 +1,7 @@
 # Clarity
 
+[Centrum wiedzy i start na Windows](INTELLIGENCE_FACTORY_SETUP.md) · [Architektura](FINANCIAL_INTELLIGENCE_ARCHITECTURE.md) · [Odbiór prezentacji](INVESTOR_DEMO_READINESS.md)
+
 **[Clarity 1.0](CLARITY_1_0_READINESS.md)** · [Odbiór Windows i iPhone](OWNER_ACTIONS.md) · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](API_CONTRACTS.md) · [Ostatni raport inżynierski](ENGINEERING_COMPLETION_REPORT.md)
 
 Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Strona startowa otwiera Live USD. Przycisk „Wróć do demo” prowadzi do odrębnych przykładów pod `#home`. Oba tryby używają osobnych ksiąg.

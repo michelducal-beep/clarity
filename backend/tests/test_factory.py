@@ -266,3 +266,28 @@ def test_verified_findings_revisions_and_overlap(client):
     assert findings.compile_rows(rows[:4]) == 1
     assert not findings.retrieve(datetime.now(UTC))
     assert findings.retrieve(before)[0] == hit
+
+
+def test_schedule_survives_pause_and_preserves_budget(client, monkeypatch):
+    cfg = f.Scope(assets=["NVDA"], cycles=2, interval_hours=24, budget=2)
+    f.start(f.Approval(**cfg.model_dump(), digest=f.plan(cfg)["digest"], approved=True))
+
+    async def simulated(kind, key, scope):
+        if kind == "asset":
+            f.charge()
+        return "success"
+
+    monkeypatch.setattr(f, "build", simulated)
+    for _ in range(2):
+        asyncio.run(f.step())
+    assert f.state()["status"] == "waiting"
+    assert not asyncio.run(f.step())
+    asyncio.run(f.control("pause"))
+    later = f.now() + timedelta(days=2)
+    monkeypatch.setattr(f, "now", lambda: later)
+    assert not asyncio.run(f.step())
+    asyncio.run(f.control("resume"))
+    for _ in range(2):
+        asyncio.run(f.step())
+    assert f.state()["status"] == "done"
+    assert f.state()["cycle"] == 2 and f.state()["spent"] == 2

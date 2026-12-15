@@ -58,3 +58,7 @@ W panelu API v1 otwórz stan integracji. Testuj tylko usługi, do których masz 
 Wiadomości w zakładce Wpływ inicjują obserwacje. Przy kolejnych pobraniach aplikacja wykorzystuje zapisane historie. Aby harmonogram sam odświeżał potrzebne szeregi, ustaw LIVE_DAILY_REACTIONS=1 w backend/.env i uruchom ponownie aktywny harmonogram. Włącz wiadomości w Alertach do automatycznego pobierania. Opcja domyślnie wyłączona, bo odświeżenia zużywają limity. Sprawdź zadanie reactions w /live/jobs. Brak wyników w pierwszych dniach jest oczekiwany.
 
 W przypadku rzeczywistego wydzielenia lub pełnej wymiany wybierz w Aktywach instrument otrzymany, następnie rodzaj operacji i pozycję źródłową. Sprawdź datę, ilość, identyfikator pozycji wyciągu i procent przenoszonego kosztu. Nie używaj tej ścieżki przy rozliczeniach mieszanych. Przed zatwierdzeniem porównaj podsumowanie z wyciągiem.
+
+## Zasilanie wiedzy
+
+Rozpocznij od [jednego bloku Windows](INTELLIGENCE_FACTORY_SETUP.md). Jeżeli masz już czynny serwer właściwej wersji, plan można zatwierdzić w panelu API v1 → Centrum wiedzy. Limit prób dobierz po sprawdzeniu warunków dostawców. Odbiór po zasileniu wykonaj według [scenariusza prezentacji](INVESTOR_DEMO_READINESS.md). Nie przesyłaj kluczy ani pliku .env.

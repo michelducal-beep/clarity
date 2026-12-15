@@ -44,3 +44,7 @@ END-TO-END VERIFIED poniżej dotyczy wyłącznie kontrolowanego scenariusza prze
 - AUTOMATED TESTS PASSED dla częściowej alokacji kosztu wydzielenia i pełnej wymiany bezgotówkowej. Weryfikacja obejmuje korektę, odtworzenie i odrzucenie duplikatu. Wymagane niezależne porównanie z wyciągiem.
 - AUTOMATED TESTS PASSED dla presji spadkowej i datowanych obserwacji automatycznych. Kalibracja i walidacja próby wymagają rzeczywistej historii.
 - IMPLEMENTED dla wykresu nadwyżki w widoku Wpływ przy dostatecznej liczbie zweryfikowanych pełnych ścieżek.
+
+## Nowsze kryteria
+
+[Raport Financial Intelligence Factory](ENGINEERING_COMPLETION_REPORT.md) rozszerza wcześniejszą macierz. Katalog startowy to plan rozpoznania aktywów. Rzeczywista liczba dostępnych profili, danych i badań pochodzi z raportu danej instalacji. Status prezentacji pozostaje [BLOCKED](INVESTOR_DEMO_READINESS.md).

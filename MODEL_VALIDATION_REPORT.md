@@ -30,3 +30,9 @@ Linux, Python 3.12, stały generator danych, jeden wątek OpenBLAS, skrypt tests
 2. Dla porównywalnych zdarzeń /research-lab/experiments oddziela 60% treningu, 20% walidacji i 20% testu według dostępności. Usuwa z końców wcześniejszych części obserwacje o wyniku dostępnym dopiero w następnym przedziale. Minimum 50 wpisów i po 10 w każdej części po odcięciu. Wynik porównuje błąd bezwzględny z zerem i medianą zbioru uczącego. Po walidacji test używa poprzednich dwóch części. Pozostaje badaniem retrospektywnym.
 3. Dodatkowo wykonać istniejący raport kroczący oraz zapisy /research-lab/record przed wejściem i /research-lab/prospective po zaimportowaniu wyniku. Analizować stabilność po zmianie reżimu. Weryfikować niezależność zdarzeń oraz błąd wielokrotnych porównań osobno.
 4. Sprawdzić koszty, podatki, płynność, opóźnienia, rewizje i wpływ braku danych. Potrzebne niezależne przeliczenie względem rachunku. Nie wdrażać progów, prognoz i prawdopodobieństw bez zewnętrznego zbioru kontrolnego. Brak automatycznej promocji modeli.
+
+## Rejestr i kontrola błędu
+
+Walidacja w Centrum wiedzy grupuje dodatnio ocenione zweryfikowane obserwacje po instrumencie, kategorii, walucie, benchmarku i horyzoncie. Do 20 najliczniejszych grup trafia do oceny. Minimum 50 obserwacji przed oczyszczeniem. Powyżej 2000 wymagane jest zawężenie. Skrót zbioru i wersja metody chronią przed ponownym uruchomieniem identycznego badania. Status research_only nie uruchamia prognozowania.
+
+Wzrost testowego MAE o ponad 25% względem walidacyjnego oznacza potrzebę przeglądu. Raport osobno sprawdza przewagę nad zerem i historyczną medianą. To kontrola pomiędzy wycinkami próby, a nie ciągły monitoring zmian rozkładu w produkcji. Brak danych nie daje pozytywnego wyniku.

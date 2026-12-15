@@ -85,3 +85,5 @@ Centrum wiedzy, limity pojedynczego przebiegu, datowane karty, 16 serii FRED i r
 Badanie zdarzeń w archiwum, estymacja OLS, CAR, AAR, CAAR i bootstrap blokowy. Lokalnie 175 testów Python, 21 JS. Bez deklaracji skuteczności rynkowej.
 
 Wersjonowane ustalenia z niepokrywających się zweryfikowanych obserwacji, wycofanie po spadku pokrycia i filtr czasu w kontekście. 176 Python, 21 JS. Poprawiono niejednoznaczny selektor testu formularza.
+
+Cykliczne zasilanie katalogu z pauzą i wspólnym limitem. 177 Python, 21 JS. Raport i dalszy zakres w ENGINEERING_COMPLETION_REPORT.md. Odbiór rzeczywistych danych i urządzenia pozostaje otwarty.

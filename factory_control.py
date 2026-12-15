@@ -66,6 +66,8 @@ def parse(argv):
     )
     for name, value in (("limit", 10), ("budget", 0), ("years", 1)):
         p.add_argument("--" + name, type=int, default=value)
+    p.add_argument("--cycles", type=int, default=1)
+    p.add_argument("--interval-hours", type=int, default=24)
     for name in ("seed", "macro", "news", "events"):
         p.add_argument("--" + name, action="store_true")
     return p.parse_args(argv)

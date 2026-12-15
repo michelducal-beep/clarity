@@ -15,6 +15,8 @@ type Plan = {
 type Status = {
   run: Partial<Plan> & {
     status?: string;
+    cycle?: number;
+    due?: string;
     spent: number;
     cursor: number;
     completed: number;
@@ -68,23 +70,22 @@ export function Factory({
       };
     }[];
   }>();
-  const [facts, found] =
-    useState<
-      {
-        asset: string;
-        category: string;
-        regime: string | null;
-        benchmark: string;
-        sample: number;
-        median: number;
-        horizon: string;
-        quality: number;
-        available: string;
-        stale: boolean;
-        revision: string;
-        sources: string[];
-      }[]
-    >();
+  const [facts, found] = useState<
+    {
+      asset: string;
+      category: string;
+      regime: string | null;
+      benchmark: string;
+      sample: number;
+      median: number;
+      horizon: string;
+      quality: number;
+      available: string;
+      stale: boolean;
+      revision: string;
+      sources: string[];
+    }[]
+  >();
   const refresh = async () => set(await api("live/factory/status"));
   const job = state?.run;
   return (
@@ -147,8 +148,10 @@ export function Factory({
           {job?.status && (
             <>
               <p>
-                {job.status} · {job.cursor}/{job.jobs?.length} · pełne sukcesy{" "}
-                {job.completed} · próby API {job.spent}
+                {job.status} · cykl {job.cycle ?? 1}{" "}
+                {job.due && " · następny " + job.due} · {job.cursor}/
+                {job.jobs?.length} · pełne sukcesy {job.completed} · próby API{" "}
+                {job.spent}
               </p>
               {job.errors.map((e, i) => (
                 <small key={i}>
@@ -209,6 +212,8 @@ export function Factory({
                   .filter(Boolean),
                 limit: Number(d.get("limit")),
                 budget: Number(d.get("budget")),
+                cycles: Number(d.get("cycles")),
+                interval_hours: Number(d.get("interval_hours")),
                 years: Number(d.get("years")),
                 macro: d.has("macro"),
                 events: d.has("events"),
@@ -256,6 +261,28 @@ export function Factory({
             required
           />
         </label>
+        <label>
+          Liczba cykli
+          <input
+            name="cycles"
+            type="number"
+            defaultValue="1"
+            min="1"
+            max="90"
+            required
+          />
+        </label>
+        <label>
+          Odstęp po cyklu (godziny)
+          <input
+            name="interval_hours"
+            type="number"
+            defaultValue="24"
+            min="24"
+            max="720"
+            required
+          />
+        </label>
         {Object.entries({
           seed: "Lista startowa 100 akcji i 30 kryptowalut",
           macro: "Makro FRED",
@@ -273,7 +300,9 @@ export function Factory({
           <p>
             {plan.jobs.length} zadań · szacunek przed cache i ponowieniami{" "}
             {plan.estimated_requests} zapytań · limit prób{" "}
-            {String(plan.scope.budget)}
+            {String(plan.scope.budget)} łącznie · cykle{" "}
+            {String(plan.scope.cycles)} · przerwa{" "}
+            {String(plan.scope.interval_hours)} h
           </p>
           <small>{plan.jobs.map((j) => j[1]).join(", ")}</small>
           {Object.entries(plan.limits.providers).map(([name, v]) => (

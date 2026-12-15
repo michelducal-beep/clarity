@@ -55,3 +55,7 @@ POST /live/risk zwraca metrics.fear.score i components. POST /live/explain udost
 POST /live/trades obsługuje spinoff (wydzielenie) i exchange (pełna wymiana). asset_id oznacza otrzymany instrument, parent_id źródłowy, quantity łączną liczbę nowych jednostek, cost_percent procent przenoszonego kosztu, broker_ref unikalny identyfikator pozycji wyciągu w księdze. Oba instrumenty muszą być akcjami. Pełna wymiana wymaga 100%, a wydzielenie wartości między 0 i 100 z wyłączeniem granic. Powtórzenie aktywnego broker_ref z innym uid daje 409. Zmiana identyfikatorów wymaga anulowania.
 
 POST /live/explain udostępnia excess_path tylko przy dostatecznej liczbie zweryfikowanych ścieżek. W Live USD mediana dzienna jest prezentowana w punktach procentowych. Kwantyle końcowe pokazują rozrzut obserwacji.
+
+## Centrum wiedzy
+
+Wszystkie endpointy /live/factory wymagają tokenu serwera. [Sterowanie kolejką](DATA_PIPELINE.md), [karty](ASSET_INTELLIGENCE_METHODOLOGY.md), [wyniki badań](KNOWLEDGE_BASE_SCHEMA.md) i [badanie wydarzeń](EVENT_STUDY_METHODOLOGY.md) opisują kontrakty. POST /live/factory/validate uruchamia lokalną walidację, zapisuje rewizje ustaleń i zwraca models oraz groups. POST /live/risk dodaje pressure przy dostępnym wyniku cenowym. POST /live/explain zawiera w kontekście asset_cards i findings ograniczone czasowo. Brak danych oznacza pustą kolekcję.
