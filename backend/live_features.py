@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 import numpy as np
 from sklearn.covariance import LedoitWolf
 
+import signals
 import providers
 import store
 from market_data import aligned_returns
@@ -17,6 +18,7 @@ from market_data import aligned_returns
 VERSION = "live-usd-1"
 METHOD = {
     "version": VERSION,
+    "diagnostics": "v2 zero annual hurdle, 95% historical loss, rolling 60 common returns",
     "index": "Daily fixed weights on intersecting dates; no flows or execution costs",
     "risk": "Ledoit-Wolf volatility, Euler contributions; sample Pearson and PCA",
     "stress": "21-session RMS downside percentile versus up to 252 previous windows, minimum 60",
@@ -302,6 +304,7 @@ def summarize(r, ids, registry, weights, days, annual):
         "diversification_score": score,
         "diversification_components": parts,
     }
+    metrics.update(signals.diagnostic(r, w, ids, days, p, annual, cov, exposures))
     rolling = [
         {"date": days[k - 1], "score": diversity(r[k - 60 : k], w)[0]}
         for k in range(60, len(p) + 1, 21)
@@ -311,6 +314,7 @@ def summarize(r, ids, registry, weights, days, annual):
         "metrics": metrics,
         "charts": dict(
             dates=days,
+            daily_returns=p.tolist(),
             index=(100 * np.cumprod(1 + p)).tolist(),
             diversification=rolling,
             **series,
@@ -334,8 +338,10 @@ def compute(series, weights, after, registry, today):
         quality=panel["quality"],
         start=min(set.intersection(*(set(s) for s in series.values()))),
     )
+    report["sentiment_groups"] = signals.breadth(r, ids, registry, days, emotion)
     report["individual"] = {
         uid: {
+            "returns": {str(n): signals.change(col, n) for n in (1, 5, 20, 60, 252)},
             "volatility": float(col.std(ddof=1) * math.sqrt(annual)),
             "stress_score": (features := emotion(col))["stress"][-1],
             "sentiment_proxy": features["sentiment"][-1],
@@ -362,10 +368,15 @@ def compute(series, weights, after, registry, today):
             )
     if after is not None:
         report["after"] = summarize(r, ids, registry, after, days, annual)
+        report["comparison"] = signals.compare(report)
         report["delta"] = {
             key: report["after"]["metrics"][key] - report["metrics"][key]
             for key in (
                 "volatility",
+                "var_95",
+                "downside",
+                "sharpe_zero",
+                "sortino_zero",
                 "capital_hhi",
                 "drawdown",
                 "risk_hhi",

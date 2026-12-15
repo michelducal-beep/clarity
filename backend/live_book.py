@@ -28,7 +28,7 @@ Amount = Annotated[Decimal, Field(gt=0, le=10**12, max_digits=25, decimal_places
 class Trade(BaseModel, extra="forbid", allow_inf_nan=False):
     uid: str = Field(pattern=r"^[a-zA-Z0-9._:-]{1,100}$")
     asset_id: str = Field(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")
-    kind: Literal["buy", "sell", "deposit", "withdraw", "dividend"]
+    kind: Literal["buy", "sell", "deposit", "withdraw", "dividend", "split"]
     quantity: Amount
     price: Amount | None = None
     currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
@@ -70,6 +70,13 @@ class Trade(BaseModel, extra="forbid", allow_inf_nan=False):
             raise ValueError("Supply the execution-date FX rate")
         if self.asset_id.strip() != self.asset_id or not self.asset_id:
             raise ValueError("Invalid asset ID")
+        if self.kind == "split" and (
+            self.currency != "USD"
+            or self.fee
+            or self.nav_before_usd is not None
+            or self.quantity == 1
+        ):
+            raise ValueError("Invalid split ratio or cash fields")
         cash = self.kind in ("deposit", "withdraw")
         if cash != (self.asset_id == "CASH") or (cash and self.fee):
             raise ValueError("Cash movements require CASH and net amount")
@@ -173,6 +180,13 @@ def _replay(entries):
             state.fees += t.fee * fx
             if t.kind in ("deposit", "withdraw"):
                 state.fund(t, q * fx if t.kind == "deposit" else -q * fx)
+            elif t.kind == "split":
+                units = state.units[asset] * q
+                if not Decimal("1e-12") <= units <= 10**18:
+                    raise HTTPException(
+                        422, "Split needs existing units and a supported ratio"
+                    )
+                state.units[asset] = units
             elif t.kind == "dividend":
                 if state.units[asset] <= 0 or t.fee >= q:
                     raise HTTPException(422, "Invalid dividend")

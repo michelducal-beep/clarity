@@ -120,3 +120,15 @@ def test_xirr_and_absent_nav():
     book.append("main", trade("a"))
     book.append("main", trade("b"))
     assert calc()["twr"] is None
+
+
+def test_split_preserves_cost():
+    book.append("main", trade("one", fee=2))
+    book.append("main", trade("split", kind="split", quantity=4, price=None))
+    holding = calc()["holdings"][0]
+    assert holding["quantity"] == 8 and holding["average_cost_usd"] == 25.25
+    book.append("main", trade("sell", kind="sell", quantity=4, price=30))
+    book.append("main", trade("reverse", kind="split", quantity="0.5", price=None))
+    assert calc()["realized_usd"] == 19 and calc()["cost_usd"] == 101
+    with pytest.raises(HTTPException):
+        book.append("other", trade("bad", kind="split", quantity=3, price=None))

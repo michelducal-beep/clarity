@@ -61,6 +61,10 @@ type Metric = {
   stress_score: number | null;
   drawdown: number;
   capital_hhi: number;
+  var_95: number;
+  es: number;
+  sharpe_zero: number | null;
+  sortino_zero: number | null;
   sentiment_proxy: number | null;
   effective_holdings: number;
   contributions: number[] | null;
@@ -166,6 +170,7 @@ const labels: Record<string, string> = {
   withdraw: "Wypłata",
   deposit: "Wpłata",
   dividend: "Dywidenda",
+  split: "Split / scalenie",
 };
 function QuoteLine({ q }: { q?: Quote }) {
   if (!q) return <small>Brak notowania</small>;
@@ -216,6 +221,10 @@ function Analytics({ report: r }: { report: Report }) {
   if (!m) return <p>{labels[r.status] || "Brak wspólnej historii USD"}</p>;
   const metrics: [string, (v: Metric) => string][] = [
     ["Zmienność roczna", (v) => pct(v.volatility)],
+    ["VaR 95% · 1 okres", (v) => pct(v.var_95)],
+    ["ES 95% · 1 okres", (v) => pct(v.es)],
+    ["Sharpe · próg 0%", (v) => score(v.sharpe_zero)],
+    ["Sortino · próg 0%", (v) => score(v.sortino_zero)],
     ["Dywersyfikacja / 100", (v) => score(v.diversification_score)],
     ["Koncentracja HHI", (v) => v.capital_hhi.toFixed(3)],
     ["Efektywne pozycje", (v) => score(v.effective_holdings)],
@@ -796,13 +805,18 @@ export function Live() {
                   value={op}
                   onChange={(e) => kind(e.target.value)}
                 >
-                  {["buy", "sell", "dividend", "deposit", "withdraw"].map(
-                    (x) => (
-                      <option key={x} value={x}>
-                        {labels[x]}
-                      </option>
-                    ),
-                  )}
+                  {[
+                    "buy",
+                    "sell",
+                    "dividend",
+                    "split",
+                    "deposit",
+                    "withdraw",
+                  ].map((x) => (
+                    <option key={x} value={x}>
+                      {labels[x]}
+                    </option>
+                  ))}
                 </select>
                 {(selected || cash) && (
                   <form
@@ -814,7 +828,11 @@ export function Live() {
                     }}
                   >
                     <label>
-                      {cash || op === "dividend" ? "Kwota" : "Jednostki"}
+                      {cash || op === "dividend"
+                        ? "Kwota"
+                        : op === "split"
+                          ? "Nowe jednostki za jedną starą (np. 2 lub 0.5)"
+                          : "Jednostki"}
                       <input
                         name="quantity"
                         type="number"
@@ -823,7 +841,7 @@ export function Live() {
                         required
                       />
                     </label>
-                    {!cash && op !== "dividend" && (
+                    {!cash && op !== "split" && op !== "dividend" && (
                       <label>
                         Cena wykonania
                         <input
@@ -835,81 +853,87 @@ export function Live() {
                         />
                       </label>
                     )}
-                    <label>
-                      Waluta transakcji
-                      <input
-                        name="currency"
-                        value={currency}
-                        onChange={(e) => {
-                          setReference("");
-                          fx(e.target.value.toUpperCase());
-                        }}
-                        pattern="[A-Z]{3}"
-                        required
-                      />
-                    </label>
-                    <label>
-                      USD za jednostkę waluty w dniu operacji
-                      <input
-                        name="fx_usd"
-                        type="number"
-                        step="any"
-                        min="0.000000000001"
-                        key={currency}
-                        defaultValue={currency === "USD" ? "1" : ""}
-                        readOnly={currency === "USD"}
-                        required
-                      />
-                    </label>
-                    {currency !== "USD" && (
+                    {op !== "split" && (
                       <>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            const form = e.currentTarget.form!;
-                            const stamp = String(
-                              new FormData(form).get("at") || "",
-                            );
-                            setReference("");
-                            run(async () => {
-                              const when = stamp ? new Date(stamp) : new Date();
-                              const r = await api(
-                                "live/fx?" +
-                                  new URLSearchParams({
-                                    currency,
-                                    at: when.toISOString(),
-                                  }),
-                              );
-                              setReference(
-                                r.status === "success"
-                                  ? r.symbol +
-                                      " · " +
-                                      r.session +
-                                      " · " +
-                                      r.fx_usd +
-                                      " USD. Użyj kursu wykonania, jeśli go znasz."
-                                  : labels[r.status] || "Brak kursu",
-                              );
-                            });
-                          }}
-                        >
-                          Sprawdź poprzednie zamknięcie FX · EODHD
-                        </button>
-                        <small>{reference}</small>
+                        <label>
+                          Waluta transakcji
+                          <input
+                            name="currency"
+                            value={currency}
+                            onChange={(e) => {
+                              setReference("");
+                              fx(e.target.value.toUpperCase());
+                            }}
+                            pattern="[A-Z]{3}"
+                            required
+                          />
+                        </label>
+                        <label>
+                          USD za jednostkę waluty w dniu operacji
+                          <input
+                            name="fx_usd"
+                            type="number"
+                            step="any"
+                            min="0.000000000001"
+                            key={currency}
+                            defaultValue={currency === "USD" ? "1" : ""}
+                            readOnly={currency === "USD"}
+                            required
+                          />
+                        </label>
+                        {currency !== "USD" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                const form = e.currentTarget.form!;
+                                const stamp = String(
+                                  new FormData(form).get("at") || "",
+                                );
+                                setReference("");
+                                run(async () => {
+                                  const when = stamp
+                                    ? new Date(stamp)
+                                    : new Date();
+                                  const r = await api(
+                                    "live/fx?" +
+                                      new URLSearchParams({
+                                        currency,
+                                        at: when.toISOString(),
+                                      }),
+                                  );
+                                  setReference(
+                                    r.status === "success"
+                                      ? r.symbol +
+                                          " · " +
+                                          r.session +
+                                          " · " +
+                                          r.fx_usd +
+                                          " USD. Użyj kursu wykonania, jeśli go znasz."
+                                      : labels[r.status] || "Brak kursu",
+                                  );
+                                });
+                              }}
+                            >
+                              Sprawdź poprzednie zamknięcie FX · EODHD
+                            </button>
+                            <small>{reference}</small>
+                          </>
+                        )}
+                        {!cash && (
+                          <label>
+                            Prowizja w walucie transakcji
+                            <input
+                              name="fee"
+                              type="number"
+                              step="any"
+                              min="0"
+                              defaultValue="0"
+                              required
+                            />
+                          </label>
+                        )}
                       </>
-                    )}
-                    {!cash && (
-                      <label>
-                        Prowizja w walucie transakcji
-                        <input
-                          name="fee"
-                          type="number"
-                          step="any"
-                          min="0"
-                          defaultValue="0"
-                          required
-                        />
-                      </label>
                     )}
                     {(cash || op === "buy") && (
                       <label>

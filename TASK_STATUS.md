@@ -45,3 +45,7 @@ Dołączono identyfikator kompilacji PWA, kontrolę zgodności z serwerem i diag
 ## Silnik USD po d39bca8
 
 Pierwszy etap obejmuje osobny rejestr i księgę /live, pobieranie notowań, szeregi USD, profile, analizę zdarzeń i zgodę na AI. 115 testów pytest przeszło lokalnie z kontrolowanymi odpowiedziami. Nie potwierdzono sesji dostawców na komputerze właściciela. Instrukcja Windows bez Dockera w docs/live-setup.md. Widok rynkowy i testy E2E dodano w kolejnym etapie.
+
+## Clarity 1.0 · 15 grudnia 2026
+
+AUTOMATED TESTS PASSED · rozszerzenia ryzyka, reżimu, symulacji i splitów. 136 przypadków Python i 20 Node. Próby kontrolowane.
