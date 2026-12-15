@@ -53,5 +53,5 @@ self.addEventListener("push", (e) =>
 );
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.openWindow("./#notifications"));
+  e.waitUntil(self.clients.openWindow("./#live"));
 });

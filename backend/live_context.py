@@ -387,7 +387,10 @@ def _validated(raw, evidence):
         {k: v for k, v in parsed.items() if k != "evidence_ids"}, ensure_ascii=False
     )
     numbers = r"(?<![\w.,])[+-]?\d+(?:[.,]\d+)?%?"
-    supplied = json.dumps(evidence["event"], ensure_ascii=False)
+    supplied = json.dumps(
+        [evidence["event"], evidence.get("history"), evidence.get("current_macro")],
+        ensure_ascii=False,
+    )
     if set(re.findall(numbers, prose)) - set(re.findall(numbers, supplied)):
         raise ValueError("Unsupported numeric claim")
     if re.search(
@@ -418,6 +421,32 @@ async def _cloud(ctx):
             "Headline only. No portfolio, probabilities or invented statistics."
         ],
     )
+    evidence["task"] = (
+        "asset" if event["category"] in ("earnings", "guidance") else "market"
+    )
+    if os.getenv("CLARITY_SHARE_AGGREGATES") == "1":
+        evidence["task"] = "history"
+        evidence["history"] = {
+            k: {
+                h: {
+                    f: v.get(f)
+                    for f in ("count", "horizon", "median", "unit")
+                    if f in v
+                }
+                for h, v in ctx["historical_data"].get(k, {}).items()
+            }
+            for k in sorted(evidence["assets"])[:5]
+        }
+        evidence["current_macro"] = {
+            k: {
+                f: v.get(f) for f in ("value", "unit", "observed", "source", "input_id")
+            }
+            for k, v in ctx["current_macro"]["series"].items()
+            if v["status"] == "success"
+        }
+        evidence["limitations"].append(
+            "Current macro is latest vintage only. History is benchmark-relative, conditional and descriptive."
+        )
     signature = json.dumps(
         [
             VERSION,
@@ -480,6 +509,7 @@ async def explain(uid, weights, registry, mode="context"):
         KeyError,
         AttributeError,
     ) as exc:
+        response["fallback"] = "local_context"
         response["status"] = (
             "rate_limited"
             if getattr(exc, "status_code", None) == 429

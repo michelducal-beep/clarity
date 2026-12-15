@@ -51,3 +51,5 @@ Pierwszy etap obejmuje osobny rejestr i księgę /live, pobieranie notowań, sze
 AUTOMATED TESTS PASSED · rozszerzenia ryzyka, reżimu, symulacji i splitów. 136 przypadków Python i 20 Node. Próby kontrolowane.
 
 AUTOMATED TESTS PASSED · FRED, wersjonowane migawki, import 10 i 60 sesji, reakcje oraz eksperymenty. 138 testów Python.
+
+AUTOMATED TESTS PASSED · podpis VAPID, rejestracja i usuwanie subskrypcji na odpowiedź 410, rezerwacja kosztów Claude. 140 Python i 20 Node. Fizyczne doręczenie oraz rzeczywista faktura wymagają odbioru.

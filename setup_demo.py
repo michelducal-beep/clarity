@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 ENV = ROOT / "backend" / ".env"
 BASE_URL = "http://127.0.0.1:8000"
 COMPOSE = ["docker", "compose", "--env-file", "backend/.env"]
-SECRETS = ("CLARITY_TOKEN", "POSTGRES_PASSWORD")
+SECRETS = ("CLARITY_TOKEN", "POSTGRES_PASSWORD", "CLARITY_VAPID_KEY")
 
 
 class SetupError(Exception):
@@ -76,7 +76,7 @@ def configure(path=ENV):
                     "Sprawdź POSTGRES_PASSWORD. W Compose wymagane są znaki URL-safe. Nie zmieniaj hasła istniejącej bazy bez kopii i aktualizacji roli."
                 )
             continue
-        replacement = name + "=" + secrets.token_urlsafe(36)
+        replacement = name + "=" + secrets.token_urlsafe(32 if name == "CLARITY_VAPID_KEY" else 36)
         if name not in entries:
             lines.append(replacement)
         else:

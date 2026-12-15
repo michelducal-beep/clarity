@@ -35,3 +35,7 @@ typing_extensions==4.16.0
 typing-inspection==0.4.5
 certifi==2026.11.20
 et_xmlfile==2.0.0
+
+cryptography==50.0.0
+cffi==2.1.1
+pycparser==3.00

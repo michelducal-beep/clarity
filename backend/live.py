@@ -19,6 +19,8 @@ import regimes
 import store
 import transport
 import usage
+import spending
+import push
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -91,6 +93,7 @@ def notify(book, items):
         )
     if fresh:
         store.archive(kind, fresh)
+        return True
 
 
 async def dashboard(book, refresh=False):
@@ -133,7 +136,8 @@ async def scheduled(minutes, cap):
                     news = await live_context.headlines(
                         report["weights"], market.registry()
                     )
-                    notify("main", news["items"])
+                    if notify("main", news["items"]):
+                        await push.dispatch("main")
             else:
                 status = "empty" if not count else "over_limit"
             store.archive(
@@ -264,7 +268,8 @@ async def news(book: Book = "main"):
     weights = p["weights"] if p["status"] == "success" else {}
     result = await live_context.headlines(weights, market.registry())
     if weights:
-        notify(book, result["items"])
+        if notify(book, result["items"]):
+            await push.dispatch(book)
     return result
 
 
@@ -360,7 +365,9 @@ async def historical_fx(
 
 @router.get("/usage")
 def counters():
-    return usage.overview([*transport.HOSTS.values(), "Claude"])
+    result = usage.overview([*transport.HOSTS.values(), "Claude"])
+    result["providers"]["Claude"]["cost"] = spending.report()
+    return result
 
 
 @router.get("/stress")

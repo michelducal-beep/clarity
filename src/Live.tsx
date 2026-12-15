@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, authenticate, token } from "./services.js";
+import { api, authenticate, token, connectPush } from "./services.js";
 import { Fork } from "./Stories";
 import "./live.css";
 
@@ -375,6 +375,7 @@ export function Live() {
     [rules, change] = useState<Rules>(),
     [alerts, inbox] = useState<Alert[]>([]);
   type Usage = {
+    cost?: { status: string; month?: string; reserved_month?: string };
     day: { calls: number };
     month: {
       calls: number;
@@ -1034,7 +1035,7 @@ export function Live() {
                               if (
                                 mode === "claude" &&
                                 !confirm(
-                                  "Wysłać kontekst zdarzenia i powiązane instrumenty do Anthropic? To pojedyncze żądanie może być płatne.",
+                                  "Wysłać nagłówek i publiczne instrumenty do Anthropic? Jeśli włączono udostępnianie agregatów, dołączone będą statystyki historyczne i makro. To pojedyncze żądanie może być płatne.",
                                 )
                               )
                                 return;
@@ -1105,7 +1106,8 @@ export function Live() {
                   <summary>Zużycie API i limity</summary>
                   <small>
                     Próby wysłania zapytań w tej bazie od wprowadzenia
-                    liczników. Dzień i miesiąc UTC. Koszt nieznany.
+                    liczników. Dzień i miesiąc UTC. Koszt zależy od
+                    konfiguracji.
                   </small>
                   <button
                     onClick={() =>
@@ -1133,10 +1135,59 @@ export function Live() {
                           Tokeny wejścia / wyjścia w miesiącu{" "}
                           {v.month.input_tokens} / {v.month.output_tokens} ·
                           odpowiedzi z pomiarem {v.month.metered_responses}
+                          {v.cost?.month
+                            ? " · szacunek z rezerwą " + v.cost.month + " USD"
+                            : " · koszt nieznany"}
                         </small>
                       )}
                     </p>
                   ))}
+                </details>
+                <details>
+                  <summary>Powiadomienia na urządzeniu</summary>
+                  <small>
+                    Włącz także alerty poniżej. Na iPhonie otwórz aplikację z
+                    ekranu początkowego. Wymaga prywatnego HTTPS.
+                  </small>
+                  <button
+                    onClick={() =>
+                      run(async () => {
+                        const key = await api("live/push/key");
+                        const ok = await connectPush(
+                          key.public_key,
+                          (sub: { endpoint: string }) =>
+                            api("live/push/subscribe", {
+                              endpoint: sub.endpoint,
+                            }),
+                        );
+                        say(
+                          ok
+                            ? "Urządzenie zarejestrowane."
+                            : "Brak zgody na powiadomienia.",
+                        );
+                      })
+                    }
+                  >
+                    Zarejestruj urządzenie
+                  </button>
+                  <button
+                    onClick={() =>
+                      run(async () => {
+                        const sub = await (
+                          await navigator.serviceWorker.ready
+                        ).pushManager.getSubscription();
+                        if (sub) {
+                          await api("live/push/unsubscribe", {
+                            endpoint: sub.endpoint,
+                          });
+                          await sub.unsubscribe();
+                        }
+                        say("Wyłączono na urządzeniu.");
+                      })
+                    }
+                  >
+                    Wyłącz na urządzeniu
+                  </button>
                 </details>
                 <h2>Alerty w aplikacji</h2>
                 <small>

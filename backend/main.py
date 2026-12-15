@@ -282,6 +282,8 @@ from intelligence import router as intelligence_router
 app.include_router(intelligence_router)
 from live import router as live_router
 app.include_router(live_router)
+from push import router as push_router
+app.include_router(push_router)
 
 dist = Path(__file__).resolve().parents[1] / "dist"
 if dist.is_dir():

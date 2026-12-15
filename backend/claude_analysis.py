@@ -1,12 +1,20 @@
 """Opt-in cloud analysis; never called automatically by news ingestion."""
 import asyncio
 import usage
+import spending
 import json
 import os
 import re
 import httpx
 
-PROMPT_VERSION = "1.3"
+PROMPT_VERSION = "1.4"
+PROMPTS = {
+    "market": "Explain transmission channels and evidence quality.",
+    "portfolio": "Separate reported exposures from possible transmission. Never infer holdings.",
+    "history": "Distinguish observed event reactions from predictions. Explain selection bias.",
+    "sentiment": "Distinguish price-based stress from directly measured investor sentiment.",
+    "asset": "Separate operating fundamentals from short term changes in market prices.",
+}
 SYSTEM = """You are Clarity's senior financial research analyst for equities and crypto.
 Your role combines market intelligence, macroeconomic research, equity research,
 crypto research, behavioral finance and portfolio risk interpretation.
@@ -52,6 +60,7 @@ async def analyze(evidence: dict) -> dict:
         raise ValueError("Evidence exceeds size limit")
     try:
         ticket = await asyncio.to_thread(usage.charge, "Claude")
+        reservation = await asyncio.to_thread(spending.reserve)
     except usage.BudgetExceeded:
         raise
     except Exception:
@@ -62,7 +71,7 @@ async def analyze(evidence: dict) -> dict:
                 "https://api.anthropic.com/v1/messages",
                 headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
                 json={"model": model, "max_tokens": 4096,
-                      "system": SYSTEM, "messages": [{"role": "user", "content": payload}]},
+                      "system": SYSTEM+"\n"+PROMPTS.get(evidence.get("task"),PROMPTS["market"]), "messages": [{"role": "user", "content": payload}]},
             )
             response.raise_for_status()
             raw = response.json()
@@ -70,6 +79,7 @@ async def analyze(evidence: dict) -> dict:
                 raise RuntimeError("Invalid response envelope")
             try:
                 await asyncio.to_thread(usage.charge, "Claude", ticket, raw.get("usage"))
+                await asyncio.to_thread(spending.settle,reservation,raw.get("usage"))
             except Exception:
                 raise RuntimeError("Usage ledger unavailable") from None
             if raw.get("stop_reason") != "end_turn":
