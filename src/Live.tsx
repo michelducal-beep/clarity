@@ -768,6 +768,7 @@ export function Live() {
                   Dane na żądanie · pamięć 5 min · opóźnienie źródła nieznane.
                   Odświeżenie może zużyć limit API.
                 </small>
+                <History key={JSON.stringify(book.trades)} run={run} />
                 {book.nav.length > 0 && (
                   <>
                     <h2>Historia wycen USD</h2>
@@ -958,6 +959,11 @@ export function Live() {
                   <>
                     <h2>{selected}</h2>
                     <QuoteLine q={quote} />
+                    <Events
+                      key={"events" + selected}
+                      asset={selected}
+                      run={run}
+                    />
                     <Reference key={selected} asset={selected} run={run} />
                     <button
                       className="card full"
@@ -1605,5 +1611,190 @@ export function Live() {
         <p role="status">{busy ? "Pobieranie danych…" : message}</p>
       )}
     </div>
+  );
+}
+
+type DailyPoint = {
+  at: string;
+  value: number;
+  net: number;
+  profit: number;
+  twr: number | null;
+};
+function History({ run }: { run: (fn: () => Promise<void>) => Promise<void> }) {
+  const [data, setData] = useState<{
+    points: DailyPoint[];
+    missing: number;
+    unavailable: string[];
+    first: string;
+  }>();
+  const [field, metric] = useState<"value" | "net" | "profit" | "twr">("value");
+  const [period, choose] = useState("MAX");
+  const points = data?.points ?? [];
+  const end = points.at(-1)?.at;
+  const ranges: Record<string, DailyPoint[]> = {};
+  if (end && points.length > 1) {
+    const last = Date.parse(end);
+    for (const [label, days] of Object.entries({
+      "1D": 1,
+      "1W": 7,
+      "1M": 30,
+      "3M": 90,
+      "6M": 180,
+      YTD: (last - Date.parse(end.slice(0, 4) + "-01-01")) / 86400000,
+      "1Y": 365,
+    })) {
+      const start = last - days * 86400000;
+      const selection = points.filter((p) => Date.parse(p.at) >= start);
+      if (selection.length >= 2 && Date.parse(selection[0].at) === start)
+        ranges[label] = selection;
+    }
+    ranges[data?.first === points[0].at ? "ALL" : "MAX"] = points;
+  }
+  const current = ranges[period] ?? points;
+  return (
+    <details>
+      <summary>Historia dzienna USD</summary>
+      <p>Do 365 dni · EODHD i CoinGecko · pobranie zużywa limit API.</p>
+      <button
+        onClick={() => run(async () => setData(await api("live/history", {})))}
+      >
+        Przelicz historię
+      </button>
+      {data && (
+        <>
+          <p>
+            {points.length} wycen · pominięte dni bez kompletu cen (w tym
+            weekendy) {data.missing}
+          </p>
+          {data.unavailable.length > 0 && (
+            <p role="status">
+              Brak aktualnych danych · {data.unavailable.join(", ")}
+            </p>
+          )}
+          {points.length > 1 && (
+            <>
+              <div>
+                {Object.keys(ranges).map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={ranges[k] === current}
+                    onClick={() => choose(k)}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+              <label>
+                Miara od początku księgi
+                <select
+                  value={field}
+                  onChange={(e) => metric(e.target.value as typeof field)}
+                >
+                  <option value="value">Wartość USD</option>
+                  <option value="net">Wpłaty netto USD</option>
+                  <option value="profit">Wynik USD</option>
+                  <option value="twr">TWR %</option>
+                </select>
+              </label>
+              {current.some((p) => p[field] == null) ? (
+                <p>Brak wycen sprzed przepływów do obliczenia TWR.</p>
+              ) : (
+                <>
+                  <strong>
+                    {field === "twr"
+                      ? current.at(-1)!.twr!.toFixed(2) + "%"
+                      : money(current.at(-1)![field])}
+                  </strong>
+                  <Line
+                    values={current.map((p) => p[field]!)}
+                    dates={current.map((p) => p.at)}
+                  />
+                </>
+              )}
+              <small>
+                Oś obejmuje tylko dostępne obserwacje. Kursy transakcji pochodzą
+                z księgi. Uzgodnij splity i dywidendy przed interpretacją.
+              </small>
+            </>
+          )}
+        </>
+      )}
+    </details>
+  );
+}
+
+function Events({
+  asset,
+  run,
+}: {
+  asset: string;
+  run: (fn: () => Promise<void>) => Promise<void>;
+}) {
+  const [data, show] = useState<{
+    status: string;
+    missing: string[];
+    items: {
+      kind: string;
+      date: string;
+      payment?: string;
+      ratio?: string;
+      amount?: string;
+      currency?: string;
+      observed: string;
+      adjusted?: boolean;
+    }[];
+  }>();
+  return (
+    <details>
+      <summary>Zdarzenia spółki</summary>
+      <p>
+        EODHD · wybrane akcje USD. Uzgodnij z wyciągiem brokera. Zdarzenia nie
+        zmieniają księgi. Przejęcia i wydzielenia wymagają ręcznego rozliczenia.
+      </p>
+      <button
+        onClick={() =>
+          run(async () =>
+            show(
+              await api(
+                "live/actions?asset_id=" + encodeURIComponent(asset),
+                {},
+              ),
+            ),
+          )
+        }
+      >
+        Pobierz kalendarz · do 3 zapytań
+      </button>
+      {data && (
+        <>
+          <p>
+            {data.status === "invalid"
+              ? "Brak mapowania EODHD"
+              : data.missing.length
+                ? "Nie odświeżono · " + data.missing.join(", ")
+                : "Zdarzenia · " + data.items.length}
+          </p>
+          {data.items.map((r) => (
+            <p key={r.kind + r.date}>
+              {r.date} ·{" "}
+              {r.kind === "earnings"
+                ? "Publikacja wyników"
+                : r.kind === "splits"
+                  ? "Split " + r.ratio
+                  : "Ex-dividend " +
+                    r.amount +
+                    " " +
+                    r.currency +
+                    (r.adjusted ? " (skorygowana)" : "") +
+                    " · wypłata " +
+                    (r.payment || "brak daty")}
+              <br />
+              <small>Pobrano {date(r.observed)}</small>
+            </p>
+          ))}
+        </>
+      )}
+    </details>
   );
 }

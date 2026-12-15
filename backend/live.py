@@ -518,3 +518,17 @@ def listing_events(asset_id: str):
         ticker=asset["ticker"],
         events=asset.get("listing_history", []),
     )
+
+
+@router.post("/history")
+async def historical_nav(book: Book = "main"):
+    import live_nav
+
+    return await live_nav.build(ledger.trades(book), market.registry())
+
+
+@router.post("/actions")
+async def corporate_actions(asset_id: str):
+    import actions
+
+    return await actions.refresh(asset_id, listing(asset_id))

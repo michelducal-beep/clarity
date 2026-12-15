@@ -157,3 +157,24 @@ def test_corrections_guard_replay_and_preserve_ids():
     assert book.positions(book.trades("main"))["AAPL"] == 1e-12
     with store.database() as sql:
         assert sql("SELECT count(*) FROM archive_history").fetchone()[0] == 2
+
+
+def test_history_uses_raw_prices_units_and_cash():
+    from live_nav import reconstruct
+
+    rows = [
+        trade("one", quantity=1, currency="EUR", fx_usd="1.1"),
+        trade("two", kind="split", quantity=2, price=None, at="2024-01-03T00:00:00Z"),
+        trade(
+            "three", kind="dividend", quantity=3, price=None, at="2024-01-04T00:00:00Z"
+        ),
+    ]
+    result = reconstruct(
+        [t.model_dump(mode="json") for t in rows],
+        {"AAPL": {"2024-01-02": 110, "2024-01-03": 55, "2024-01-05": 56}},
+        datetime(2024, 1, 6).date(),
+    )
+    assert result["missing"] == 1
+    assert [p["value"] for p in result["points"]] == [110, 110, 115]
+    assert result["points"][-1]["profit"] == 5
+    assert result["points"][-1]["twr"] == pytest.approx(100 * 5 / 110)

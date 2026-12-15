@@ -37,6 +37,14 @@ async def close_jobs(weights, registry, now=None):
             actions["profile:" + key] = lambda key=key: live_profiles.profile(
                 registry[key]
             )
+    if os.getenv("LIVE_DAILY_ACTIONS") == "1":
+        import actions as corporate
+
+        for key in sorted(weights):
+            if registry[key].get("kind") != "crypto":
+                actions["events:" + key] = lambda key=key: corporate.refresh(
+                    key, registry[key]
+                )
     for key, action in actions.items():
         uid = date_id + ":" + key
         prior = store.get_record(JOBS, uid) or {}
