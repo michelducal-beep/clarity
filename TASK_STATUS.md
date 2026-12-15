@@ -4,6 +4,10 @@
 
 Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Tryb demonstracyjny na stronie startowej zachowuje dotychczasowe dane. Oba tryby używają osobnych ksiąg.
 
+## Nowy interfejs USD
+
+Zacznij od [raportu produktu](docs/FINAL_PRODUCT_STATUS.md). Główny adres otwiera logowanie. Test syntetyczny jest dostępny przez #home. Sprawdź najnowszy przebieg Actions na develop oraz pliki Clarity-QA. Poprzednie liczby i opisy poniżej dotyczą wcześniejszych wersji.
+
 ## Stan integracji USD
 
 Działa osobna ścieżka portfela, cen, analiz i powiadomień. Lokalnie przeszło 147 testów Pythona, 20 JavaScript oraz Chromium i WebKit na czterech szerokościach. Sprawdzono SQLite, PostgreSQL, brak danych i limity. Testy ścieżki USD korzystały z kontrolowanych odpowiedzi dostawców. Otwarte są weryfikacja rzeczywistych usług, historyczna walidacja modeli i odbiór powiadomień na fizycznym urządzeniu.

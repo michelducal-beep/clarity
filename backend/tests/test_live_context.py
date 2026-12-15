@@ -278,3 +278,12 @@ def test_nasdaq_segment_quote(monkeypatch):
         run(market.twelve("NVDA", "XNYS"))
     with pytest.raises(ValueError):
         run(market.twelve("AAPL", "XNAS"))
+
+
+def test_monitor_without_alerts_requires_opt_in(monkeypatch):
+    import live
+    monkeypatch.delenv("LIVE_MONITOR_NEWS", raising=False)
+    assert not live.monitor_news(False)
+    assert live.monitor_news(True)
+    monkeypatch.setenv("LIVE_MONITOR_NEWS", "1")
+    assert live.monitor_news(False)

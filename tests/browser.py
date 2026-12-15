@@ -38,9 +38,13 @@ def check(engine, width):
         time.sleep(0.05)
     assert server.started
     page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/")
-    page.get_by_text("Połącz z własnym serwerem").wait_for()
+    page.get_by_text("Zaloguj się do Clarity").wait_for()
     if width == 320:
-        page.get_by_label("Token Clarity").fill(os.environ["CLARITY_TOKEN"])
+        page.get_by_label("Kod dostępu").fill("invalid")
+        page.get_by_text("Otwórz portfel USD").click()
+        page.get_by_text("Nie udało się potwierdzić dostępu.", exact=False).wait_for()
+        assert page.get_by_label("Kod dostępu").input_value() == ""
+        page.get_by_label("Kod dostępu").fill(os.environ["CLARITY_TOKEN"])
         page.get_by_text("Otwórz portfel USD").click()
         page.get_by_role("button", name="Ustawienia", exact=True).click()
         page.get_by_text("API v1 ·",exact=False).wait_for()
@@ -56,7 +60,7 @@ def check(engine, width):
         page.evaluate("window.dispatchEvent(new Event('online'))")
         page.get_by_text("· połączono",exact=False).wait_for()
         page.reload()
-        page.get_by_text("Połącz z własnym serwerem").wait_for()
+        page.get_by_text("Zaloguj się do Clarity").wait_for()
     page.get_by_text("Wróć do demo").click()
 
     def click(name):
@@ -237,6 +241,8 @@ def check(engine, width):
             page.get_by_text("Dziennik zmian",exact=True).click()
             click("Pobierz ostatnie wpisy i wersje")
             has("Zastąpiona · NVDA")
+            click("Optymalizacja")
+            has("Koncentracja portfela")
             click("Ryzyko")
             page.get_by_text("Porównanie z rynkiem", exact=True).click()
             click("Porównaj z SPY")

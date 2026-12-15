@@ -693,9 +693,17 @@ const tabs = [
   "Symulator",
   "Clarity AI",
   "Ustawienia",
+  "Optymalizacja",
+  "Scenariusze",
 ];
 const dock = [5, 0, 3, 6, 7];
-export function Live({ version }: { version: React.ReactNode }) {
+export function Live({
+  version,
+  expired,
+}: {
+  version: React.ReactNode;
+  expired: boolean;
+}) {
   const [offset, page] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [connected, setConnected] = useState(false);
@@ -985,10 +993,15 @@ export function Live({ version }: { version: React.ReactNode }) {
             });
           }}
         >
-          <h2>Połącz z własnym serwerem</h2>
+          <h2>Zaloguj się do Clarity</h2>
+          {expired && (
+            <p role="alert">
+              Nie udało się potwierdzić dostępu. Sprawdź kod sesji.
+            </p>
+          )}
           <small>
-            Sesja prywatna · token pozostaje w pamięci tej karty do ponownego
-            załadowania.
+            Użyj prywatnego kodu dostępu z serwera Clarity. Odświeżenie strony
+            kończy sesję.
           </small>
           {!localServer() && (
             <>
@@ -1015,7 +1028,7 @@ export function Live({ version }: { version: React.ReactNode }) {
             </>
           )}
           <label>
-            Token Clarity
+            Kod dostępu
             <input autoComplete="off" type="password" required />
           </label>
           <button className="primary" disabled={busy}>
@@ -1027,6 +1040,11 @@ export function Live({ version }: { version: React.ReactNode }) {
           {tab === 8 && (
             <button onClick={() => (location.hash = "home")}>
               Wróć do demo
+            </button>
+          )}
+          {tab === 8 && (
+            <button className="actionRow" onClick={() => location.reload()}>
+              Wyloguj się
             </button>
           )}
           {tab === 8 && info && (
@@ -1044,18 +1062,13 @@ export function Live({ version }: { version: React.ReactNode }) {
               <p>Wycena księgi · {date(book.as_of)}</p>
               <Diagnostics run={run} />
               <Factory run={run} />
-              <button
-                onClick={() => {
-                  location.reload();
-                }}
-              >
-                Rozłącz i usuń token z pamięci
-              </button>
             </details>
           )}
           <Dock
             disabled={busy}
-            active={tab === 1 || tab === 2 ? 1 : dock.indexOf(tab)}
+            active={
+              tab === 10 ? 2 : [1, 2, 9].includes(tab) ? 1 : dock.indexOf(tab)
+            }
             open={(i) => navigate(dock[i])}
           />
           <fieldset disabled={busy}>
@@ -1080,21 +1093,25 @@ export function Live({ version }: { version: React.ReactNode }) {
                   {book.nav.length > 1 && <Curve data={book.nav} />}
                 </article>
                 <div className="tiles">
-                  {[
-                    ["Pozycje", book.holdings.length],
-                    [
-                      "Największa waga",
-                      funded
-                        ? pct(Math.max(...Object.values(book.weights)))
-                        : "—",
-                    ],
-                    ["XIRR", pct(book.mwr)],
-                  ].map(([label, v], i) => (
-                    <button key={label} onClick={() => navigate([0, 2, 0][i])}>
-                      {label}
-                      <strong>{v}</strong>
-                    </button>
-                  ))}
+                  <button onClick={() => navigate(2)}>
+                    Ocena portfela<strong>—</strong>
+                    <span>Profil ryzyka ›</span>
+                  </button>
+                  <button onClick={() => navigate(2)}>
+                    Dywersyfikacja
+                    <strong>
+                      {report?.status === "success"
+                        ? score(report.metrics?.diversification_score ?? null)
+                        : "—"}
+                    </strong>
+                    <span>
+                      {report?.status === "success" ? "na 100" : "Oblicz ›"}
+                    </span>
+                  </button>
+                  <button onClick={() => navigate(10)}>
+                    Perspektywa kwartalna<strong>—</strong>
+                    <span>Scenariusze ›</span>
+                  </button>
                 </div>
                 <h2>Kluczowe wydarzenia dla Twojego portfela</h2>
                 {news
@@ -1123,7 +1140,7 @@ export function Live({ version }: { version: React.ReactNode }) {
                 )}
                 <button
                   className="actionRow"
-                  onClick={() => navigate(book.holdings.length ? 3 : 1)}
+                  onClick={() => navigate(book.holdings.length ? 10 : 1)}
                 >
                   {book.holdings.length
                     ? "Scenariusze dla portfela"
@@ -1132,18 +1149,91 @@ export function Live({ version }: { version: React.ReactNode }) {
                 </button>
               </>
             )}
-            {(tab === 0 || tab === 2 || tab === 1) && (
+            {tab === 10 && (
+              <>
+                <h2>Perspektywa kwartalna</h2>
+                <p>
+                  Brak zweryfikowanej prognozy na 3 miesiące. Poniższe warianty
+                  dotyczą wydarzeń i nie określają horyzontu ani
+                  prawdopodobieństwa.
+                </p>
+                {news
+                  .filter((x) => x.exposure && !x.stale && x.scenarios.length)
+                  .map((x) => (
+                    <article key={x.id}>
+                      <button
+                        className="full"
+                        onClick={() => navigate(3, x.id)}
+                      >
+                        {x.title} ›
+                      </button>
+                      <small>
+                        {x.source} · {date(x.published)} · {pct(x.exposure)}
+                      </small>
+                      <Fork scenarios={x.scenarios} />
+                    </article>
+                  ))}
+                {!news.some(
+                  (x) => x.exposure && !x.stale && x.scenarios.length,
+                ) && <small>Brak aktualnych scenariuszy dla pozycji.</small>}
+                <button className="actionRow" onClick={() => navigate(6)}>
+                  Sprawdź zmianę alokacji ›
+                </button>
+              </>
+            )}
+            {[0, 1, 2, 9].includes(tab) && (
               <div className="segments">
-                {["Przegląd", "Pozycje", "Ryzyko"].map((t, i) => (
-                  <button
-                    key={t}
-                    aria-pressed={tab === i}
-                    onClick={() => navigate(i)}
-                  >
-                    {t}
-                  </button>
-                ))}
+                {["Przegląd", "Pozycje", "Ryzyko", "Optymalizacja"].map(
+                  (t, i) => (
+                    <button
+                      key={t}
+                      aria-pressed={tab === (i === 3 ? 9 : i)}
+                      onClick={() => navigate(i === 3 ? 9 : i)}
+                    >
+                      {t}
+                    </button>
+                  ),
+                )}
               </div>
+            )}
+            {tab === 9 && (
+              <>
+                <h2>Koncentracja portfela</h2>
+                <Structure weights={book.weights} />
+                {report?.sensitivity && report.metrics && !report.proposed ? (
+                  <article>
+                    <b>
+                      Zmniejszenie udziału {report.sensitivity.leader} o{" "}
+                      {pct(report.sensitivity.shift)} portfela
+                    </b>
+                    <p>
+                      Zmienność roczna {pct(report.metrics.volatility)} →{" "}
+                      {pct(report.sensitivity.metrics.volatility)}
+                    </p>
+                    <p>
+                      Dywersyfikacja{" "}
+                      {score(report.metrics.diversification_score)} →{" "}
+                      {score(report.sensitivity.metrics.diversification_score)}
+                    </p>
+                    <small>
+                      {labels[report.status]} · {report.as_of} · Historyczny
+                      test przesunięcia wagi. Bez kosztów i podatków. Wynik nie
+                      wyznacza optymalnego składu.
+                    </small>
+                  </article>
+                ) : (
+                  <small>
+                    Porównanie wymaga analizy ryzyka, wspólnej historii i
+                    nadwyżki największej pozycji względem równych wag.
+                  </small>
+                )}
+                <button className="actionRow" onClick={() => navigate(2)}>
+                  Analiza ryzyka ›
+                </button>
+                <button className="actionRow" onClick={() => navigate(6)}>
+                  Symuluj zmianę alokacji ›
+                </button>
+              </>
             )}
             {tab === 0 && (
               <>
@@ -1759,6 +1849,12 @@ export function Live({ version }: { version: React.ReactNode }) {
             {tab === 2 && (
               <>
                 <h2>Ryzyko portfela</h2>
+                <small>
+                  Brak zbiorczej oceny kondycji. Wynik dywersyfikacji mierzy
+                  niezależność pozycji na podstawie wag i korelacji
+                  bezwzględnych. Jeśli próba wystarcza, 30% oceny pochodzi z
+                  sesji spadkowych.
+                </small>
                 {report?.metrics && !report.proposed && (
                   <Gauge value={report.metrics.diversification_score} />
                 )}

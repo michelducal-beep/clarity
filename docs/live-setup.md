@@ -8,7 +8,7 @@ Zainstaluj Python 3.12 z venv oraz Node.js 22.13+ z npm. Otwórz PowerShell w ka
 .\live.ps1
 ```
 
-Skrypt zakłada prywatne środowisko .venv, instaluje zależności projektu, sprawdza TypeScript i buduje PWA. Przy kolejnym uruchomieniu porównuje skróty plików zależności. Przygotowuje backend/.env przez istniejący konfigurator. Zachowuje wpisane sekrety, uzupełnia brakujące. Otwiera bazę, wykonuje migracje store.py, sprawdza działanie aplikacji w procesie i uruchamia serwer pod http://127.0.0.1:8000. W ⓘ użyj wartości CLARITY_TOKEN z backend/.env. Zakończ przez Ctrl+C. Nie ma wymogu WSL, Dockera, wielu modeli ani administracyjnej zmiany polityki PowerShell.
+Skrypt zakłada prywatne środowisko .venv, instaluje zależności projektu, sprawdza TypeScript i buduje PWA. Przy kolejnym uruchomieniu porównuje skróty plików zależności. Przygotowuje backend/.env przez istniejący konfigurator. Zachowuje wpisane sekrety, uzupełnia brakujące. Otwiera bazę, wykonuje migracje store.py, sprawdza działanie aplikacji w procesie i uruchamia serwer pod http://127.0.0.1:8000. W polu Kod dostępu użyj wartości CLARITY_TOKEN z backend/.env. Wylogowanie jest w ustawieniach konta. Zakończ przez Ctrl+C. Nie ma wymogu WSL, Dockera, wielu modeli ani administracyjnej zmiany polityki PowerShell.
 
 | Polecenie | Skutek |
 |---|---|
@@ -63,6 +63,6 @@ Otwórz [Rynek USD](http://127.0.0.1:8000/#live), podaj tylko CLARITY_TOKEN. W z
 
 ## Limity i odświeżanie
 
-`LIVE_REFRESH_MINUTES=0` oraz `LIVE_MAX_ASSETS=0` wyłączają harmonogram USD. Włącz go po sprawdzeniu limitów, ustawiając interwał co najmniej 15 minut oraz limit 1–50 instrumentów. Jeden proces obsługuje księgę main. Przekroczenie liczby aktywów pomija cały cykl. Przy włączonych alertach i poprawnej wycenie harmonogram pobiera też nagłówki. Nie wywołuje AI.
+`LIVE_REFRESH_MINUTES=0` oraz `LIVE_MAX_ASSETS=0` wyłączają harmonogram USD. Włącz go po sprawdzeniu limitów, ustawiając interwał co najmniej 15 minut oraz limit 1–50 instrumentów. Jeden proces obsługuje księgę main. Przekroczenie liczby aktywów pomija cały cykl. Przy poprawnej wycenie harmonogram pobiera nagłówki, jeśli włączono alerty lub ustawiono LIVE_MONITOR_NEWS=1 w backend/.env. Druga opcja pozwala pobierać wiadomości bez powiadomień. Po zmianie uruchom serwer ponownie. Weryfikuj limity Marketaux. Nie wywołuje AI.
 
 Dostawcy obsługiwani przez transport.py i generacja Claude mają zmienne `CLARITY_<NAZWA>_DAY_LIMIT` i `CLARITY_<NAZWA>_MONTH_LIMIT`. Nazwy to TWELVE_DATA, COINGECKO, EODHD, MARKETAUX, SEC, FRED, FED, ECB, GLEIF, STATE_STREET i CLAUDE. Puste ustawienie pomija dodatkowy limit. 0 blokuje nowe połączenia. Wartość niepoprawna blokuje ruch danego źródła. Zrestartuj aplikację po zmianie. Każde ponowienie zużywa próbę, trafienie w cache jej nie zużywa. Liczniki dotyczą jednej bazy. Nie obejmują innych instalacji, odczytu metadanych Claude ani niezależnych narzędzi dostawcy. Żądanie może zużyć wiele jednostek planu. Ustaw też limity po stronie dostawcy.

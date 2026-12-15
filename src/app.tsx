@@ -21,7 +21,7 @@ import {
   market,
 } from "./risk.js";
 import { read, portfolio, selectedKey, bookKey, pln } from "./portfolio.js";
-import { api, authenticate, token } from "./services.js";
+import { api, authenticate } from "./services.js";
 import "./styles.css";
 import {
   type Trade,
@@ -950,7 +950,7 @@ function Version() {
   </details>;
 }
 function Settings() {
-  const [value, set] = useState(token);
+  const [value, set] = useState("");
   return (
     <>
       <p>
@@ -1028,7 +1028,13 @@ function App() {
     window.addEventListener("hashchange",change)
     return ()=>window.removeEventListener("hashchange",change)
   },[])
-  return live?<Live version={<Version/>}/>:<DemoApp/>
+  const [session,reset]=useState(0)
+  useLayoutEffect(()=>{
+    const expired=()=>reset(x=>x+1)
+    window.addEventListener("clarity-session-ended",expired)
+    return ()=>window.removeEventListener("clarity-session-ended",expired)
+  },[])
+  return live?<Live key={session} expired={session>0} version={<Version/>}/>:<DemoApp/>
 }
 function DemoApp() {
   const [page, route] = useState(location.hash.slice(1) || "home");

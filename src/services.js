@@ -32,6 +32,7 @@ export async function connect(value, secret) {
 export async function api(path, body) {
   if (token && !server && !localServer())
     throw Error("Najpierw połącz prywatny serwer w sekcji Rynek USD.");
+  const credential = token;
   const res = await fetch(server + "/" + path, {
     credentials: "omit",
     method: body ? "POST" : "GET",
@@ -60,6 +61,14 @@ export async function api(path, body) {
         ],
       }),
     );
+  if (res.status === 401 && path.startsWith("live/")) {
+    if (token === credential && res.url.startsWith((server || location.origin) + "/live/")) {
+      token = "";
+      server = "";
+      window.dispatchEvent(new Event("clarity-session-ended"));
+    }
+    throw Error("Nie udało się potwierdzić dostępu. Sprawdź kod i zaloguj się ponownie.");
+  }
   if (!res.ok)
     throw Error(
       {

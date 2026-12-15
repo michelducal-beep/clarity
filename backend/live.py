@@ -130,6 +130,10 @@ async def dashboard(book, refresh=False):
     return report
 
 
+def monitor_news(alerts_enabled):
+    return alerts_enabled or os.getenv("LIVE_MONITOR_NEWS", "0") == "1"
+
+
 async def scheduled(minutes, cap):
     # Explicitly enabled, single process, main book only. No AI or cloud generation.
     while True:
@@ -143,7 +147,7 @@ async def scheduled(minutes, cap):
                 items = []
                 if status == "success":
                     registry = market.registry()
-                    if enabled:
+                    if monitor_news(enabled):
                         news = await live_context.headlines(report["weights"], registry)
                         items.extend(news["items"])
                     items.extend(await nightly.close_jobs(report["weights"], registry))

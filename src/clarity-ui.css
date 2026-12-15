@@ -317,3 +317,18 @@ nav.cdock button[aria-current="page"] {
     0 -1px 3px #a5e3ff,
     0 -6px 24px #067eff;
 }
+.live .segments {
+  grid-template-columns: 1fr 1fr 0.85fr 1.4fr;
+  gap: 0;
+}
+.live .segments button {
+  font-size: clamp(10px, 2.95vw, 14px);
+}
+.live .tiles span {
+  color: #afc7df;
+  font-size: 11px;
+}
+.live .tiles button {
+  min-width: 0;
+  font-size: clamp(10px, 2.85vw, 14px);
+}
