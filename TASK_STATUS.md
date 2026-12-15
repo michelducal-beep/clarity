@@ -63,3 +63,5 @@ AUTOMATED TESTS PASSED · 146 Python, 20 Node. Trwała pamięć odpowiedzi Claud
 AUTOMATED TESTS PASSED · 147 Python. Historia zmian oznaczeń, kolizje giełdowe i nieaktywne notowania. Zmiany wymagają potwierdzonego identyfikatora oraz źródła.
 
 END-TO-END VERIFIED w środowisku testowym · [CI kodu 08a09e3](https://github.com/michelducal-beep/clarity/actions/runs/49532330411) zaliczone. [Macierz bieżącego odbioru](CLARITY_1_0_READINESS.md) ma pierwszeństwo przed opisami historycznymi.
+
+Live USD otwiera się domyślnie. Dodano prywatne połączenie API v1 i korekty z kontrolą zależnych operacji. Lokalnie 149 Python i 20 JS, build poprawny.

@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         browser=getattr(pw,name).launch(executable_path=os.getenv("CHROME") if name=="chromium" else None)
         page=browser.new_page(reduced_motion="reduce")
         page.on("pageerror",lambda e: issues.append(str(e)))
-        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/")
+        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/#home")
         for width in (390,320,430,1440):
             page.set_viewport_size({"width":width,"height":920 if width==1440 else 844})
             for route in ["home","analysis","search","sim","impact","event0","stress","portfolio","research","notifications","knowledge","info"]:

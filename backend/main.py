@@ -29,7 +29,7 @@ class RiskRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "mode": "demo"}
+    return {"status": "ok", "api_version": 1}
 
 
 @app.post("/risk")
@@ -179,6 +179,8 @@ def status():
                 "COINGECKO_API_KEY",
                 "OLLAMA_MODEL",
                 "SEC_USER_AGENT",
+                "ANTHROPIC_API_KEY",
+                "FRED_API_KEY",
             )
             if os.getenv(k)
         ],
@@ -281,8 +283,10 @@ from intelligence import router as intelligence_router
 
 app.include_router(intelligence_router)
 from live import router as live_router
+
 app.include_router(live_router)
 from push import router as push_router
+
 app.include_router(push_router)
 
 dist = Path(__file__).resolve().parents[1] / "dist"

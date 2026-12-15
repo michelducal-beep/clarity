@@ -38,6 +38,8 @@ def check(engine, width):
         time.sleep(0.05)
     assert server.started
     page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/")
+    page.get_by_text("Połącz z własnym serwerem").wait_for()
+    page.get_by_text("Wróć do demo").click()
 
     def click(name):
         page.get_by_role("button", name=name, exact=True).first.click()

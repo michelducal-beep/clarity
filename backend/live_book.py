@@ -91,12 +91,16 @@ def _namespace(book):
     return "live_trades:" + book
 
 
-def _rows(sql, namespace):
+def _records(sql, namespace):
     data = sql("SELECT payload FROM archive WHERE kind=?", (namespace,)).fetchall()
     # Numeric ordinal resolves equal timestamps without depending on client UIDs.
     records = [json.loads(row[0]) for row in data]
     records.sort(key=lambda r: (r["time"], r["ordinal"]))
-    return [r["trade"] for r in records]
+    return records
+
+
+def _rows(sql, namespace):
+    return [r["trade"] for r in _records(sql, namespace) if not r.get("cancelled")]
 
 
 def trades(book: str) -> list[dict]:
@@ -107,20 +111,20 @@ def trades(book: str) -> list[dict]:
 def append(book: str, trade: Trade) -> None:
     namespace = _namespace(book)
     with store.database() as sql:
-        if os.getenv("DATABASE_URL"):
-            sql("SELECT pg_advisory_xact_lock(hashtext(?))", (namespace,))
-        else:
-            # Acquire the SQLite write lock before reading, even after a migration.
-            sql("UPDATE archive SET updated=updated WHERE 0")
+        _lock(sql, namespace)
         existing = sql(
             "SELECT payload FROM archive WHERE kind=? AND uid=?", (namespace, trade.uid)
         ).fetchone()
         if existing:
-            if Trade.model_validate(json.loads(existing[0])["trade"]) != trade:
+            if (
+                json.loads(existing[0]).get("cancelled")
+                or Trade.model_validate(json.loads(existing[0])["trade"]) != trade
+            ):
                 raise HTTPException(409, "Trade ID already used with different data")
             return
-        rows = _rows(sql, namespace)
-        if len(rows) >= 10000:
+        records = _records(sql, namespace)
+        rows = [r["trade"] for r in records if not r.get("cancelled")]
+        if len(records) >= 10000:
             raise HTTPException(422, "Maximum 10000 entries per book")
         payload = trade.model_dump(mode="json")
         # Validate all subsequent operations when inserting a backdated trade.
@@ -129,7 +133,7 @@ def append(book: str, trade: Trade) -> None:
         _replay(ordered)
         record = {
             "time": trade.at.isoformat(timespec="microseconds"),
-            "ordinal": len(rows),
+            "ordinal": len(records),
             "trade": payload,
         }
         sql(
@@ -171,8 +175,9 @@ class State:
         self.flows.append((t.at, amount))
 
 
-def _replay(entries):
-    state = State()
+def _replay(entries, state=None):
+    if state is None:
+        state = State()
     with localcontext() as ctx:
         ctx.prec = 64
         for t in entries:
@@ -322,3 +327,50 @@ def value(rows: list[dict], quotes: dict[str, dict]) -> dict:
         "twr": twr,
         "mwr": mwr,
     }
+
+
+def _lock(sql, namespace):
+    if os.getenv("DATABASE_URL"):
+        sql("SELECT pg_advisory_xact_lock(hashtext(?))", (namespace,))
+    else:
+        # Acquire the SQLite write lock before reading, even after a migration.
+        sql("UPDATE archive SET updated=updated WHERE 0")
+
+
+class Correction(BaseModel, extra="forbid"):
+    before: Trade
+    replacement: Trade | None
+    reason: str = Field(min_length=3, max_length=250, pattern=r"\S")
+
+
+def correct(book, change):
+    namespace = _namespace(book)
+    old, new = change.before, change.replacement
+    if new and (
+        new.uid != old.uid or new.kind != old.kind or new.asset_id != old.asset_id
+    ):
+        raise HTTPException(422, "Identity change requires cancellation")
+    with store.database() as sql:
+        _lock(sql, namespace)
+        records = _records(sql, namespace)
+        target = next((r for r in records if r["trade"]["uid"] == old.uid), None)
+        if (
+            not target
+            or target.get("cancelled")
+            or Trade.model_validate(target["trade"]) != old
+        ):
+            raise HTTPException(409, "Reload ledger")
+        target.update(reason=change.reason, cancelled=new is None)
+        if new:
+            target.update(
+                trade=new.model_dump(mode="json"),
+                time=new.at.isoformat(timespec="microseconds"),
+            )
+        records.sort(key=lambda r: (r["time"], r["ordinal"]))
+        _replay(
+            Trade.model_validate(r["trade"]) for r in records if not r.get("cancelled")
+        )
+        sql(
+            "UPDATE archive SET payload=?,updated=? WHERE kind=? AND uid=?",
+            (json.dumps(target), datetime.now(UTC).isoformat(), namespace, old.uid),
+        )

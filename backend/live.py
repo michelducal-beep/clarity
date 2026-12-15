@@ -106,10 +106,11 @@ async def dashboard(book, refresh=False):
     quotes = await market.batch(ids, assets, refresh)
     report = await asyncio.to_thread(ledger.value, rows, quotes)
     report.update(quotes=quotes, book=book, mode="live", trades=rows)
+    nav_key = "live_nav:" + book + ":" + hashlib.sha256(repr(rows).encode()).hexdigest()
     if refresh and ids and report["status"] == "success":
         stamp = report["as_of"]
         store.archive(
-            "live_nav:" + book,
+            nav_key,
             {
                 stamp[:16]: dict(
                     at=stamp,
@@ -120,9 +121,7 @@ async def dashboard(book, refresh=False):
                 )
             },
         )
-    report["nav"] = sorted(
-        store.records("live_nav:" + book, limit=500), key=lambda r: r["at"]
-    )
+    report["nav"] = sorted(store.records(nav_key, limit=500), key=lambda r: r["at"])
     return report
 
 
@@ -243,6 +242,12 @@ def record(trade: ledger.Trade, book: Book = "main"):
         listing(trade.asset_id)
     ledger.append(book, trade)
     return dict(status="success", uid=trade.uid)
+
+
+@router.post("/corrections")
+def correct(change: ledger.Correction, book: Book = "main"):
+    ledger.correct(book, change)
+    return dict(status="success")
 
 
 async def current(book):

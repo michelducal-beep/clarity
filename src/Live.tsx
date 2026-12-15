@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { api, authenticate, token, connectPush } from "./services.js";
+import {
+  api,
+  connect,
+  privateUrl,
+  localServer,
+  token,
+  connectPush,
+} from "./services.js";
 import { Fork } from "./Stories";
 import "./live.css";
 
@@ -549,12 +556,15 @@ export function Live() {
       wait(false);
     }
   }
+  const [host, setHost] = useState("");
+  const [info, setInfo] = useState<{ storage: string; providers: string[] }>();
   async function load(refresh = false) {
     const b = await api(
       refresh ? "live/refresh" : "live/portfolio",
       refresh ? {} : undefined,
     );
     setBook(b);
+    if (!info) setInfo(await api("status"));
     display(undefined);
     feed([]);
     describe(undefined);
@@ -665,11 +675,38 @@ export function Live() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            authenticate(String(new FormData(e.currentTarget).get("token")));
-            run(() => load());
+            const data = new FormData(e.currentTarget);
+            run(async () => {
+              await connect(host, String(data.get("token")));
+              await load();
+            });
           }}
         >
           <h2>Połącz z własnym serwerem</h2>
+          {!localServer() && (
+            <>
+              <label>
+                Adres HTTPS z Tailscale
+                <input
+                  type="url"
+                  required
+                  placeholder="https://clarity.twojasiec.ts.net"
+                  value={host}
+                  onChange={(e) => setHost(e.target.value.trim())}
+                />
+              </label>
+              <small>
+                Sprawdź nazwę urządzenia i sieci przed podaniem tokenu. Jeśli
+                przeglądarka blokuje połączenie, otwórz aplikację bezpośrednio
+                na serwerze.
+              </small>
+              {privateUrl(host) && (
+                <a href={privateUrl(host)} rel="noreferrer">
+                  Otwórz prywatne HTTPS →
+                </a>
+              )}
+            </>
+          )}
           <label>
             Token Clarity
             <input name="token" autoComplete="off" type="password" required />
@@ -680,6 +717,24 @@ export function Live() {
         </form>
       ) : (
         <>
+          {info && (
+            <details>
+              <summary>API v1 · {info.storage} · połączono</summary>
+              <p>
+                Konfiguracja serwera (bez testu dostawców) ·{" "}
+                {info.providers
+                  .map((x) => x.replace(/_API_KEY|_MODEL|_USER_AGENT/g, ""))
+                  .join(", ") || "brak kluczy"}
+              </p>
+              <button
+                onClick={() => {
+                  location.reload();
+                }}
+              >
+                Rozłącz i usuń token z pamięci
+              </button>
+            </details>
+          )}
           <div className="live-tabs">
             {tabs.map((name, i) => (
               <button
@@ -765,13 +820,88 @@ export function Live() {
                 <details>
                   <summary>Operacje · {book.trades.length}</summary>
                   {[...book.trades].reverse().map((t) => (
-                    <p key={t.uid}>
+                    <div key={JSON.stringify(t)}>
                       {labels[t.kind]} · {t.asset_id} · {t.quantity}{" "}
                       {t.price && " × " + t.price} {t.currency} · prowizja{" "}
                       {t.fee} · FX {t.fx_usd}
                       <br />
                       <small>{date(t.at)}</small>
-                    </p>
+                      <details>
+                        <summary>Korekta lub anulowanie</summary>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const d = new FormData(e.currentTarget);
+                            const cancel = d.get("action") === "cancel";
+                            if (
+                              !window.confirm(
+                                cancel
+                                  ? "Anulować operację i przeliczyć całą księgę?"
+                                  : "Zapisać korektę i przeliczyć całą księgę?",
+                              )
+                            )
+                              return;
+                            const replacement = {
+                              ...t,
+                              ...Object.fromEntries(
+                                Array.from(d.entries()).filter(
+                                  ([k]) => k !== "reason" && k !== "action",
+                                ),
+                              ),
+                            };
+                            run(async () => {
+                              await api("live/corrections", {
+                                before: t,
+                                replacement: cancel ? null : replacement,
+                                reason: d.get("reason"),
+                              });
+                              await load();
+                              say("Przeliczono księgę.");
+                            });
+                          }}
+                        >
+                          <label>
+                            Operacja
+                            <select name="action">
+                              <option value="edit">Koryguj</option>
+                              <option value="cancel">Anuluj wpis</option>
+                            </select>
+                          </label>
+                          {Object.entries({
+                            quantity: "Ilość lub kwota",
+                            price: "Cena",
+                            fee: "Prowizja",
+                            fx_usd: "Kurs USD",
+                            at: "Czas ISO z przesunięciem UTC",
+                            nav_before_usd: "NAV przed przepływem",
+                          }).map(([k, label]) => {
+                            const value = t[k as keyof typeof t];
+                            return (
+                              value != null && (
+                                <label key={k}>
+                                  {label}
+                                  <input
+                                    required
+                                    name={k}
+                                    defaultValue={value}
+                                  />
+                                </label>
+                              )
+                            );
+                          })}
+                          <label>
+                            Powód
+                            <input
+                              name="reason"
+                              required
+                              minLength={3}
+                              maxLength={250}
+                            />
+                          </label>
+                          <button>Zatwierdź zmianę</button>
+                        </form>
+                      </details>
+                    </div>
                   ))}
                 </details>
               </>

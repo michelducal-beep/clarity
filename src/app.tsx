@@ -1026,9 +1026,9 @@ function Settings() {
 }
 import {Live} from "./Live"
 function App() {
-  const [live,set]=useState(location.hash==="#live")
+  const [live,set]=useState((!location.hash||location.hash==="#live"))
   useLayoutEffect(()=>{
-    const change=()=>{set(location.hash==="#live");window.scrollTo(0,0)}
+    const change=()=>{set((!location.hash||location.hash==="#live"));window.scrollTo(0,0)}
     window.addEventListener("hashchange",change)
     return ()=>window.removeEventListener("hashchange",change)
   },[])

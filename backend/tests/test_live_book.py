@@ -132,3 +132,28 @@ def test_split_preserves_cost():
     assert calc()["realized_usd"] == 19 and calc()["cost_usd"] == 101
     with pytest.raises(HTTPException):
         book.append("other", trade("bad", kind="split", quantity=3, price=None))
+
+
+def test_corrections_guard_replay_and_preserve_ids():
+    buy = trade("buy")
+    sell = trade("sell", kind="sell", quantity=2)
+    for row in [buy, sell]:
+        book.append("main", row)
+
+    def change(old, new=None):
+        book.correct(
+            "main", book.Correction(before=old, replacement=new, reason="verified")
+        )
+
+    with pytest.raises(HTTPException):
+        change(buy)
+    assert len(book.trades("main")) == 2
+    change(sell)
+    with pytest.raises(HTTPException):
+        book.append("main", sell)
+    change(buy, trade("buy", quantity="0.000000000001"))
+    with pytest.raises(HTTPException):
+        change(buy)
+    assert book.positions(book.trades("main"))["AAPL"] == 1e-12
+    with store.database() as sql:
+        assert sql("SELECT count(*) FROM archive_history").fetchone()[0] == 2

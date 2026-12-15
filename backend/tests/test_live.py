@@ -348,3 +348,31 @@ def test_verified_listing_lifecycle(client, monkeypatch):
     assert client.post(endpoint, json=data).status_code == 200
     assert client.get(url).json()["error"] == "inactive"
     assert len(client.get(endpoint + "?asset_id=NVDA").json()["events"]) == 2
+
+
+def test_preview_is_explicit_and_needs_auth(monkeypatch, tmp_path):
+    import boundary
+    from fastapi import FastAPI
+
+    host = "clarity.example.ts.net"
+    origin = "https://clarity-git-develop-clarity-1cc0.vercel.app"
+    monkeypatch.setenv("CLARITY_PRIVATE_HOST", host)
+    monkeypatch.setenv("CLARITY_FRONTEND_ORIGIN", origin)
+    app = FastAPI()
+    boundary.install(app)
+    with TestClient(app, base_url="https://" + host) as c:
+        headers = {
+            "origin": origin,
+            "access-control-request-method": "POST",
+            "access-control-request-headers": "authorization,content-type",
+        }
+        assert (
+            c.options("/live/trades", headers=headers).headers[
+                "access-control-allow-origin"
+            ]
+            == origin
+        )
+        assert c.get("/live/portfolio", headers=headers).status_code == 401
+        headers["origin"] += ".invalid"
+        assert c.options("/live/trades", headers=headers).status_code == 400
+        assert c.get("/live/portfolio", headers=headers).status_code == 403

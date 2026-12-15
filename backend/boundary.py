@@ -61,6 +61,8 @@ def install(app):
     private = os.getenv("CLARITY_PRIVATE_HOST", "").lower()
     if re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net", private):
         hosts.append(private)
+    preview = "https://clarity-git-develop-clarity-1cc0.vercel.app"
+    enabled = private in hosts[3:] and os.getenv("CLARITY_FRONTEND_ORIGIN") == preview
     limiter = Window()
 
     @app.middleware("http")
@@ -79,7 +81,9 @@ def install(app):
             )
 
         origin = request.headers.get("origin")
-        if origin:
+        if origin and not (
+            enabled and origin == preview and request.headers.get("host") == private
+        ):
             try:
                 parsed = urlsplit(origin)
             except ValueError:
@@ -134,4 +138,13 @@ def install(app):
             )
         return response
 
+    if enabled:
+        from starlette.middleware.cors import CORSMiddleware
+
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=[preview],
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)

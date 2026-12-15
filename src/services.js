@@ -1,7 +1,39 @@
 // Credentials stay in memory and requests never follow redirects.
 export let token = "";
+let server = "";
+export function privateUrl(value) {
+  return /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net\/?$/.test(value)
+    ? value.replace(/\/$/, "")
+    : "";
+}
+export function localServer() {
+  return (
+    ["127.0.0.1", "localhost"].includes(location.hostname) ||
+    !!privateUrl(location.origin)
+  );
+}
+export async function connect(value, secret) {
+  token = "";
+  server = "";
+  const target = localServer() ? "" : privateUrl(value);
+  if (!target && !localServer())
+    throw Error("Wpisz adres HTTPS serwera Tailscale.");
+  const res = await fetch(target + "/health", {
+    redirect: "error",
+    cache: "no-store",
+    credentials: "omit",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok || (await res.json()).api_version !== 1)
+    throw Error("Wymagany serwer Clarity API v1.");
+  server = target;
+  token = secret;
+}
 export async function api(path, body) {
-  const res = await fetch("/" + path, {
+  if (token && !server && !localServer())
+    throw Error("Najpierw połącz prywatny serwer w sekcji Rynek USD.");
+  const res = await fetch(server + "/" + path, {
+    credentials: "omit",
     method: body ? "POST" : "GET",
     headers: {
       Authorization: "Bearer " + token,
