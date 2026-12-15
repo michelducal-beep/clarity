@@ -305,3 +305,46 @@ def test_targeted_sec_beyond_preview(client, monkeypatch):
     assert len(rows) == 1 and rows[0]["providers"]["sec"] == "10151"
     assert client.get("/live/search?q=EX151").json()["items"][0]["id"] == rows[0]["id"]
     assert len(store.records("profiles")) == 1
+
+
+def test_verified_listing_lifecycle(client, monkeypatch):
+    stamp = m.now() - dt.timedelta(days=2)
+
+    async def quote(a):
+        return dict(
+            asset_id=a["id"],
+            observed_at=m.now().isoformat(),
+            retrieved_at=m.now().isoformat(),
+            market="open",
+            fx_at=None,
+            price_usd=10,
+            source="fixture",
+        )
+
+    monkeypatch.setattr(m, "request", quote)
+    url = "/live/quote?asset_id=NVDA"
+    assert client.get(url).json()["status"] == "success"
+    data = dict(
+        asset_id="NVDA",
+        previous="NVDA",
+        ticker="NEWX",
+        identity="US67066G1040",
+        status="active",
+        effective=stamp.isoformat(),
+        evidence="issuer notice",
+    )
+    endpoint = "/live/listing-events"
+    assert client.post(endpoint, json=dict(data, identity="bad")).status_code == 422
+    assert client.post(endpoint, json=dict(data, ticker="AAPL")).status_code == 409
+    assert client.post(endpoint, json=data).json()["status"] == "recorded"
+    assert client.post(endpoint, json=data).json()["status"] == "unchanged"
+    assert client.get("/live/search?q=NEWX").json()["items"][0]["id"] == "NVDA"
+    assert client.get(url).json()["status"] == "success"
+    data.update(
+        previous="NEWX",
+        status="delisted",
+        effective=(stamp + dt.timedelta(days=1)).isoformat(),
+    )
+    assert client.post(endpoint, json=data).status_code == 200
+    assert client.get(url).json()["error"] == "inactive"
+    assert len(client.get(endpoint + "?asset_id=NVDA").json()["events"]) == 2

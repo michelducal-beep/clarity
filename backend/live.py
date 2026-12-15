@@ -23,6 +23,7 @@ import spending
 import push
 import nightly
 import comparisons
+import listings
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -263,6 +264,8 @@ async def risk(book: Book = "main"):
 async def simulate(c: Candidate, book: Book = "main"):
     p = await current(book)
     rows = await asyncio.to_thread(market.registry)
+    if c.asset_id in rows and rows[c.asset_id].get("activity", "active") != "active":
+        raise HTTPException(422, "Inactive listing")
     if c.asset_id not in rows:
         raise HTTPException(404, "Unknown listing")
     amount = c.amount_usd
@@ -493,4 +496,20 @@ async def compare_market(
         weights = (await current(book))["weights"]
     return await comparisons.compare(
         weights, await asyncio.to_thread(market.registry), benchmark
+    )
+
+
+@router.post("/listing-events")
+def record_event(event: listings.Event):
+    return listings.register(event, market.registry())
+
+
+@router.get("/listing-events")
+def listing_events(asset_id: str):
+    asset = listing(asset_id)
+    return dict(
+        asset_id=asset_id,
+        activity=asset.get("activity", "unknown"),
+        ticker=asset["ticker"],
+        events=asset.get("listing_history", []),
     )

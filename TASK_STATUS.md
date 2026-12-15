@@ -59,3 +59,5 @@ AUTOMATED TESTS PASSED · 142 testy Python. Odtworzenie do nowej bazy SQLite, re
 AUTOMATED TESTS PASSED · 145 Python. Pełne okno CoinGecko przy zmianie daty, wyszukiwanie SEC poza pierwszymi 100 spółkami, porównania SPY, BTC i ETH, pamięć obliczeń oraz kontekst zdarzenia.
 
 AUTOMATED TESTS PASSED · 146 Python, 20 Node. Trwała pamięć odpowiedzi Claude, kontrola nieuzasadnionej pewności, opis koncentracji i ograniczeń w widoku USD.
+
+AUTOMATED TESTS PASSED · 147 Python. Historia zmian oznaczeń, kolizje giełdowe i nieaktywne notowania. Zmiany wymagają potwierdzonego identyfikatora oraz źródła.

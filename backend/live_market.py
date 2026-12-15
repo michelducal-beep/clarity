@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timezone
 
 import knowledge
+import listings
 import providers
 import store
 from transport import IntegrationUnavailable
@@ -37,7 +38,7 @@ def registry():
         if row["kind"] == "equity" and row.get("mic") in ("XNAS", "XNYS", "ARCX"):
             row["providers"].setdefault("eod", row["ticker"] + ".US")
         records[key] = row
-    return records
+    return listings.apply(records)
 
 
 def credentials():
@@ -63,7 +64,13 @@ async def discover(query, kind):
     else:
 
         def score(a):
-            words = (a["ticker"], a["name"], a["id"], a.get("isin") or "")
+            words = (
+                a["ticker"],
+                a["name"],
+                a["id"],
+                a.get("isin") or "",
+                *(e["previous"] for e in a.get("listing_history", [])),
+            )
             return min(
                 (
                     0 if query.upper() == s.upper() else 1
@@ -253,15 +260,33 @@ def classify(row, error=None):
 async def get_quote(a, refresh=True):
     key = a["id"]
     last = store.get_record("live_quote", key)
-    if last and (
-        not refresh
-        or (now() - datetime.fromisoformat(last["retrieved_at"])).total_seconds() < 300
+    if a.get("activity", "active") != "active":
+        return (
+            classify(last, "inactive")
+            if last
+            else dict(asset_id=key, status="missing", price_usd=None, error="inactive")
+        )
+    if last and last.get("listing_revision") != a.get("listing_revision"):
+        if not refresh:
+            return classify(last, "listing_changed")
+        last = dict(last, failure="listing_changed")
+    if (
+        last
+        and not last.get("failure")
+        and (
+            not refresh
+            or (now() - datetime.fromisoformat(last["retrieved_at"])).total_seconds()
+            < 300
+        )
     ):
+        return classify(last)
+    if last and not refresh:
         return classify(last)
     reason = "missing"
     if refresh:
         try:
             row = await request(a)
+            row["listing_revision"] = a.get("listing_revision")
             if last and row["observed_at"] < last["observed_at"]:
                 last = dict(last, failure="out_of_order")
                 store.archive("live_quote", {key: last})

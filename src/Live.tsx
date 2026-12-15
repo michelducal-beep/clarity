@@ -163,6 +163,8 @@ const pct = (n: number | null | undefined) =>
   n == null ? "—" : (n * 100).toFixed(2) + "%";
 const score = (n: number | null) => (n == null ? "—" : n.toFixed(1));
 const labels: Record<string, string> = {
+  inactive: "Instrument nieaktywny",
+  listing_changed: "Zmiana symbolu, odśwież cenę",
   invalid: "Nieobsługiwany instrument lub waluta historii",
   out_of_order: "Odrzucono starsze notowanie",
   success: "Dane dostępne",
