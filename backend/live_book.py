@@ -374,3 +374,37 @@ def correct(book, change):
             "UPDATE archive SET payload=?,updated=? WHERE kind=? AND uid=?",
             (json.dumps(target), datetime.now(UTC).isoformat(), namespace, old.uid),
         )
+
+
+def audit(book, limit):
+    with store.database() as sql:
+        kind = _namespace(book)
+        rows = sql(
+            """SELECT uid,payload,updated FROM archive WHERE kind=?
+        ORDER BY updated DESC,uid DESC LIMIT ?""",
+            (kind, limit),
+        ).fetchall()
+        prior = sql(
+            """SELECT uid,payload,superseded FROM archive_history WHERE kind=?
+        ORDER BY id DESC LIMIT ?""",
+            (kind, limit),
+        ).fetchall()
+
+    def entry(row, obsolete):
+        record = json.loads(row[1])
+        return dict(
+            uid=row[0],
+            trade=record["trade"],
+            at=row[2],
+            reason=record.get("reason"),
+            state="superseded"
+            if obsolete
+            else "cancelled"
+            if record.get("cancelled")
+            else "active",
+        )
+
+    return dict(
+        current=[entry(row, False) for row in rows],
+        previous=[entry(row, True) for row in prior],
+    )

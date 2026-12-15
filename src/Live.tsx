@@ -36,6 +36,7 @@ type Holding = {
   unrealized_usd: number | null;
 };
 type Book = {
+  revision: string;
   as_of: string;
   total_usd: number | null;
   cash_usd: number;
@@ -559,7 +560,10 @@ function Analytics({ report: r }: { report: Report }) {
   );
 }
 const tabs = ["Portfel", "Aktywa", "Ryzyko", "Wpływ", "Alerty"];
-export function Live() {
+export function Live({ version }: { version: React.ReactNode }) {
+  const [offset, page] = useState(0);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [connected, setConnected] = useState(false);
   const [book, setBook] = useState<Book>(),
     [tab, go] = useState(0),
     [busy, wait] = useState(false),
@@ -621,12 +625,30 @@ export function Live() {
   }
   const [host, setHost] = useState("");
   const [info, setInfo] = useState<{ storage: string; providers: string[] }>();
+  useEffect(() => {
+    const disconnected = () => {
+      setOnline(false);
+      setConnected(false);
+    };
+    const reconnect = () => {
+      setOnline(true);
+      if (token) run(() => load());
+    };
+    window.addEventListener("online", reconnect);
+    window.addEventListener("offline", disconnected);
+    return () => {
+      window.removeEventListener("online", reconnect);
+      window.removeEventListener("offline", disconnected);
+    };
+  }, [busy, info]);
   async function load(refresh = false) {
     const b = await api(
       refresh ? "live/refresh" : "live/portfolio",
       refresh ? {} : undefined,
     );
     setBook(b);
+    page(0);
+    setConnected(true);
     if (!info) setInfo(await api("status"));
     display(undefined);
     feed([]);
@@ -642,12 +664,14 @@ export function Live() {
       try {
         const next = await api("live/portfolio");
         if (disposed) return;
+        setConnected(true);
         if (
           next.total_usd !== book.total_usd ||
           next.status !== book.status ||
           JSON.stringify(next.weights) !== JSON.stringify(book.weights) ||
-          JSON.stringify(next.trades) !== JSON.stringify(book.trades)
+          next.revision !== book.revision
         ) {
+          if (next.revision !== book.revision) page(0);
           setBook(next);
           display(undefined);
           feed([]);
@@ -666,6 +690,7 @@ export function Live() {
           price({ ...quote, status: "stale" });
       } catch {
         if (!disposed) {
+          setConnected(false);
           say("Brak łączności. Wycena wymaga ponownego sprawdzenia.");
           setBook({ ...book, status: "stale" });
           display(undefined);
@@ -734,18 +759,30 @@ export function Live() {
         <button onClick={() => (location.hash = "home")}>Wróć do demo</button>
       </header>
       <small>RYNEK · prywatna księga USD · bez cen demo</small>
+      {!online && (
+        <p role="status">
+          Offline · dane mogą być nieaktualne. Po powrocie sieci sprawdzimy
+          księgę.
+        </p>
+      )}
       {!book ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const data = new FormData(e.currentTarget);
+            const secret = e.currentTarget.querySelector<HTMLInputElement>(
+              "input[type=password]",
+            )!.value;
             run(async () => {
-              await connect(host, String(data.get("token")));
+              await connect(host, secret);
               await load();
             });
           }}
         >
           <h2>Połącz z własnym serwerem</h2>
+          <small>
+            Sesja prywatna · token pozostaje w pamięci tej karty do ponownego
+            załadowania.
+          </small>
           {!localServer() && (
             <>
               <label>
@@ -772,7 +809,7 @@ export function Live() {
           )}
           <label>
             Token Clarity
-            <input name="token" autoComplete="off" type="password" required />
+            <input autoComplete="off" type="password" required />
           </label>
           <button className="primary" disabled={busy}>
             Otwórz portfel USD
@@ -782,7 +819,10 @@ export function Live() {
         <>
           {info && (
             <details>
-              <summary>API v1 · {info.storage} · połączono</summary>
+              <summary>
+                API v1 · {info.storage} ·{" "}
+                {connected ? "połączono" : "utracono połączenie"}
+              </summary>
               <p>
                 Konfiguracja serwera (bez testu dostawców) ·{" "}
                 {info.providers
@@ -833,7 +873,8 @@ export function Live() {
                   Dane na żądanie · pamięć 5 min · opóźnienie źródła nieznane.
                   Odświeżenie może zużyć limit API.
                 </small>
-                <History key={JSON.stringify(book.trades)} run={run} />
+                <Audit key={"audit" + book.revision} run={run} />
+                <History key={book.revision} run={run} />
                 {book.nav.length > 0 && (
                   <>
                     <h2>Historia wycen USD</h2>
@@ -885,90 +926,112 @@ export function Live() {
                 </p>
                 <details>
                   <summary>Operacje · {book.trades.length}</summary>
-                  {[...book.trades].reverse().map((t) => (
-                    <div key={JSON.stringify(t)}>
-                      {labels[t.kind]} · {t.asset_id} · {t.quantity}{" "}
-                      {t.price && " × " + t.price} {t.currency} · prowizja{" "}
-                      {t.fee} · FX {t.fx_usd}
-                      <br />
-                      <small>{date(t.at)}</small>
-                      <details>
-                        <summary>Korekta lub anulowanie</summary>
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const d = new FormData(e.currentTarget);
-                            const cancel = d.get("action") === "cancel";
-                            if (
-                              !window.confirm(
-                                cancel
-                                  ? "Anulować operację i przeliczyć całą księgę?"
-                                  : "Zapisać korektę i przeliczyć całą księgę?",
-                              )
-                            )
-                              return;
-                            const replacement = {
-                              ...t,
-                              ...Object.fromEntries(
-                                Array.from(d.entries()).filter(
-                                  ([k]) => k !== "reason" && k !== "action",
-                                ),
-                              ),
-                            };
-                            run(async () => {
-                              await api("live/corrections", {
-                                before: t,
-                                replacement: cancel ? null : replacement,
-                                reason: d.get("reason"),
-                              });
-                              await load();
-                              say("Przeliczono księgę.");
-                            });
-                          }}
-                        >
-                          <label>
-                            Operacja
-                            <select name="action">
-                              <option value="edit">Koryguj</option>
-                              <option value="cancel">Anuluj wpis</option>
-                            </select>
-                          </label>
-                          {Object.entries({
-                            quantity: "Ilość lub kwota",
-                            price: "Cena",
-                            fee: "Prowizja",
-                            fx_usd: "Kurs USD",
-                            at: "Czas ISO z przesunięciem UTC",
-                            nav_before_usd: "NAV przed przepływem",
-                          }).map(([k, label]) => {
-                            const value = t[k as keyof typeof t];
-                            return (
-                              value != null && (
-                                <label key={k}>
-                                  {label}
-                                  <input
-                                    required
-                                    name={k}
-                                    defaultValue={value}
-                                  />
-                                </label>
-                              )
-                            );
-                          })}
-                          <label>
-                            Powód
-                            <input
-                              name="reason"
-                              required
-                              minLength={3}
-                              maxLength={250}
-                            />
-                          </label>
-                          <button>Zatwierdź zmianę</button>
-                        </form>
-                      </details>
+                  {book.trades.length > 50 && (
+                    <div className="row">
+                      <button
+                        disabled={offset === 0}
+                        onClick={() => page(Math.max(0, offset - 50))}
+                      >
+                        Nowsze
+                      </button>
+                      <small>
+                        {offset + 1}–{Math.min(book.trades.length, offset + 50)}
+                      </small>
+                      <button
+                        disabled={offset + 50 >= book.trades.length}
+                        onClick={() => page(offset + 50)}
+                      >
+                        Starsze
+                      </button>
                     </div>
-                  ))}
+                  )}
+                  {[...book.trades]
+                    .reverse()
+                    .slice(offset, offset + 50)
+                    .map((t) => (
+                      <div key={JSON.stringify(t)}>
+                        {labels[t.kind]} · {t.asset_id} · {t.quantity}{" "}
+                        {t.price && " × " + t.price} {t.currency} · prowizja{" "}
+                        {t.fee} · FX {t.fx_usd}
+                        <br />
+                        <small>{date(t.at)}</small>
+                        <details>
+                          <summary>Korekta lub anulowanie</summary>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const d = new FormData(e.currentTarget);
+                              const cancel = d.get("action") === "cancel";
+                              if (
+                                !window.confirm(
+                                  cancel
+                                    ? "Anulować operację i przeliczyć całą księgę?"
+                                    : "Zapisać korektę i przeliczyć całą księgę?",
+                                )
+                              )
+                                return;
+                              const replacement = {
+                                ...t,
+                                ...Object.fromEntries(
+                                  Array.from(d.entries()).filter(
+                                    ([k]) => k !== "reason" && k !== "action",
+                                  ),
+                                ),
+                              };
+                              run(async () => {
+                                await api("live/corrections", {
+                                  before: t,
+                                  replacement: cancel ? null : replacement,
+                                  reason: d.get("reason"),
+                                });
+                                await load();
+                                say("Przeliczono księgę.");
+                              });
+                            }}
+                          >
+                            <label>
+                              Operacja
+                              <select name="action">
+                                <option value="edit">Koryguj</option>
+                                <option value="cancel">Anuluj wpis</option>
+                              </select>
+                            </label>
+                            {Object.entries({
+                              quantity: "Ilość lub kwota",
+                              price: "Cena",
+                              fee: "Prowizja",
+                              fx_usd: "Kurs USD",
+                              at: "Czas ISO z przesunięciem UTC",
+                              nav_before_usd: "NAV przed przepływem",
+                            }).map(([k, label]) => {
+                              const value = t[k as keyof typeof t];
+                              return (
+                                value != null && (
+                                  <label key={k}>
+                                    {label}
+                                    <input
+                                      required
+                                      name={k}
+                                      defaultValue={value}
+                                    />
+                                  </label>
+                                )
+                              );
+                            })}
+                            <label>
+                              Powód
+                              <input
+                                name="reason"
+                                required
+                                minLength={3}
+                                maxLength={250}
+                              />
+                            </label>
+                            <button>Zatwierdź zmianę</button>
+                          </form>
+                        </details>
+                      </div>
+                    ))}
                 </details>
               </>
             )}
@@ -1672,6 +1735,7 @@ export function Live() {
           </fieldset>
         </>
       )}
+      {version}
       {(busy || message) && (
         <p role="status">{busy ? "Pobieranie danych…" : message}</p>
       )}
@@ -1720,7 +1784,7 @@ function History({ run }: { run: (fn: () => Promise<void>) => Promise<void> }) {
   return (
     <details>
       <summary>Historia dzienna USD</summary>
-      <p>Do 365 dni · EODHD i CoinGecko · pobranie zużywa limit API.</p>
+      <p>Do 366 dni · EODHD i CoinGecko · pobranie zużywa limit API.</p>
       <button
         onClick={() => run(async () => setData(await api("live/history", {})))}
       >
@@ -1916,5 +1980,54 @@ function Diagnostics({
         </p>
       ))}
     </>
+  );
+}
+
+type AuditRow = {
+  uid: string;
+  state: string;
+  reason: string | null;
+  at: string;
+  trade: Book["trades"][number];
+};
+function Audit({ run }: { run: (fn: () => Promise<void>) => Promise<void> }) {
+  const [data, show] = useState<{
+    current: AuditRow[];
+    previous: AuditRow[];
+  }>();
+  return (
+    <details>
+      <summary>Dziennik zmian</summary>
+      <button onClick={() => run(async () => show(await api("live/journal")))}>
+        Pobierz ostatnie wpisy i wersje
+      </button>
+      {data &&
+        [...data.current, ...data.previous].map(
+          ({ uid, state, reason, at, trade }, i) => (
+            <article key={i}>
+              <strong>
+                {state === "active"
+                  ? "Aktywna"
+                  : state === "cancelled"
+                    ? "Anulowana"
+                    : "Zastąpiona"}{" "}
+                · {trade.asset_id}
+              </strong>
+              <p>
+                {labels[trade.kind]} · {trade.quantity}{" "}
+                {trade.price && " × " + trade.price} {trade.currency} · FX{" "}
+                {trade.fx_usd} · prowizja {trade.fee}
+              </p>
+              <small>
+                Operacja {date(trade.at)} · {uid}
+              </small>
+              <small>
+                {state === "superseded" ? "Zastąpiono" : "Zapisano"}{" "}
+                {at ? date(at) : "—"} · {reason || "wpis początkowy"}
+              </small>
+            </article>
+          ),
+        )}
+    </details>
   );
 }

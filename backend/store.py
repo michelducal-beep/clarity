@@ -123,6 +123,12 @@ def latest(book=""):
 
 
 def archive(kind, records):
+    if records:
+        with database() as sql:
+            archive_in(sql, kind, records)
+
+
+def archive_in(sql, kind, records):
     if not records:
         return
     if not isinstance(kind, str) or not kind.strip():
@@ -131,14 +137,13 @@ def archive(kind, records):
     rows = [(kind, str(uid), _encode(record), now) for uid, record in records.items()]
     if any(uid is None or not str(uid).strip() for uid in records):
         raise ValueError("Missing record identifier")
-    with database() as sql:
-        sql(
-            """INSERT INTO archive(kind,uid,payload,updated) VALUES (?,?,?,?)
-            ON CONFLICT(kind,uid) DO UPDATE SET payload=excluded.payload,updated=excluded.updated
-            WHERE archive.payload<>excluded.payload""",
-            rows,
-            many=True,
-        )
+    sql(
+        """INSERT INTO archive(kind,uid,payload,updated) VALUES (?,?,?,?)
+        ON CONFLICT(kind,uid) DO UPDATE SET payload=excluded.payload,updated=excluded.updated
+        WHERE archive.payload<>excluded.payload""",
+        rows,
+        many=True,
+    )
 
 
 def get_record(kind, uid):

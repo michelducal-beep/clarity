@@ -95,7 +95,10 @@ def notify(book, items):
             read=False,
         )
     if fresh:
-        store.archive(kind, fresh)
+        devices = store.records("push:" + book, limit=10)
+        with store.database() as sql:
+            store.archive_in(sql, kind, fresh)
+            push.enqueue(sql, book, devices, int(now.timestamp()))
         return True
 
 
@@ -106,7 +109,8 @@ async def dashboard(book, refresh=False):
     quotes = await market.batch(ids, assets, refresh)
     report = await asyncio.to_thread(ledger.value, rows, quotes)
     report.update(quotes=quotes, book=book, mode="live", trades=rows)
-    nav_key = "live_nav:" + book + ":" + hashlib.sha256(repr(rows).encode()).hexdigest()
+    report["revision"] = hashlib.sha256(repr(rows).encode()).hexdigest()
+    nav_key = "live_nav:" + book + ":" + report["revision"]
     if refresh and ids and report["status"] == "success":
         stamp = report["as_of"]
         store.archive(
@@ -152,7 +156,7 @@ async def scheduled(minutes, cap):
                         )
                     )
                 if enabled and notify("main", items):
-                    await push.dispatch("main")
+                    await push.dispatch("main", retry=True)
             else:
                 status = "empty" if not count else "over_limit"
             store.archive(
@@ -320,7 +324,7 @@ async def news(book: Book = "main"):
     result = await live_context.headlines(weights, market.registry())
     if weights:
         if notify(book, result["items"]):
-            await push.dispatch(book)
+            await push.dispatch(book, retry=True)
     return result
 
 
@@ -558,3 +562,8 @@ async def corporate_actions(asset_id: str):
     import actions
 
     return await actions.refresh(asset_id, listing(asset_id))
+
+
+@router.get("/journal")
+def journal(book: Book = "main", limit: int = Query(default=50, ge=1, le=250)):
+    return ledger.audit(book, limit)

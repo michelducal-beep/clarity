@@ -30,7 +30,7 @@ METHOD = {
 }
 
 
-def mapping(item):
+def mapping(item, *, local_price=False):
     refs = item["providers"]
     if item["kind"] == "crypto":
         slug = refs["coingecko"]
@@ -43,7 +43,8 @@ def mapping(item):
         code = item["ticker"].upper().replace(".", "-") + ".US"
     if (
         (
-            item.get("currency") != "USD"
+            not local_price
+            and item.get("currency") != "USD"
             and not (us and refs.get("sec") and item.get("currency") is None)
         )
         or not code
@@ -89,7 +90,13 @@ async def fetch_history(source, symbol, start, end):
         for row in payload:
             day = date.fromisoformat(row["date"]).isoformat()
             if start <= day <= end:
-                bar = {"price": number(row["adjusted_close"])}
+                bar = {
+                    "price": number(
+                        row["close"]
+                        if symbol.endswith(".FOREX")
+                        else row["adjusted_close"]
+                    )
+                }
                 for field in ("open", "high", "low", "close"):
                     if row.get(field) is not None:
                         bar[field] = number(row[field])
@@ -565,7 +572,9 @@ def screen(weights, registry, today):
                 combined = aligned_returns(
                     {**base, k: candidate}, str(today - timedelta(days=1))
                 )
-                if combined["dates"] != panel["dates"]:
+                if combined["dates"] != panel["dates"] or not np.array_equal(
+                    np.array(combined["returns"])[:, :-1], panel["returns"]
+                ):
                     continue
                 r = np.asarray(combined["returns"])
                 ids = combined["assets"]

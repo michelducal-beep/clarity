@@ -39,6 +39,17 @@ def check(engine, width):
     assert server.started
     page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/")
     page.get_by_text("Połącz z własnym serwerem").wait_for()
+    if width == 320:
+        page.get_by_label("Token Clarity").fill(os.environ["CLARITY_TOKEN"])
+        page.get_by_text("Otwórz portfel USD").click()
+        page.get_by_text("API v1 ·",exact=False).wait_for()
+        assert os.environ["CLARITY_TOKEN"] not in page.url
+        page.evaluate("window.dispatchEvent(new Event('offline'))")
+        page.get_by_text("Offline ·",exact=False).wait_for()
+        page.evaluate("window.dispatchEvent(new Event('online'))")
+        page.get_by_text("· połączono",exact=False).wait_for()
+        page.reload()
+        page.get_by_text("Połącz z własnym serwerem").wait_for()
     page.get_by_text("Wróć do demo").click()
 
     def click(name):
@@ -215,6 +226,9 @@ def check(engine, width):
             page.get_by_role("button",name="Zatwierdź zmianę").first.click()
             has("Przeliczono księgę.")
             has("101 USD")
+            page.get_by_text("Dziennik zmian",exact=True).click()
+            click("Pobierz ostatnie wpisy i wersje")
+            has("Zastąpiona · NVDA")
             click("Ryzyko")
             page.get_by_text("Porównanie z rynkiem", exact=True).click()
             click("Porównaj z SPY")

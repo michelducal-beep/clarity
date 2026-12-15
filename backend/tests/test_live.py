@@ -376,3 +376,32 @@ def test_preview_is_explicit_and_needs_auth(monkeypatch, tmp_path):
         headers["origin"] += ".invalid"
         assert c.options("/live/trades", headers=headers).status_code == 400
         assert c.get("/live/portfolio", headers=headers).status_code == 403
+
+
+def test_outbox_commits_with_alert_or_rolls_back(client, monkeypatch):
+    client.post("/live/alerts", json=dict(enabled=True, quiet_from=0, quiet_until=0))
+    store.archive("push:main", {"test": dict(id="test")})
+    event = dict(
+        published=m.now().isoformat(),
+        symbols=["BTC"],
+        id="x",
+        source="fixture",
+        importance=0.75,
+        title="event",
+        category="rates",
+    )
+    enqueue = live.push.enqueue
+
+    def fail(*args):
+        enqueue(*args)
+        raise RuntimeError("interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(live.push, "enqueue", fail)
+        with pytest.raises(RuntimeError):
+            live.notify("main", [event])
+    assert not store.records("live_alerts:main")
+    assert not store.records("push_status:main")
+    assert live.notify("main", [event])
+    assert store.get_record("push_status:main", "test")["pending"]
+    assert len(store.records("live_alerts:main")) == 1

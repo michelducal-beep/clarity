@@ -2,6 +2,7 @@
 
 from datetime import datetime, UTC, timedelta
 from decimal import Decimal, localcontext
+import re
 import live_book as ledger
 import live_features as features
 import providers
@@ -16,7 +17,7 @@ def reconstruct(rows, series, today):
     if not next_trade:
         return dict(points=[], missing=0)
     first = next_trade.at.date()
-    day = max(first, today - timedelta(days=365))
+    day = max(first, today - timedelta(days=366))
     state = ledger.State()
     points = []
     missing = 0
@@ -66,20 +67,48 @@ async def build(rows, registry):
         raise HTTPException(422, "Maximum 50 historical instruments")
     series = {}
     unavailable = []
+    rates = {}
     for key in ids:
         try:
-            source, symbol = features.mapping(registry[key])
+            item = registry[key]
+            currency = item.get("currency")
+            local = item.get("kind") != "crypto" and currency not in (None, "USD")
+            if local and (
+                not re.fullmatch("[A-Z]{3}", currency)
+                or not (item["providers"].get("eod") or item["providers"].get("eodhd"))
+            ):
+                raise ValueError()
+            source, symbol = features.mapping(item, local_price=local)
+            if local and symbol.endswith((".US", ".FOREX")):
+                raise ValueError()
             crypto = source == "CoinGecko"
-            record, stale = await features.history(source, symbol, today)
+            record, stale = await features.history(
+                source, symbol, today, 365 if crypto else 366
+            )
+            fx = None
+            if local:
+                if currency not in rates:
+                    rates[currency] = await features.history(
+                        "EODHD", currency + "USD.FOREX", today, 366
+                    )
+                fx, fx_stale = rates[currency]
+                stale = stale or fx_stale
             if stale:
                 unavailable.append(key)
             # A midnight observation ends the preceding UTC day.
-            series[key] = {
+            marks = {
                 str(
                     datetime.fromisoformat(d).date() - timedelta(days=int(crypto))
                 ): bar.get("price" if crypto else "close")
                 for d, bar in record["bars"].items()
             }
+            if fx is not None:
+                marks = {
+                    d: Decimal(str(v)) * Decimal(str(fx["bars"][d]["close"]))
+                    for d, v in marks.items()
+                    if v is not None and fx["bars"].get(d, {}).get("close")
+                }
+            series[key] = marks
         except (
             ValueError,
             TypeError,

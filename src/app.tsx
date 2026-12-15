@@ -1032,7 +1032,7 @@ function App() {
     window.addEventListener("hashchange",change)
     return ()=>window.removeEventListener("hashchange",change)
   },[])
-  return live?<Live/>:<DemoApp/>
+  return live?<Live version={<Version/>}/>:<DemoApp/>
 }
 function DemoApp() {
   const [page, route] = useState(location.hash.slice(1) || "home");
@@ -1213,5 +1213,5 @@ import "./theme.css";
 createRoot(document.getElementById("app")!).render(<App />);
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
-    .register("./sw.js")
+    .register("./sw.js",{updateViaCache:"none"})
     .catch(() => console.warn("Tryb offline niedostępny"));

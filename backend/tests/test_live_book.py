@@ -154,6 +154,10 @@ def test_corrections_guard_replay_and_preserve_ids():
     change(buy, trade("buy", quantity="0.000000000001"))
     with pytest.raises(HTTPException):
         change(buy)
+    journal = book.audit("main", 10)
+    assert len(journal["previous"]) == 2
+    assert {row["state"] for row in journal["current"]} == {"active", "cancelled"}
+    assert all(row["reason"] == "verified" for row in journal["current"])
     assert book.positions(book.trades("main"))["AAPL"] == 1e-12
     with store.database() as sql:
         assert sql("SELECT count(*) FROM archive_history").fetchone()[0] == 2
@@ -178,3 +182,27 @@ def test_history_uses_raw_prices_units_and_cash():
     assert [p["value"] for p in result["points"]] == [110, 110, 115]
     assert result["points"][-1]["profit"] == 5
     assert result["points"][-1]["twr"] == pytest.approx(100 * 5 / 110)
+
+
+def test_history_converts_native_close_only_with_same_day_fx(monkeypatch):
+    import live_nav, asyncio
+
+    today = datetime.now(UTC).date()
+    d = str(today - timedelta(days=2))
+    other = str(today - timedelta(days=1))
+
+    async def history(source, symbol, day, span):
+        assert span == 366
+        if symbol == "EURUSD.FOREX":
+            return dict(bars={d: dict(close=1.2)}), False
+        assert symbol == "ABC.XETRA"
+        return dict(bars={d: dict(close=100), other: dict(close=140)}), False
+
+    monkeypatch.setattr(live_nav.features, "history", history)
+    entry = trade("buy", asset_id="ABC", quantity=1, at=d + "T00:00:00Z")
+    registry = {
+        "ABC": dict(kind="equity", currency="EUR", providers={"eod": "ABC.XETRA"})
+    }
+    data = asyncio.run(live_nav.build([entry.model_dump(mode="json")], registry))
+    assert data["missing"] == 1
+    assert data["points"][0]["value"] == 120

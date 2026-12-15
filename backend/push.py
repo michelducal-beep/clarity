@@ -134,6 +134,26 @@ def unsubscribe(req: Subscription):
     return dict(status="removed")
 
 
+def enqueue(sql, book, devices, now):
+    if devices:
+        store.archive_in(
+            sql,
+            "push_status:" + book,
+            {
+                d["id"]: dict(
+                    status="queued",
+                    batch=os.urandom(12).hex(),
+                    pending=True,
+                    attempts=0,
+                    at=now,
+                    due=now,
+                    expires=now + 900,
+                )
+                for d in devices
+            },
+        )
+
+
 _sending = set()
 
 
@@ -152,21 +172,9 @@ async def _deliver(book, retry):
     kind = "push_status:" + book
     devices = store.records("push:" + book, limit=10)
     now = int(time.time())
-    if not retry and devices:
-        store.archive(
-            kind,
-            {
-                d["id"]: dict(
-                    status="queued",
-                    pending=True,
-                    attempts=0,
-                    at=now,
-                    due=now,
-                    expires=now + 900,
-                )
-                for d in devices
-            },
-        )
+    if not retry:
+        with store.database() as sql:
+            enqueue(sql, book, devices, now)
     if not devices:
         return
     try:
@@ -213,6 +221,8 @@ async def _deliver(book, retry):
             except (httpx.HTTPError, InvalidToken, HTTPException, ValueError):
                 status = "unavailable"
                 pending = True
+            if (store.get_record(kind, uid) or {}).get("batch") != job.get("batch"):
+                continue
             store.archive(
                 kind,
                 {
