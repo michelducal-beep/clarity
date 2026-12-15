@@ -19,7 +19,7 @@ from market_data import aligned_returns
 VERSION = "live-usd-1"
 METHOD = {
     "version": VERSION,
-    "diagnostics_version": "PCA-risk-1",
+    "diagnostics_version": "PCA-risk-1/fear-1",
     "diagnostics": "v2 zero annual hurdle, 95% historical loss, rolling 60 common returns",
     "index": "Daily fixed weights on intersecting dates; no flows or execution costs",
     "risk": "Ledoit-Wolf volatility, Euler contributions; sample Pearson and PCA",
@@ -250,6 +250,24 @@ def matrix(c):
     return [[float(v) if np.isfinite(v) else None for v in row] for row in c]
 
 
+def fear(r, w, series):
+    # Weighted share below the price 21 common observations ago.
+    breadth = float(100 * w @ (np.prod(1 + r[-21:], axis=0) < 1))
+    parts = series["components"]
+    values = {
+        "downside": parts["downside"],
+        "breadth": breadth,
+        "drawdown": None if parts["drawdown"] is None else 100 - parts["drawdown"],
+        "momentum": None if parts["momentum"] is None else 100 - parts["momentum"],
+    }
+    return dict(
+        score=round(sum(values.values()) / 4, 2)
+        if None not in values.values()
+        else None,
+        components=values,
+    )
+
+
 def summarize(r, ids, registry, weights, days, annual):
     w = np.array([weights.get(i, 0.0) for i in ids])
     p = r @ w
@@ -318,6 +336,7 @@ def summarize(r, ids, registry, weights, days, annual):
         "worst": float(p.min()),
         "worst_date": days[int(p.argmin())],
         "stress_score": series["stress"][-1],
+        "fear": fear(r, w, series),
         "sentiment_proxy": series["sentiment"][-1],
         "diversification_score": score,
         "diversification_components": parts,

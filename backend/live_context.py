@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import claude_analysis
+import observed
 import impact
 import intelligence
 import knowledge
@@ -215,6 +216,8 @@ def _feed(rows, registry, weights, available):
         item["stale"] = row["id"] not in rows or age > 86400
         items.append(item)
     impact.cluster(items)
+    observed.capture(items, registry)
+    observed.settle()
     if not available:
         status = (
             "stale_data"
@@ -369,6 +372,7 @@ def _context(uid, weights, registry):
         },
         portfolio_exposure=event["exposure"],
         historical_data=history,
+        observed_reactions=observed.summarize(row, keys),
         current_macro=regimes.panel(),
         current_snapshot=next(
             (

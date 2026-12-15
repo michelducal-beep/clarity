@@ -47,3 +47,5 @@ W `src/Live.tsx` pozostawiono obliczenia ilościowe po stronie API. Demo w `src/
 | GET /integrations oraz POST /integrations/test/{name} | Ostatni test w procesie serwera i test na żądanie. Claude i Ollama zwracają dostępność modelu, bez generowania odpowiedzi. |
 
 Wszystkie powyższe prywatne trasy wymagają Bearer. Księga domyślna to main. Zmiana zapisów tworzy nową przestrzeń dla chwilowych wycen, a historię dzienną oblicza się ponownie. Wcześniejsze wyceny pozostają w archiwum.
+
+POST /live/risk zwraca metrics.fear.score i components. POST /live/explain udostępnia context.observed_reactions z instrumentem, benchmarkiem, horyzontem, liczbą dat i medianą w ułamku lub null. Zadanie reactions zapisuje w result liczbę odświeżanych serii, niepowodzeń i zamkniętych obserwacji. Przetwarzanych jest do 3000 ostatnich zgłoszeń przez maksymalnie 180 dni. Podsumowanie przegląda do 5000 ostatnich zamkniętych wyników.

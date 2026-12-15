@@ -28,6 +28,10 @@ async def close_jobs(weights, registry, now=None):
     stamp = now.isoformat()
     result = []
     actions = {}
+    if os.getenv("LIVE_DAILY_REACTIONS") == "1":
+        import observed
+
+        actions["reactions"] = lambda: observed.daily(weights, registry)
     if os.getenv("LIVE_DAILY_ANALYSIS") == "1":
         actions["risk"] = lambda: live_features.analyze(weights, registry)
     if os.getenv("LIVE_DAILY_MACRO") == "1":
@@ -64,6 +68,8 @@ async def close_jobs(weights, registry, now=None):
         store.archive(JOBS, {uid: row})
         try:
             data = await action()
+            if key == "reactions":
+                row["result"] = data
             row["status"] = data["status"]
             if key == "risk" and data["status"] == "success":
                 metrics = data["metrics"]

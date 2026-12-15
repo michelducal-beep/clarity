@@ -174,3 +174,83 @@ def test_cache_persists_without_model_retry(feed, monkeypatch):
             dict(result["analysis"], summary="Z pewnością nastąpi wzrost"),
             {"event": {}, "evidence_ids": [uid]},
         )
+
+
+def test_forward_only_automatic_reactions(feed):
+    import observed as o
+
+    now = datetime.now(timezone.utc)
+    event = dict(
+        id="wire",
+        category="rates",
+        published=(now - timedelta(days=10)).isoformat(),
+        evidence={"A": {"evidence": "provider_entity"}},
+    )
+    reg = {"A": dict(kind="equity", currency="USD", providers={"eod": "A.US"})}
+    o.capture([event], reg)
+    row = store.records(o.QUEUE)[0]
+    row["seen"] = (now - timedelta(days=8)).isoformat()
+    store.archive(o.QUEUE, {row["uid"]: row})
+    o.capture([event], reg)
+    for symbol in ("A.US", "SPY.US"):
+        bars = {
+            str((now - timedelta(days=7 - i)).date()): dict(
+                price=100 + i * (2 if symbol == "A.US" else 1)
+            )
+            for i in range(7)
+        }
+        store.archive("live_bars", {f"{o.lf.VERSION}:EODHD:{symbol}": dict(bars=bars)})
+    assert o.settle() == 2
+    assert o.settle() == 0
+    assert o.summarize(dict(event, id="early"), ["A"]) == []
+    later = dict(event, id="later", published=datetime.now(timezone.utc).isoformat())
+    rows = o.summarize(later, ["A"])
+    assert [r["horizon"] for r in rows] == [1, 5]
+    assert all(r["median"] is None for r in rows)
+    assert sorted(r["excess"] for r in store.records(o.DONE)) == pytest.approx(
+        [0.01, 0.05]
+    )
+
+
+def test_fear_warmup_and_weights():
+    import numpy as np
+    import live_features as lf
+
+    r = np.tile([-0.01, 0.01], (81, 1))
+    w = np.array([0.7, 0.3])
+    assert lf.fear(r[:80], w, lf.emotion(r[:80] @ w))["score"] is None
+    data = lf.fear(r, w, lf.emotion(r @ w))
+    assert data["components"]["breadth"] == pytest.approx(70)
+    assert data["score"] == pytest.approx(
+        sum(data["components"].values()) / 4, abs=0.006
+    )
+
+
+def test_daily_only_pending_held_assets(feed, monkeypatch):
+    import observed as o
+
+    day = datetime.now(timezone.utc) - timedelta(days=10)
+    reg = {"A": dict(kind="equity", currency="USD", providers={"eod": "A.US"})}
+    store.archive(
+        o.QUEUE,
+        {
+            "k": dict(
+                uid="k",
+                asset="A",
+                symbol="A.US",
+                benchmark="SPY.US",
+                source="EODHD",
+                seen=day.isoformat(),
+            )
+        },
+    )
+    calls = []
+
+    async def history(source, symbol, today):
+        calls.append(symbol)
+        return {}, symbol == "SPY.US"
+
+    monkeypatch.setattr(o.lf, "history", history)
+    assert run(o.daily({}, reg))["series"] == 0
+    assert run(o.daily({"A": 1}, reg))["status"] == "partial"
+    assert calls == ["A.US", "SPY.US"]

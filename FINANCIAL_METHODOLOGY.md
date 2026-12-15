@@ -37,3 +37,13 @@ Kursy FX księgi to historyczne kursy wykonania podane w transakcjach. Akcje z j
 PCA-risk-1 grupuje równe wartości własne kowariancji próby i normalizuje wkłady λ(vᵀw)² przez ich sumę. To czynniki statystyczne. Zmienność dwóch kolejnych połówek próby wykorzystuje odchylenie próbki i pierwiastek z annualizacji. Stres obejmuje zwroty nie wyższe od dziesiątego percentyla, minimum 20 wierszy. Mediana iloczynu wolumenu i ceny zamknięcia przez 20 sesji opisuje przybliżony obrót w USD. Nie mierzy spreadu ani kosztu zlecenia.
 
 Przesiew wykrywa ekspozycję ponad 50% na kraj, sektor lub rodzaj aktywa. Przesuwa hipotetycznie 5% kapitału proporcjonalnie z pozycji do instrumentu spoza dominującej kategorii. Wymaga porównywalnego panelu zwrotów i tego samego wariantu punktacji spadkowej. Korzysta z 500 ostatnich lokalnych historii, pokazuje do pięciu dodatnich zmian punktacji wraz ze zmianą dziennej zmienności. Dobór zależy od pokrycia historii i nie stanowi rekomendacji.
+
+## Presja spadkowa fear-1
+
+Wynik 0–100 jest średnią czterech składników po 25%. Obejmują rangę odchyleń ujemnych z 21 obserwacji, odwrócone rangi obsunięcia i momentum oraz procent masy portfela, który stracił przez 21 wspólnych obserwacji. Rangi porównują bieżący odczyt z maksymalnie 252 wcześniejszymi, z połową wagi dla remisów. Minimum to 81 zwrotów. To wskaźnik cenowy bez kalibracji behawioralnej.
+
+## Obserwacje automatyczne
+
+Wiadomość ze świeżego źródła i jednoznaczne powiązanie podmiotu przez dostawcę rozpoczynają obserwację. Pierwsza wspólna cena po dniu odczytu UTC jest bazą. Różnicę skumulowanych zwrotów liczymy po 1, 5, 10, 20 i 60 wspólnych obserwacjach. Akcje USD porównujemy ze SPY, krypto z BTC. Nie porównujemy instrumentu z nim samym. Luki powyżej pięciu dni przerywają próbę. Brak rekonstrukcji reakcji bezpośrednio w chwili ogłoszenia.
+
+W analizie nowego zdarzenia uwzględniamy tylko wyniki zapisane przed jego publikacją, z tej samej kategorii i dla tego samego aktywa. Mediana wymaga pięciu różnych dat bazowych. Horyzonty mogą się nakładać. Osobne archiwum nie zasila zweryfikowanych obserwacji Research Lab. Dane są opisowe, bez wnioskowania przyczynowego.

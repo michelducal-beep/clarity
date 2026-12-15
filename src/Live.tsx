@@ -65,6 +65,7 @@ type Book = {
   }[];
 };
 type Metric = {
+  fear: { score: number | null; components: Record<string, number | null> };
   factor_risk: number[];
   half_volatility: number[];
   stress_correlations: (number | null)[][] | null;
@@ -172,6 +173,13 @@ type Detail = {
     missing_data: string[];
   };
   context: {
+    observed_reactions?: {
+      asset: string;
+      benchmark: string;
+      horizon: number;
+      count: number;
+      median: number | null;
+    }[];
     historical_data: Record<
       string,
       Record<string, { count: number; benchmark: string; median?: number }>
@@ -361,6 +369,7 @@ function Analytics({ report: r }: { report: Report }) {
     ["Efektywne pozycje", (v) => score(v.effective_holdings)],
     ["Obsunięcie", (v) => pct(v.drawdown)],
     ["Stres cenowy / 100", (v) => score(v.stress_score)],
+    ["Presja spadkowa / 100", (v) => score(v.fear.score)],
     ["Sentyment cenowy / 100", (v) => score(v.sentiment_proxy)],
   ];
   return (
@@ -374,6 +383,23 @@ function Analytics({ report: r }: { report: Report }) {
       </p>
       <Line values={r.charts.index} dates={r.charts.dates} />
       <small>Miary eksperymentalne. Ceny nie mierzą emocji inwestorów.</small>
+      <details>
+        <summary>Skąd wynika presja spadkowa?</summary>
+        <p>
+          Każdy składnik ma 25% wagi. Wyższy wynik oznacza większą presję.
+          Wymagane 81 zwrotów.
+        </p>
+        {Object.entries({
+          downside: "Ryzyko spadków",
+          breadth: "Waga tracących pozycji",
+          momentum: "Słabość trendu",
+          drawdown: "Głębokość obsunięcia",
+        }).map(([k, label]) => (
+          <p key={k}>
+            {label} · {score(m.fear.components[k])}
+          </p>
+        ))}
+      </details>
       {metrics.map(([k, f]) => (
         <p className="row" key={k}>
           {k}
@@ -1545,6 +1571,22 @@ export function Live({ version }: { version: React.ReactNode }) {
                               ))}
                               {d.analysis?.missing_data.map((line, i) => (
                                 <small key={i}>{line}</small>
+                              ))}
+                            </details>
+                          )}
+                          {!!d.context.observed_reactions?.length && (
+                            <details>
+                              <summary>Automatyczne obserwacje</summary>
+                              <small>
+                                Różnica zwrotów względem benchmarku. Mediana od
+                                pięciu różnych dat wejścia. Dane bez niezależnej
+                                weryfikacji.
+                              </small>
+                              {d.context.observed_reactions.map((x, i) => (
+                                <p key={i}>
+                                  {x.asset} względem {x.benchmark} · {x.horizon}{" "}
+                                  sesji · n={x.count} · {pct(x.median)}
+                                </p>
                               ))}
                             </details>
                           )}
