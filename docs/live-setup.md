@@ -1,5 +1,7 @@
 # Windows bez Dockera
 
+[Aktualne tryby i jedno polecenie odbioru](../OWNER_ACTIONS.md). Jeśli używasz trybu Probe, pomiń osobne próby dostawców poniżej.
+
 Zainstaluj Python 3.12 z venv oraz Node.js 22.13+ z npm. Otwórz PowerShell w katalogu repozytorium i uruchom jedno polecenie.
 
 ```powershell

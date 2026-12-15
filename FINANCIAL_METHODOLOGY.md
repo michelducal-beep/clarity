@@ -1,0 +1,29 @@
+# Metodologia Clarity 1.0
+
+**AUTOMATED TESTS PASSED** dla przypadków kontrolnych. Status FINANCIALLY VALIDATED nie został nadany. [Walidacja](MODEL_VALIDATION_REPORT.md) i [jakość danych](DATA_QUALITY_REPORT.md) określają zakres wniosków.
+
+## Portfel
+
+Księga USD odtwarza zapisy w kolejności czasu UTC i kolejności zapisu przy identycznej dacie. Decimal przechowuje ekonomię operacji. Zakup zwiększa łączny koszt o liczbę jednostek razy cenę oraz prowizję, po przeliczeniu kursem wykonania. Brakująca gotówka przy kupnie jest wpłatą. Sprzedaż rozlicza proporcjonalną część kosztu średniego i wpływ netto. Dywidenda wymaga otwartej pozycji. Split mnoży liczbę jednostek przez zgłoszony współczynnik i zachowuje łączny koszt. Nie stosuj splitu drugi raz do szeregu skorygowanego. Brak automatycznej obsługi podatków, gotówki zamiast ułamkowych akcji i automatycznego księgowania operacji emitenta.
+
+Wycena to gotówka plus suma bieżących wartości. TWR łączy okresy pomiędzy przepływami zewnętrznymi. Przy brakującej wycenie przed przepływem wynik może być niedostępny. XIRR rozwiązuje równanie wartości bieżącej netto dla przepływów zagregowanych według dni UTC, z rokiem 365 dni i jednym przejściem znaku. NAV pokazuje zapisane wyceny z przepływami. Porównanie z rynkiem mierzy hipotetyczne stałe wagi bieżące, bez gotówki i kosztów. Nie zastępuje wskaźników z dziennika.
+
+## Ryzyko i porównania
+
+- Zwroty proste liczymy po przecięciu dat skorygowanych cen USD. Nie wstawiamy zer w weekend. Co najmniej 60 zwrotów, najdłuższa przerwa 10 dni i mediana przerw do trzech dni. Dla samych kryptowalut skala roczna 365, inaczej 252. Mieszane godziny zamknięć nadal mogą zniekształcać wyniki.
+- Kowariancja Ledoit–Wolfa jest skalowana rocznie. Zmienność to pierwiastek z wᵀΣw. Wkład krańcowy to Σw podzielone przez zmienność, a wkład składnika to iloczyn wagi i wkładu krańcowego. Suma wkładów daje zmienność. Koncentracja ryzyka wykorzystuje znormalizowane moduły wkładów.
+- Sharpe i Sortino stosują średnią arytmetyczną i próg zerowy. Sharpe dzieli przez próbne odchylenie standardowe, Sortino przez pierwiastek średniej kwadratów ujemnej części zwrotów ze wszystkich sesji. Oba mnożą wynik przez pierwiastek z liczby okresów rocznych. Bliski zeru mianownik daje null. Inny estymator zmienności w głównym wskaźniku jest zamierzony.
+- Historyczny VaR 95% to przeciwieństwo k-tego najniższego zwrotu, gdzie k jest zaokrąglonym w górę 5% liczby obserwacji. ES to przeciwieństwo średniej z k najniższych zwrotów. Jednostką jest jeden wspólny okres, czasem dłuższy niż dzień. Nie ograniczamy wyniku od dołu do zera. Mała próba ogona zmniejsza wiarygodność.
+- Beta to próbna kowariancja z benchmarkiem podzielona przez jego wariancję. Porównanie SPY, BTC lub ETH liczy oba indeksy od 100 na wspólnych datach. Nadwyżka to różnica skumulowanych zwrotów. Korelacje Pearsona dla stałych zmiennych są niedostępne. Porównanie przed i po stosuje wspólny okres i osobno odtwarza najgorszą sesję pierwotnego portfela. To historyczny test odporności.
+
+## Dywersyfikacja
+
+Dla macierzy korelacji R liczymy 100 × (1 − wᵀ|R|w). Uwzględniamy przekątną i tylko dodatnie wagi. Pełny okres stanowi 70%, a dni spadku portfela 30%, jeśli jest przynajmniej 20 takich sesji z poprawnymi korelacjami. W przeciwnym razie liczy się pełny okres. Brak poprawnej macierzy pełnego okresu daje null. Dwie niezależne, równoważne pozycje z zerową korelacją w obu próbach dają 50, idealnie skorelowane dają 0. Także silna ujemna korelacja obniża wynik, choć może obniżać zmienność. Nie wyznaczono progu bezpiecznej inwestycji.
+
+HHI to suma kwadratów udziałów. Odwrotność HHI kapitału daje efektywną liczbę pozycji. Osobno badamy koncentrację składowych PCA, kraju, sektora, rodzaju i waluty notowań. Przy brakach pokazujemy pokrycie i dolne ograniczenie HHI znanych grup. Ponad połowa części zainwestowanej w jednej grupie uruchamia sugestię porównania innych ekspozycji. Próba koncentracji przesuwa maksymalnie 5 punktów procentowych od lidera po równo na pozostałe pozycje, najwyżej do zrównania wagi lidera ze średnią początkową. Wyniki porównujemy bez kosztów i podatków. Udział kraju siedziby nie mierzy geografii sprzedaży.
+
+## Reżimy, stres i analogie
+
+Reżim porównuje odchylenie ostatnich 20 zwrotów z wcześniejszymi 60–252 oknami. Progi rang 20% i 80% definiują niską i wysoką zmienność. Trend to znak zwrotu z 60 okresów. Stres portfela to ranga pierwiastka średniej kwadratów ujemnej części zwrotów z 21 okresów. Wyższy stres oznacza większą presję. Osobny wskaźnik sentymentu cenowego to średnia równych wag rang momentum, obsunięcia oraz odwróconego stresu. Na tej skali 0 oznacza skrajnie słabe odczyty, 100 skrajnie mocne. Nie są to zaobserwowane emocje. Grupy są równoważonymi próbkami analizowanych aktywów. Nie reprezentują całego rynku. Brak danych nie daje 50. Remis porównywalnych wartości liczymy z połową wagi.
+
+Stres pojedynczego instrumentu w /live/stress to osobna metoda, opisana w [raporcie](FINAL_IMPLEMENTATION_REPORT.md). Wyszukiwanie podobnych zdarzeń w Research Lab wykorzystuje 40% cech liczbowych, 25% tekstu, 20% zgodności reżimu i 15% jakości. Nieobecne cechy ograniczają dopasowanie. Przedziały 10–90 są empirycznymi kwantylami, nie przedziałami ufności prognozy. Obsunięcie ścieżki liczymy od dotychczasowego maksimum, powrót jako pierwszą sesję z wynikiem co najmniej zerowym po spadku poniżej poziomu wejścia. Zero oznacza brak takiego spadku, null brak powrotu do końca próby.

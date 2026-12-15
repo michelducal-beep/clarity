@@ -1,12 +1,12 @@
 # Clarity · 15 grudnia 2026
 
-**Rynek USD** · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](docs/LIVE_API.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
+**[Clarity 1.0](CLARITY_1_0_READINESS.md)** · [Odbiór Windows i iPhone](OWNER_ACTIONS.md) · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](API_CONTRACTS.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
 
 Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Tryb demonstracyjny na stronie startowej zachowuje dotychczasowe dane. Oba tryby używają osobnych ksiąg.
 
 ## Stan integracji USD
 
-Działa osobna ścieżka portfela, cen, analiz i powiadomień. Lokalnie przeszły 134 testy Pythona, 20 JavaScript oraz Chromium i WebKit na czterech szerokościach. Sprawdzono SQLite, PostgreSQL, brak danych i limity. Testy ścieżki USD korzystały z kontrolowanych odpowiedzi dostawców. Otwarte są weryfikacja rzeczywistych usług, historyczna walidacja modeli i zewnętrzne powiadomienia.
+Działa osobna ścieżka portfela, cen, analiz i powiadomień. Lokalnie przeszło 147 testów Pythona, 20 JavaScript oraz Chromium i WebKit na czterech szerokościach. Sprawdzono SQLite, PostgreSQL, brak danych i limity. Testy ścieżki USD korzystały z kontrolowanych odpowiedzi dostawców. Otwarte są weryfikacja rzeczywistych usług, historyczna walidacja modeli i odbiór powiadomień na fizycznym urządzeniu.
 
 ## Wcześniejsze etapy demonstracyjne
 
@@ -61,3 +61,5 @@ AUTOMATED TESTS PASSED · 145 Python. Pełne okno CoinGecko przy zmianie daty, w
 AUTOMATED TESTS PASSED · 146 Python, 20 Node. Trwała pamięć odpowiedzi Claude, kontrola nieuzasadnionej pewności, opis koncentracji i ograniczeń w widoku USD.
 
 AUTOMATED TESTS PASSED · 147 Python. Historia zmian oznaczeń, kolizje giełdowe i nieaktywne notowania. Zmiany wymagają potwierdzonego identyfikatora oraz źródła.
+
+END-TO-END VERIFIED w środowisku testowym · [CI kodu 08a09e3](https://github.com/michelducal-beep/clarity/actions/runs/49532330411) zaliczone. [Macierz bieżącego odbioru](CLARITY_1_0_READINESS.md) ma pierwszeństwo przed opisami historycznymi.

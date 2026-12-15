@@ -1,0 +1,35 @@
+# API prywatne · kontrakt v1
+
+[Dotychczasowe trasy i przykłady księgi](docs/LIVE_API.md) pozostają dostępne. Wersja v1 jest dokumentacyjna. Ścieżki zachowują prefiks /live. Specyfikacja generowana przez FastAPI jest dostępna pod [OpenAPI](http://127.0.0.1:8000/openapi.json). Typy odpowiedzi obejmują m.in. porównania i makro. Część starszych odpowiedzi nadal jest słownikami. Frontend powinien ignorować dodatkowe pola, sprawdzać status i nie przekształcać null w zero. Endpointy prywatne wymagają nagłówka Authorization Bearer.
+
+## Zmiany od c6da7af
+
+| Trasa | Wejście i wynik |
+|---|---|
+| GET /live/search | Dodatkowe kind=sec przeszukuje katalog SEC według nazwy, symbolu lub CIK i zapisuje do 40 dopasowań. Wymaga SEC_USER_AGENT. |
+| POST i GET /live/listing-events | POST wymaga asset_id, previous, ticker, status (active, suspended, delisted), effective ze strefą, evidence i identity. To ostatnie podaj w kolejności pierwszego dostępnego identyfikatora ISIN, CoinGecko, SEC CIK. GET wymaga asset_id. Brak potwierdzonego zdarzenia daje unknown. Kod 409 przy kolizji lub cofnięciu historii. |
+| POST /live/trades | Dodatkowe kind=split. Quantity oznacza nowe jednostki na jedną dotychczasową, np. 2 lub 0.5. Bez price, prowizji, kursu i przepływu. Każda operacja wymaga stabilnego uid. |
+| GET /live/benchmark | benchmark=SPY, BTC lub ETH. Opcjonalny asset_id zastępuje portfel pojedynczą pozycją. Wersja common-dates-v1. Baza indeksów 100 przed pierwszym zwrotem. Źródła, obserwacje, beta, korelacja, nadwyżka i dwie tablice indeksów na wspólnych datach. rolling_correlation zawiera null przed 60 zwrotami. |
+| GET /live/macro | Odczyt bez pobierania. Opcja history=true dodaje values według daty. Źródło, jednostka, ostatni dzień, czas pobrania, identyfikator wejścia, liczność, jakość. |
+| POST /live/macro | Odświeża osiem serii FRED. curve_10y_2y_pp w punktach procentowych, cpi_yoy_fraction jako ułamek. Brakujące pola mogą zostać pominięte. |
+| GET /live/snapshots | limit 1–50. Ostatnie migawki analiz w całym prywatnym środowisku, z wagami, jakością, okresem, metodą i źródłami. Symulacje nie są zapisywane jako stan rzeczywisty. |
+| POST /live/risk | Nowe pola metrics.covariance, var_95, tail_count, sharpe_zero, sortino_zero, rolling_60, concentration, regime, returns. Sentyment grup w sentiment_groups. Źródła zawierają relative_volume_20 jeśli podano wolumen. input_id wiąże wynik z danymi i metodą. |
+| POST /live/simulate | comparison.exposures podaje zmiany udziałów. contribution_delta w kolejności assets. stress_replay pokazuje oba wyniki w najgorszym dniu portfela sprzed symulacji. |
+| POST /live/news | image_url, url oraz entity_sentiment, wyłącznie dla jednoznacznego powiązania i wartości od −1 do 1. Obrazy nie są ładowane automatycznie. |
+| POST /live/explain | local_summary pozostaje dostępne przy awarii AI. context zawiera scenario_context, current_macro, opcjonalne current_snapshot i dane o historycznych reakcjach. Scenariusze nie mają skalibrowanych prawdopodobieństw. |
+| GET /live/usage | providers.Claude.cost ma status, walutę USD, dzienną i miesięczną kwotę wraz z rezerwami, reserved_month oraz limity. Kwoty jako napisy dziesiętne lub null. |
+| GET /live/jobs | schedule i do 100 ostatnich prób z cycle, started, attempts i status. Ponowienie po przerwaniu przy następnym cyklu. |
+| GET /live/push/key | public_key w Base64URL. 503 jeśli kontakt lub klucz nie jest skonfigurowany. |
+| POST /live/push/subscribe oraz /unsubscribe | JSON z endpoint i opcjonalnym book. Tylko dozwolone usługi push. Brak danych portfela w wiadomości. |
+| POST /research-lab/reactions | Target z category, asset, benchmark, currency, horizon, k. Do k ostatnich zweryfikowanych obserwacji o dodatniej jakości. Ustaw currency=USD jawnie. |
+| POST i GET /research-lab/experiments | POST wymaga Target i hypothesis. Zapisuje parametry, skrót danych, zakres walidacji i testu oraz porównanie błędów. GET zwraca do 100 wyników. |
+
+## Zdarzenia i wykresy
+
+POST /research-lab/import przyjmuje rows według [schematu badawczego](docs/research.md). Do horyzontów sesyjnych 1, 5, 10, 20, 60 można dodać jednocześnie path i benchmark_path. To skumulowane zwroty liczone od wejścia, od zera do końcowego wyniku włącznie, długość horizon + 1. Nie przekazuj pojedynczych dziennych zmian w tych polach. Opcja 1h nie obsługuje ścieżek. Wymagane są rzeczywiste czasy dostępności, rozpoczęcia i zamknięcia obserwacji. Weryfikacja ekonomiczna źródła należy do procesu importu.
+
+Pola asset_path i excess_path powstają od 10 kompletnych ścieżek. Oś X oznacza sesje od wejścia. mean, median i band_10_90 są ułamkami. Ścieżki pojedyncze zawierają max_drawdown i recovery_session. Brak ścieżki oznacza brak podstaw do jej odtworzenia. Nie interpoluj.
+
+## Integracja widoku
+
+W `src/Live.tsx` pozostawiono obliczenia ilościowe po stronie API. Demo w `src/app.tsx` nadal korzysta z osobnego katalogu, przykładów i symulacji. Wskaźniki w demo nie powinny być przepinane na księgę USD bez zmiany kontraktu. Po błędzie sprawdź status i czas ostatniej obserwacji. Pojedynczy token nie jest mechanizmem separacji właścicieli.

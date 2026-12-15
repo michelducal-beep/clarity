@@ -1,5 +1,7 @@
 # Clarity · prywatny kontrakt USD
 
+[Dodane trasy, zmiany księgi i nowe pola v1](../API_CONTRACTS.md).
+
 Interfejs pod `/#live` używa poniższych tras. Wyślij `Authorization: Bearer <CLARITY_TOKEN>` i JSON. Zawsze koduj parametr `asset_id` jako część zapytania. Wszystkie czasy z przesunięciem, rozliczenia w UTC. Księgi wskazuje `?book=main`, do 40 znaków ASCII z liter, cyfr, podkreślnika i myślnika. Jeden token daje dostęp do wszystkich ksiąg. Katalog, ceny, dane analityczne i liczniki są wspólne.
 
 | Metoda i ścieżka | Wejście i wynik |

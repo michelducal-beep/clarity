@@ -1,6 +1,6 @@
 # Clarity
 
-**Rynek USD** · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](docs/LIVE_API.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
+**[Clarity 1.0](CLARITY_1_0_READINESS.md)** · [Odbiór Windows i iPhone](OWNER_ACTIONS.md) · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](API_CONTRACTS.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
 
 Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Tryb demonstracyjny na stronie startowej zachowuje dotychczasowe dane. Oba tryby używają osobnych ksiąg.
 
