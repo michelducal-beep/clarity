@@ -100,6 +100,19 @@ type Metric = {
   correlation: (number | null)[][];
 };
 type Report = {
+  pressure?: {
+    status: string;
+    score: number | null;
+    equal: number | null;
+    coverage: number;
+    components: {
+      price: number | null;
+      news: number | null;
+      macro: number | null;
+    };
+    news: { count: number; sources: number };
+    history: { day: string; value: number }[];
+  };
   screen?: {
     status: string;
     tested: number;
@@ -398,6 +411,44 @@ function Analytics({ report: r }: { report: Report }) {
       </p>
       <Line values={r.charts.index} dates={r.charts.dates} />
       <small>Miary eksperymentalne. Ceny nie mierzą emocji inwestorów.</small>
+      {r.pressure &&
+        (r.pressure.status === "invalid_weights" ? (
+          <p>Sprawdź wagi presji w konfiguracji.</p>
+        ) : (
+          <article>
+            <h2>
+              Presja w portfelu ·{" "}
+              {r.pressure.score == null
+                ? "brak pokrycia"
+                : score(r.pressure.score) + " / 100"}
+            </h2>
+            <p>
+              Pokrycie {pct(r.pressure.coverage)} · wariant równoważony{" "}
+              {score(r.pressure.equal)}
+            </p>
+            <p>
+              Ceny {score(r.pressure.components.price)} · wiadomości{" "}
+              {score(r.pressure.components.news)} · makro USA{" "}
+              {score(r.pressure.components.macro)}
+            </p>
+            <small>
+              7 dni · {r.pressure.news.count} nagłówków z oceną, źródła{" "}
+              {r.pressure.news.sources}. Minimum 5 nagłówków i 2 źródła. Makro
+              wymaga dwóch serii z VIX, spreadu kredytowego i NFCI.
+            </small>
+            {r.pressure.history.length >= 2 && (
+              <Line
+                dates={r.pressure.history.map((x) => x.day)}
+                values={r.pressure.history.map((x) => x.value)}
+              />
+            )}
+            <small>
+              Eksperymentalna skala 0–100. Wyżej oznacza silniejszą presję.
+              Historia od rozpoczęcia pomiarów, przy porównywalnym zestawie
+              źródeł. Bez ekstrapolacji na cały rynek.
+            </small>
+          </article>
+        ))}
       <details>
         <summary>Skąd wynika presja spadkowa?</summary>
         <p>

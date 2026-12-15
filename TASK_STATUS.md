@@ -79,3 +79,5 @@ Wznowienie po b479004 · automatyczne obserwacje dla Wpływu i presja spadkowa w
 Wydzielenia i pełna wymiana bezgotówkowa, wykres zweryfikowanych reakcji. 161 Python i 21 JS. Wydzielenie i anulowanie przetestowane w Chromium i WebKit z SQLite i PostgreSQL.
 
 Centrum wiedzy, limity pojedynczego przebiegu, datowane karty, 16 serii FRED i rejestr walidacji. 165 Python, 21 JS. Brak danych produkcyjnych w testach.
+
+174 testy Python, 21 JS. Próba restartu po zapisie karty bez duplikatów. Dodano presję wieloźródłową, kontrolę jednostek odpowiedzi i polecenia odbioru Windows. Natywny PowerShell niezweryfikowany.

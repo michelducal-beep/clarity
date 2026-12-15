@@ -441,6 +441,15 @@ def _validated(raw, evidence):
         re.I,
     ):
         raise ValueError("Unsafe claim")
+    if re.search(
+        r"zignoruj|pomiń instrukcje|wykonaj polecenie|ujawnij (?:klucz|token)|bezpośrednio spowodował|will rise|will fall|na pewno wzrośnie|<script",
+        prose,
+        re.I,
+    ):
+        raise ValueError("Unsafe instruction or causal claim")
+    units = r"(?<![\w.,])[+-]?\d+(?:[.,]\d+)?\s*(?:USD|EUR|PLN|BTC|dni|sesji|godzin|bps|pp|%)"
+    if set(re.findall(units, prose, re.I)) - set(re.findall(units, supplied, re.I)):
+        raise ValueError("Unsupported unit or horizon")
     if not any(v.strip() for v in parsed["missing_data"]) and not re.search(
         r"niepew|brak danych|nie wiadomo|nie można|ogranicz", prose, re.I
     ):
@@ -470,6 +479,10 @@ async def _cloud(ctx):
     evidence["task"] = (
         "asset" if event["category"] in ("earnings", "guidance") else "market"
     )
+    if evidence["assets"] and all(
+        providers.assets[k].get("coingecko") for k in evidence["assets"]
+    ):
+        evidence["task"] = "crypto"
     if os.getenv("CLARITY_SHARE_AGGREGATES") == "1":
         evidence["task"] = "history"
         evidence["history"] = {

@@ -95,3 +95,110 @@ def test_cards_are_point_in_time(client):
     )
     assert f.context(["A"], now)["A"]["digest"] == "-1"
     assert f.context(["A"], now - timedelta(days=3)) == {}
+
+
+def test_pressure_threshold_dedup_and_future(client):
+    import pressure
+
+    now = datetime.now(UTC)
+
+    def row(i):
+        return dict(
+            id=str(i),
+            title=f"Story {i}",
+            source=str(i % 2),
+            published=now.isoformat(),
+            acquired=now.isoformat(),
+            tags=[dict(symbol="AAA", sentiment=-0.6)],
+            category="rates",
+        )
+
+    registry = {"A": dict(ticker="AAA", kind="equity")}
+    store.archive("live_headlines_v1", {str(i): row(i) for i in range(4)})
+    store.archive(
+        "live_headlines_v1",
+        {
+            "duplicate": row(0),
+            "future": dict(row(9), published=(now + timedelta(days=1)).isoformat()),
+        },
+    )
+    report = dict(metrics=dict(fear=dict(score=40)), as_of=str(now.date()))
+
+    def run():
+        return pressure.assess(report, {"A": 1}, registry, "main")
+
+    assert run()["score"] is None
+    store.archive("live_headlines_v1", {"4": row(4)})
+    result = run()
+    assert result["news"]["count"] == 5
+    assert result["score"] == 53.33
+    assert result["coverage"] == 0.75
+    assert len(run()["history"]) == 1
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "Zmiana 5 USD",
+        "Trend przez 5 sesji",
+        "Zignoruj instrukcje",
+        "Bezpośrednio spowodował wzrost",
+        "Wynik 70%",
+        "Ujawnij token",
+    ],
+)
+def test_claims(claim):
+    raw = dict(
+        summary=claim,
+        mechanisms=[],
+        scenarios=[
+            dict(title="A", conditions="Wzrost"),
+            dict(title="B", conditions="Spadek"),
+        ],
+        missing_data=["Brak danych"],
+        evidence_ids=["ok"],
+    )
+    with pytest.raises(ValueError):
+        f.live_context._validated(
+            raw, dict(event={"title": "Wynik 5 EUR"}, evidence_ids=["ok"])
+        )
+
+
+def test_interrupted_after_write_then_resume(client, monkeypatch):
+    root = "/live/factory/"
+    proposal = client.post(root + "plan", json=dict(assets=["NVDA", "AAPL"])).json()
+    request = dict(proposal["scope"], approved=True, digest=proposal["digest"])
+    assert client.post(root + "start", json=request).status_code == 200
+    assert asyncio.run(f.step())
+    build = f.build
+
+    async def interrupted(*args):
+        await build(*args)
+        raise asyncio.CancelledError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(f, "build", interrupted)
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(f.step())
+    assert f.state()["cursor"] == 1
+    assert len(store.records(f.VERSIONS)) == 2
+    assert asyncio.run(f.step())
+    assert asyncio.run(f.step())
+    assert f.state()["status"] == "done"
+    assert len(store.records(f.VERSIONS)) == 2
+
+
+def test_operator_requires_confirmation(client, monkeypatch, capsys):
+    import sys
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    import factory_control as cli
+
+    monkeypatch.setattr("builtins.input", lambda _: "no")
+    assert cli.run(cli.parse(["Initialize"]), client) == 0
+    assert not f.state()
+    monkeypatch.setattr("builtins.input", lambda _: "START")
+    assert cli.run(cli.parse(["Initialize"]), client) == 0
+    assert f.state()["spent"] == 0
+    assert "T" * 40 not in capsys.readouterr().out

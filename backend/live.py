@@ -190,7 +190,7 @@ async def retry_push():
 
 @asynccontextmanager
 async def lifespan(app):
-    builder=asyncio.create_task(factory.worker())
+    builder = asyncio.create_task(factory.worker())
     try:
         minutes = int(os.getenv("LIVE_REFRESH_MINUTES", "0"))
         cap = int(os.getenv("LIVE_MAX_ASSETS", "0"))
@@ -208,7 +208,7 @@ async def lifespan(app):
         yield
     finally:
         builder.cancel()
-        await asyncio.gather(builder,return_exceptions=True)
+        await asyncio.gather(builder, return_exceptions=True)
         if delivery:
             delivery.cancel()
             await asyncio.gather(delivery, return_exceptions=True)
@@ -305,6 +305,12 @@ async def risk(book: Book = "main"):
     registry = await asyncio.to_thread(market.registry)
     result = await live_features.analyze(p["weights"], registry)
     if result["status"] == "success":
+        import pressure
+
+        if "fear" in result.get("metrics", {}) and result.get("as_of"):
+            result["pressure"] = await asyncio.to_thread(
+                pressure.assess, result, p["weights"], registry, book
+            )
         result["screen"] = await asyncio.to_thread(
             live_features.screen, p["weights"], registry, datetime.now(UTC).date()
         )
