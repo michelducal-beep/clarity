@@ -286,3 +286,22 @@ def test_stress_contract(client, monkeypatch):
     assert data["historical_reactions"]["60"]["status"] == "insufficient_sample"
     del bars[sorted(bars)[100]]
     assert client.get(path).json()["reason"] == "calendar_gap"
+
+
+def test_targeted_sec_beyond_preview(client, monkeypatch):
+    monkeypatch.setenv("SEC_USER_AGENT", "fixture")
+
+    async def gateway(*args):
+        return dict(
+            fields=["cik", "name", "ticker", "exchange"],
+            data=[
+                [10000 + i, "Example " + str(i), "EX" + str(i), "Nasdaq"]
+                for i in range(160)
+            ],
+        )
+
+    monkeypatch.setattr(m.providers, "fetch", gateway)
+    rows = client.get("/live/search?q=EX151&kind=sec").json()["items"]
+    assert len(rows) == 1 and rows[0]["providers"]["sec"] == "10151"
+    assert client.get("/live/search?q=EX151").json()["items"][0]["id"] == rows[0]["id"]
+    assert len(store.records("profiles")) == 1

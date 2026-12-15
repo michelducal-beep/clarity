@@ -45,6 +45,8 @@ def credentials():
 
 
 async def discover(query, kind):
+    if kind == "sec":
+        return await sec_lookup(query)
     items = registry()
     source = "registry"
     if kind == "equity":
@@ -120,6 +122,8 @@ async def discover(query, kind):
             existing = [
                 i for i, a in items.items() if a["providers"].get("coingecko") == coin
             ]
+        if len(existing) > 1:
+            continue
         if len(existing) == 1:
             matches[existing[0]] = items[existing[0]]
             continue
@@ -302,3 +306,66 @@ async def batch(ids, assets, refresh=True):
         jobs = [get_quote(assets[k], refresh) for k in part if k in assets]
         out.update({r["asset_id"]: r for r in await asyncio.gather(*jobs)})
     return out
+
+
+async def sec_lookup(query):
+    raw = await providers.fetch(
+        "https://www.sec.gov/files/company_tickers_exchange.json",
+        {},
+        {"User-Agent": providers.config("SEC_USER_AGENT")},
+    )
+    needle = query.casefold()
+    rows = {}
+    for values in raw["data"]:
+        if not isinstance(values, list) or len(values) != len(raw["fields"]):
+            continue
+        row = dict(zip(raw["fields"], values))
+        ticker, name, cik, exchange = (
+            row.get(k) for k in ("ticker", "name", "cik", "exchange")
+        )
+        if not all(isinstance(s, str) and s.strip() for s in (ticker, name, exchange)):
+            continue
+        if not (
+            SYMBOL.fullmatch(ticker)
+            and exchange.upper() in EXCHANGES
+            and re.fullmatch(r"[1-9][0-9]{0,9}", str(cik))
+            and len(name) <= 300
+        ):
+            continue
+        if (
+            needle not in ticker.casefold()
+            and needle not in name.casefold()
+            and needle != str(cik)
+        ):
+            continue
+        rows[f"{cik}:{exchange}:{ticker}"] = dict(
+            ticker=ticker,
+            name=name,
+            cik=cik,
+            exchange=exchange,
+            source="SEC",
+            retrieved=now().isoformat(),
+        )
+    selected = sorted(
+        rows,
+        key=lambda k: (rows[k]["ticker"].casefold() != needle, rows[k]["ticker"], k),
+    )[:40]
+    if not selected:
+        return []
+    store.archive("profiles", {k: rows[k] for k in selected})
+    indices = {
+        (
+            str(rows[k]["cik"]),
+            rows[k]["ticker"],
+            EXCHANGES[rows[k]["exchange"].upper()],
+        ): i
+        for i, k in enumerate(selected)
+    }
+    result = [
+        a
+        for a in registry().values()
+        if (a["providers"].get("sec"), a["ticker"], a.get("mic")) in indices
+    ]
+    return sorted(
+        result, key=lambda a: indices[(a["providers"]["sec"], a["ticker"], a["mic"])]
+    )

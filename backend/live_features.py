@@ -129,7 +129,7 @@ async def history(source, symbol, today, span=365):
         # Use a 14-day overlap to detect restatements around splits/dividends.
         since = (
             max(start, str(date.fromisoformat(max(old)) - timedelta(days=14)))
-            if old
+            if old and source == "EODHD"
             else start
         )
         fresh = await fetch_history(source, symbol, since, end)
@@ -431,7 +431,17 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
         age = (today - date.fromisoformat(last)).days
         is_old = fallback or age > (2 if record["source"] == "CoinGecko" else 5)
         stale |= is_old
+        source_bars = record["bars"]
+        volumes = [source_bars[d].get("volume") for d in sorted(source_bars)[-21:]]
+        relative = None
+        if (
+            len(volumes) == 21
+            and all(v is not None for v in volumes)
+            and sum(volumes[:-1]) > 0
+        ):
+            relative = volumes[-1] / (sum(volumes[:-1]) / 20)
         sources[uid] = {
+            "relative_volume_20": relative,
             "source": record["source"],
             "symbol": record["symbol"],
             "retrieved": record["retrieved"],
@@ -439,6 +449,28 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
             "stale": is_old,
         }
     result["sources"] = sources
+    key = hashlib.sha256(json.dumps(portfolios, sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(
+        json.dumps(
+            [
+                METHOD,
+                series,
+                sources,
+                {
+                    k: {
+                        f: registry[k].get(f)
+                        for f in ("country", "sector", "kind", "currency")
+                    }
+                    for k in ids
+                },
+            ],
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    cached = store.get_record("live_features", key)
+    if cached and cached.get("input_id") == digest:
+        return cached
+    result["input_id"] = digest
     try:
         report = await asyncio.to_thread(
             compute, series, weights, after, registry, today
@@ -455,7 +487,6 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
         status="stale" if stale else "success",
         computed_at=datetime.now(UTC).isoformat(),
     )
-    key = hashlib.sha256(json.dumps(portfolios, sort_keys=True).encode()).hexdigest()
     store.archive("live_features", {key: result})
     if after is None:
         regimes.save_features(result)

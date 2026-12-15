@@ -118,3 +118,26 @@ def test_sensitivity_conserves_capital():
     assert weights["A"] == 0.8 and check["leader"] == "A"
     assert check["metrics"]["capital_hhi"] < result["metrics"]["capital_hhi"]
     assert check["metrics"]["diversification_score"] == pytest.approx(0)
+
+
+def test_spy_comparison_and_digest_cache(source, monkeypatch):
+    import comparisons
+
+    report = asyncio.run(comparisons.compare({"A": 1}, reg, "SPY"))
+    assert report.beta == pytest.approx(1) and report.correlation == pytest.approx(1)
+    assert report.excess_fraction == 0 and report.rolling_correlation[58] is None
+    original = run({"A": 1})
+
+    def fail(*args):
+        raise AssertionError("Recomputation despite matching digest")
+
+    monkeypatch.setattr(lf, "compute", fail)
+    assert run({"A": 1})["input_id"] == original["input_id"]
+
+
+def test_crypto_rolls_full_window_each_day(source):
+    yesterday = today.date() - timedelta(days=1)
+    old, _ = asyncio.run(lf.history("CoinGecko", "bitcoin", yesterday))
+    new, fallback = asyncio.run(lf.history("CoinGecko", "bitcoin", today.date()))
+    assert not fallback and len(new["bars"]) == len(old["bars"]) + 1
+    assert max(new["bars"]) == str(yesterday)

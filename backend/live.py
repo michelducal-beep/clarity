@@ -22,6 +22,7 @@ import usage
 import spending
 import push
 import nightly
+import comparisons
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -99,10 +100,10 @@ def notify(book, items):
 
 async def dashboard(book, refresh=False):
     rows = await asyncio.to_thread(ledger.trades, book)
-    ids = ledger.positions(rows)
+    ids = await asyncio.to_thread(ledger.positions, rows)
     assets = await asyncio.to_thread(market.registry)
     quotes = await market.batch(ids, assets, refresh)
-    report = ledger.value(rows, quotes)
+    report = await asyncio.to_thread(ledger.value, rows, quotes)
     report.update(quotes=quotes, book=book, mode="live", trades=rows)
     if refresh and ids and report["status"] == "success":
         stamp = report["as_of"]
@@ -192,7 +193,7 @@ router = APIRouter(prefix="/live", tags=["Live USD"], lifespan=lifespan)
 @router.get("/search")
 async def search(
     q: str = Query(min_length=1, max_length=80),
-    kind: Literal["registry", "equity", "crypto"] = "registry",
+    kind: Literal["registry", "equity", "crypto", "sec"] = "registry",
 ):
     if not q.strip():
         raise HTTPException(422, "Enter search term")
@@ -253,13 +254,15 @@ async def current(book):
 @router.post("/risk")
 async def risk(book: Book = "main"):
     p = await current(book)
-    return await live_features.analyze(p["weights"], market.registry())
+    return await live_features.analyze(
+        p["weights"], await asyncio.to_thread(market.registry)
+    )
 
 
 @router.post("/simulate")
 async def simulate(c: Candidate, book: Book = "main"):
     p = await current(book)
-    rows = market.registry()
+    rows = await asyncio.to_thread(market.registry)
     if c.asset_id not in rows:
         raise HTTPException(404, "Unknown listing")
     amount = c.amount_usd
@@ -474,4 +477,20 @@ def job_history():
     return dict(
         schedule=store.get_record("live_schedule", "main"),
         items=store.records(nightly.JOBS, limit=100),
+    )
+
+
+@router.get("/benchmark", response_model=comparisons.Result)
+async def compare_market(
+    benchmark: Literal["SPY", "BTC", "ETH"],
+    book: Book = "main",
+    asset_id: str | None = None,
+):
+    if asset_id:
+        listing(asset_id)
+        weights = {asset_id: 1.0}
+    else:
+        weights = (await current(book))["weights"]
+    return await comparisons.compare(
+        weights, await asyncio.to_thread(market.registry), benchmark
     )

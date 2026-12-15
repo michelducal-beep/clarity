@@ -100,6 +100,9 @@ type Item = {
   published: string;
   source: string;
   exposure: number | null;
+  direct: number | null;
+  indirect: number | null;
+  url?: string;
   scenarios: string[];
   stale: boolean;
   symbols: string[];
@@ -215,6 +218,90 @@ function Line({ values, dates }: { values: number[]; dates: string[] }) {
     </>
   );
 }
+type Comparison = {
+  status: string;
+  benchmark: string;
+  beta: number | null;
+  correlation: number | null;
+  excess_fraction: number | null;
+  observations: number;
+  dates: string[];
+  portfolio_index: number[];
+  benchmark_index: number[];
+};
+function Reference({
+  asset,
+  run,
+}: {
+  asset?: string;
+  run: (fn: () => Promise<void>) => Promise<void>;
+}) {
+  const [result, set] = useState<Comparison>();
+  return (
+    <details>
+      <summary>Porównanie z rynkiem</summary>
+      <small>
+        Wspólne daty w USD · stałe wagi bez gotówki i przepływów. Pobranie
+        historii zużywa limit.
+      </small>
+      <div className="row">
+        {["SPY", "BTC", "ETH"].map((k) => (
+          <button
+            type="button"
+            key={k}
+            onClick={() =>
+              run(async () => {
+                set(undefined);
+                set(
+                  await api(
+                    "live/benchmark?benchmark=" +
+                      k +
+                      (asset ? "&asset_id=" + encodeURIComponent(asset) : ""),
+                  ),
+                );
+              })
+            }
+          >
+            Porównaj z {k}
+          </button>
+        ))}
+      </div>
+      {result && (
+        <>
+          <b>
+            {result.benchmark} · {labels[result.status] || "Brak porównania"}
+          </b>
+          {result.observations > 0 && (
+            <>
+              <p>
+                Beta {result.beta?.toFixed(2) ?? "—"} · korelacja{" "}
+                {result.correlation?.toFixed(2) ?? "—"} · różnica zwrotów{" "}
+                {pct(result.excess_fraction)}
+              </p>
+              <small>
+                {asset || "Portfel"} · {result.observations} zwrotów · baza 100
+              </small>
+              <Line values={result.portfolio_index} dates={result.dates} />
+              <small>{result.benchmark} · baza 100 · osobna skala</small>
+              <Line values={result.benchmark_index} dates={result.dates} />
+            </>
+          )}
+        </>
+      )}
+    </details>
+  );
+}
+type Macro = {
+  status: string;
+  coverage: number;
+  curve_10y_2y_pp?: number;
+  cpi_yoy_fraction?: number;
+  series: Record<
+    string,
+    { status: string; observed?: string; value?: number; unit?: string }
+  >;
+};
+
 function Analytics({ report: r }: { report: Report }) {
   const m = r.metrics,
     after = r.after?.metrics;
@@ -386,6 +473,7 @@ export function Live() {
     limits: { DAY: number | null; MONTH: number | null; invalid?: boolean };
   };
   const [usage, showUsage] = useState<Record<string, Usage>>({});
+  const [macro, showMacro] = useState<Macro>();
   const [detail, describe] = useState<{ id: string; data: Detail }>();
   const pending = useRef<
     { signature: string; uid: string; at: string } | undefined
@@ -666,6 +754,7 @@ export function Live() {
                   </label>
                   <select name="kind" aria-label="Źródło katalogu">
                     <option value="registry">Mój katalog i SEC</option>
+                    <option value="sec">Wyszukaj w SEC · USA</option>
                     <option value="equity">Akcje · Twelve Data</option>
                     <option value="crypto">Krypto · CoinGecko</option>
                   </select>
@@ -686,6 +775,7 @@ export function Live() {
                   <>
                     <h2>{selected}</h2>
                     <QuoteLine q={quote} />
+                    <Reference key={selected} asset={selected} run={run} />
                     <button
                       className="card full"
                       onClick={() =>
@@ -988,6 +1078,50 @@ export function Live() {
                     Pobierz historię i oblicz
                   </button>
                 )}
+                {funded && (
+                  <Reference key={JSON.stringify(book.weights)} run={run} />
+                )}
+                <details>
+                  <summary>Warunki makroekonomiczne · FRED</summary>
+                  <small>
+                    Aktualne publikacje mogą zawierać rewizje. Odświeżenie
+                    zużywa limit.
+                  </small>
+                  <button
+                    onClick={() =>
+                      run(async () => showMacro(await api("live/macro")))
+                    }
+                  >
+                    Odczytaj zapisane
+                  </button>
+                  <button
+                    onClick={() =>
+                      run(async () => showMacro(await api("live/macro", {})))
+                    }
+                  >
+                    Odśwież FRED
+                  </button>
+                  {macro && (
+                    <>
+                      <p>
+                        {labels[macro.status]} · pokrycie {pct(macro.coverage)}
+                      </p>
+                      <p>
+                        CPI rok do roku {pct(macro.cpi_yoy_fraction)} · 10Y − 2Y{" "}
+                        {macro.curve_10y_2y_pp?.toFixed(2) ?? "—"} pp.
+                      </p>
+                      {Object.entries(macro.series).map(([k, x]) => (
+                        <small key={k}>
+                          {k} · {x.value ?? "—"}{" "}
+                          {x.unit === "percent" ? "%" : ""} · {x.observed} ·{" "}
+                          {x.status === "missing"
+                            ? "Brak danych"
+                            : labels[x.status]}
+                        </small>
+                      ))}
+                    </>
+                  )}
+                </details>
                 {report && !report.proposed && <Analytics report={report} />}
               </>
             )}
@@ -1025,6 +1159,19 @@ export function Live() {
                       <p>
                         {x.symbols.join(", ")} · {pct(x.exposure)}
                       </p>
+                      <small>
+                        Bezpośrednio {pct(x.direct)} · pośrednio{" "}
+                        {pct(x.indirect)}
+                      </small>
+                      {x.url?.startsWith("https://") && (
+                        <a
+                          href={x.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Źródło ↗
+                        </a>
+                      )}
                       <Fork scenarios={x.scenarios} />
                       {(["context", "local", "claude"] as const).map(
                         (mode, i) => (

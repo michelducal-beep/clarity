@@ -53,12 +53,14 @@ def _article(raw, official=False):
     if isinstance(entities, list):
         for entity in entities[:40]:
             if isinstance(entity, dict) and isinstance(entity.get("symbol"), str):
-                tags.append(
-                    {
-                        k: str(entity.get(k) or "")[:80].upper()
-                        for k in ("symbol", "exchange", "exchange_long", "mic")
-                    }
-                )
+                tag = {
+                    k: str(entity.get(k) or "")[:80].upper()
+                    for k in ("symbol", "exchange", "exchange_long", "mic")
+                }
+                score = entity.get("sentiment_score")
+                if type(score) in (float, int) and -1 <= score <= 1:
+                    tag["sentiment"] = score
+                tags.append(tag)
     image = raw.get("image_url")
     if not isinstance(image, str) or not re.fullmatch(
         r"https://[a-zA-Z0-9._-]+/[^\s]{1,1500}", image
@@ -92,10 +94,14 @@ def _exposure(row, weights, registry, index, edges):
     title = row["title"]
     direct = {}
     blocked = set()
+    sentiment = {}
     for tag in row["tags"]:
         ticker = tag["symbol"]
         candidates = set(index[ticker])
-        venues = set(tag.values()) - {"", ticker}
+        venues = {tag.get(k, "") for k in ("exchange", "exchange_long", "mic")} - {
+            "",
+            ticker,
+        }
         if venues:
             venues |= {
                 {"NASDAQ": "XNAS", "NYSE": "XNYS", "NYSE ARCA": "ARCX"}.get(v, v)
@@ -110,7 +116,10 @@ def _exposure(row, weights, registry, index, edges):
                 )
             }
         if len(candidates) == 1:
-            direct[candidates.pop()] = "provider_entity"
+            matched = candidates.pop()
+            direct[matched] = "provider_entity"
+            if "sentiment" in tag:
+                sentiment[matched] = tag["sentiment"]
     # Conservative fallback: avoid common words and cross-listed symbols.
     for term in re.findall(r"(?<![\w.])\$?[\w.-]+", title):
         token = term.lstrip("$").rstrip(".")
@@ -167,6 +176,7 @@ def _exposure(row, weights, registry, index, edges):
     )
     return dict(
         {k: v for k, v in row.items() if k != "tags"},
+        entity_sentiment=sentiment,
         symbols=sorted(links),
         evidence=links,
         exposure=exposure,
@@ -320,7 +330,25 @@ def _context(uid, weights, registry):
         and datetime.fromisoformat(v["retrieved_at"])
         <= datetime.fromisoformat(row["published"])
     }
+    history = _history(row, keys)
+    analogues = {
+        k: {h: v["ids"] for h, v in history[k].items() if v.get("ids")} for k in keys
+    }
+    scenario_context = [
+        dict(
+            condition=condition,
+            countercase=event["scenarios"][1 - i],
+            affected=keys,
+            exposure=event["exposure"],
+            horizon=None,
+            probability=None,
+            uncertainty="unquantified",
+            analogue_ids=analogues,
+        )
+        for i, condition in enumerate(event["scenarios"][:2])
+    ]
     return dict(
+        scenario_context=scenario_context,
         event=event,
         assets=keys,
         fundamentals=snapshots,
@@ -340,7 +368,7 @@ def _context(uid, weights, registry):
             for k in keys
         },
         portfolio_exposure=event["exposure"],
-        historical_data=_history(row, keys),
+        historical_data=history,
         current_macro=regimes.panel(),
         current_snapshot=next(
             (
@@ -359,7 +387,7 @@ def _context(uid, weights, registry):
             "Headline only",
             "Present weights, not historical positions",
             "Exposure is not a forecast",
-            "No intraperiod price path in endpoint returns",
+            "Only imported paths support intraperiod analysis",
         ],
     )
 
