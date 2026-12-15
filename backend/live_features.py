@@ -11,6 +11,7 @@ import numpy as np
 from sklearn.covariance import LedoitWolf
 
 import signals
+import regimes
 import providers
 import store
 from market_data import aligned_returns
@@ -456,4 +457,6 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
     )
     key = hashlib.sha256(json.dumps(portfolios, sort_keys=True).encode()).hexdigest()
     store.archive("live_features", {key: result})
+    if after is None:
+        regimes.save_features(result)
     return result

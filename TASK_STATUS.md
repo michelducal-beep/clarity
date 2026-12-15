@@ -49,3 +49,5 @@ Pierwszy etap obejmuje osobny rejestr i księgę /live, pobieranie notowań, sze
 ## Clarity 1.0 · 15 grudnia 2026
 
 AUTOMATED TESTS PASSED · rozszerzenia ryzyka, reżimu, symulacji i splitów. 136 przypadków Python i 20 Node. Próby kontrolowane.
+
+AUTOMATED TESTS PASSED · FRED, wersjonowane migawki, import 10 i 60 sesji, reakcje oraz eksperymenty. 138 testów Python.

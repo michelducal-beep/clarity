@@ -18,7 +18,7 @@ MIN_SAMPLE = 10
 ARCHIVE = "lab_events_v1"
 LOG = "lab_predictions_v1"
 Name = Annotated[str, Field(min_length=1, max_length=100)]
-Horizon = Literal[1, 5, 20, "1h"]
+Horizon = Literal[1, 5, 10, 20, 60, "1h"]
 Number = Annotated[float, Field(ge=-1e9, le=1e9)]
 Return = Annotated[float, Field(ge=-1, le=1e4)]
 Probability = Annotated[float, Field(ge=0, le=1)]
@@ -101,9 +101,26 @@ class Observation(Event):
     mapped: list[Name] | None = Field(default=None, max_length=100)
     confirmed: list[Name] | None = Field(default=None, max_length=100)
     verified: Literal[True]
+    path: list[Return] | None = Field(default=None, max_length=61)
+    benchmark_path: list[Return] | None = Field(default=None, max_length=61)
 
     @model_validator(mode="after")
     def window(self):
+        if (self.path is None) != (self.benchmark_path is None):
+            raise ValueError("Both cumulative paths required")
+        if self.path is not None:
+            for path, last in (
+                (self.path, self.asset_return),
+                (self.benchmark_path, self.benchmark_return),
+            ):
+                if (
+                    self.horizon == "1h"
+                    or len(path) != 1 + self.horizon
+                    or path[0] != 0
+                    or abs(path[-1] - last) > 1e-9
+                    or -1 in path[:-1]
+                ):
+                    raise ValueError("Inconsistent cumulative path")
         minimum = (
             timedelta(hours=1)
             if self.horizon == "1h"
@@ -530,3 +547,126 @@ def ingest_csv(data: CsvPayload):
         return ingest(Batch(rows=rows))
     except (csv.Error, ValueError, KeyError, RecursionError):
         raise HTTPException(422, "Invalid event CSV")
+
+
+def reactions(rows):
+    """Only observed cumulative returns. Never infer a trajectory from endpoints."""
+    result = describe(rows)
+    if len(rows) < MIN_SAMPLE:
+        return result
+    for name, x in (
+        ("asset", np.array([r.asset_return for r in rows])),
+        ("excess", np.array([r.excess for r in rows])),
+    ):
+        result[name] = dict(
+            mean=float(x.mean()),
+            median=float(np.median(x)),
+            sd=float(x.std(ddof=1)),
+            positive=float(np.mean(x > 0)),
+            negative=float(np.mean(x < 0)),
+            p10_p90=np.quantile(x, [0.1, 0.9]).tolist(),
+        )
+    complete = [r for r in rows if r.path]
+    result["path_count"] = len(complete)
+    if len(complete) < MIN_SAMPLE:
+        return result
+    a = np.asarray([r.path for r in complete])
+    b = np.asarray([r.benchmark_path for r in complete])
+    for key, x in (("asset_path", a), ("excess_path", a - b)):
+        result[key] = dict(
+            mean=x.mean(axis=0).tolist(),
+            median=np.median(x, axis=0).tolist(),
+            band_10_90=np.quantile(x, [0.1, 0.9], axis=0).tolist(),
+        )
+    dd = (1 + a) / np.maximum.accumulate(1 + a, axis=1) - 1
+
+    def recovery(path):
+        loss = np.flatnonzero(path < 0)
+        if not len(loss):
+            return 0
+        rec = np.flatnonzero(path[loss[0] :] >= 0)
+        return int(loss[0] + rec[0]) if len(rec) else None
+
+    result["paths"] = [
+        dict(
+            id=r.event_id,
+            values=r.path,
+            max_drawdown=float(d.min()),
+            recovery_session=recovery(x),
+        )
+        for r, x, d in zip(complete, a, dd)
+    ]
+    return result
+
+
+@router.post("/reactions")
+def reaction_report(req: Target):
+    group = (req.category, req.asset, req.benchmark, req.currency, req.horizon)
+    rows = sorted(
+        (r for r in load_events() if r.group() == group and r.quality > 0),
+        key=lambda r: r.outcome,
+        reverse=True,
+    )[: req.k]
+    return dict(reactions(rows), unit="fraction", group=group)
+
+
+class Trial(Target):
+    hypothesis: str = Field(min_length=8, max_length=500)
+
+
+@router.post("/experiments")
+def experiment(req: Trial):
+    group = (req.category, req.asset, req.benchmark, req.currency, req.horizon)
+    rows = sorted(
+        [r for r in load_events() if r.group() == group and r.quality > 0],
+        key=lambda r: r.available,
+    )
+    n = len(rows)
+    if n < 50:
+        return dict(status="insufficient_evidence", count=n)
+    if n > 2000:
+        raise HTTPException(422, "Narrow the study")
+    a, b = int(0.6 * n), int(0.8 * n)
+    train = [r for r in rows[:a] if r.outcome < rows[a].available]
+    val = [r for r in rows[a:b] if r.outcome < rows[b].available]
+    test = rows[b:]
+    if min(map(len, (train, val, test))) < MIN_SAMPLE:
+        return dict(status="insufficient_evidence", count=n)
+
+    def score(fit, holdout):
+        truth = np.asarray([r.excess for r in holdout])
+        pred = np.asarray([match(fit, r, req.k)["median"] for r in holdout])
+        return dict(
+            mae=float(np.abs(pred - truth).mean()),
+            zero_mae=float(np.abs(truth).mean()),
+            median_mae=float(np.abs(np.median([r.excess for r in fit]) - truth).mean()),
+            start=holdout[0].available.isoformat(),
+            end=holdout[-1].outcome.isoformat(),
+            n=len(holdout),
+        )
+
+    key = hashlib.sha256(
+        json.dumps([r.model_dump(mode="json") for r in rows], sort_keys=True).encode()
+    ).hexdigest()
+    result = dict(
+        status="retrospective",
+        dataset=key,
+        method="historical_neighbors_v1",
+        parameters=req.model_dump(),
+        train_n=len(train),
+        validation=score(train, val),
+        test=score(train + val, test),
+        recorded=now().isoformat(),
+        limits=[
+            "Repeated tests are not independent",
+            "No trading costs or survivorship correction",
+        ],
+    )
+    uid = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+    store.archive("experiments_v1", {uid: dict(result, id=uid)})
+    return dict(result, id=uid)
+
+
+@router.get("/experiments")
+def trials():
+    return store.records("experiments_v1", limit=100)

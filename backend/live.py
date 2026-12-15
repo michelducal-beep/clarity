@@ -15,6 +15,7 @@ import live_context
 import live_features
 import live_market as market
 import live_profiles
+import regimes
 import store
 import transport
 import usage
@@ -403,3 +404,45 @@ async def historical_stress(asset_id: str):
         )
     except (ValueError, KeyError, TypeError, IndexError, ArithmeticError):
         return dict(status="insufficient_evidence")
+
+
+class MacroSeries(BaseModel):
+    series: str
+    status: Literal["success", "missing", "stale"]
+    source: str
+    unit: str | None = None
+    observed: date | None = None
+    available_at: datetime | None = None
+    input_id: str | None = None
+    sample: int | None = None
+    value: float | None = None
+    values: dict[str, float] | None = None
+
+
+class MacroPanel(BaseModel):
+    status: Literal["success", "partial", "insufficient_evidence"]
+    as_of: datetime
+    coverage: float
+    vintage: str
+    series: dict[str, MacroSeries]
+    curve_10y_2y_pp: float | None
+    cpi_yoy_fraction: float | None
+
+
+@router.get("/macro", response_model=MacroPanel, response_model_exclude_none=True)
+def macro(history: bool = False):
+    return regimes.panel(history)
+
+
+@router.post("/macro", response_model=MacroPanel, response_model_exclude_none=True)
+async def refresh_macro():
+    return await regimes.refresh()
+
+
+@router.get("/snapshots")
+def snapshots(limit: int = Query(default=10, ge=1, le=50)):
+    return dict(
+        version=1,
+        scope="shared_private_workspace",
+        items=store.records("financial_snapshot_v1", limit=limit),
+    )

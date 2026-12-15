@@ -21,6 +21,7 @@ import newsroom
 import providers
 import research_lab as lab
 import store
+import regimes
 
 ARCHIVE = "live_headlines_v1"
 VERSION = "live-evidence-1"
@@ -58,7 +59,13 @@ def _article(raw, official=False):
                         for k in ("symbol", "exchange", "exchange_long", "mic")
                     }
                 )
+    image = raw.get("image_url")
+    if not isinstance(image, str) or not re.fullmatch(
+        r"https://[a-zA-Z0-9._-]+/[^\s]{1,1500}", image
+    ):
+        image = None
     return dict(
+        image_url=image,
         id=uid,
         title=title,
         source=source,
@@ -273,7 +280,7 @@ def _history(row, keys):
                 source=row["source"],
             )
             sample = [pool[i] for i in lab.rank(pool, target)[:20]]
-            summary = lab.describe(sample)
+            summary = lab.reactions(sample)
             if summary["status"] == "descriptive_only":
                 summary.update(
                     distribution=[r.excess for r in sample],
@@ -334,6 +341,15 @@ def _context(uid, weights, registry):
         },
         portfolio_exposure=event["exposure"],
         historical_data=_history(row, keys),
+        current_macro=regimes.panel(),
+        current_snapshot=next(
+            (
+                x
+                for x in store.records("financial_snapshot_v1", limit=25)
+                if weights and x["weights"] == weights
+            ),
+            None,
+        ),
         evidence_ids=[uid],
         method=VERSION,
         as_of=instant().isoformat(),
