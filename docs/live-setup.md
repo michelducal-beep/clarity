@@ -26,3 +26,41 @@ JSON ze stanem lokalnej aplikacji i testów znajdziesz w .venv/live-diagnostic.j
 - sample_verified oznacza zakończony test próbnego odczytu i kontrolę odpowiedzi dostawcy. Nie potwierdza uprawnień do wszystkich instrumentów ani opóźnienia notowań.
 - local_api_with_auth weryfikuje obsługę health, pliku wersji interfejsu oraz odmowę i autoryzowany dostęp do statusu bazy przez ASGI. Pełny odbiór wymaga dodatkowo uruchomionej aplikacji na urządzeniu, sprawdzenia konkretnego symbolu i porównania wyniku z dostawcą. Wynik local_status dotyczy lokalnej części i nie gwarantuje działania opcjonalnych dostawców.
 - failed_stage wskazuje etap awarii. Dla frontend sprawdź wersję Node, dostęp do npm i uprawnienia. Dla configuration skontroluj format backend/.env. Dla schema sprawdź połączenie z bazą. Dla smoke sprawdź aktualność zależności i CLARITY_TOKEN. Dla port_8000 sprawdź proces zajmujący port. Skrypt nie zatrzymuje obcych usług.
+
+## Ścieżka odbioru USD
+
+W PowerShell w katalogu istniejącej kopii z zachowanymi lokalnymi zmianami i kopią bazy wykonaj poniższe polecenia. W razie konfliktu Git zatrzymaj aktualizację i zachowaj własne pliki.
+
+```powershell
+git switch develop
+git pull --ff-only origin develop
+.\live.ps1 -CheckOnly
+```
+
+Wpisz lokalnie w `backend/.env` brakujące zmienne. Nie podawaj ich w rozmowie ani w repozytorium.
+
+| Ustawienie | Co sprawdzić |
+|---|---|
+| TWELVE_DATA_API_KEY | Wyszukiwanie akcji i aktualna cena z MIC, walutą i znacznikiem czasu. Rynek zagraniczny może wymagać odrębnych uprawnień. |
+| COINGECKO_API_KEY | Klucz Demo do api.coingecko.com. Katalog, cena, historia i profil używają trwałego identyfikatora monety. |
+| EODHD_API_KEY | Historia skorygowana w USD i, jeśli potrzebne, dostęp do par FOREX. |
+| MARKETAUX_API_KEY | Nagłówki anglojęzyczne, źródło, czas i identyfikatory podmiotów. Pokrycie konkretnej giełdy sprawdź na próbie. |
+| SEC_USER_AGENT | Identyfikacja klienta i kontakt dla EDGAR. Odśwież katalog SEC w Integracjach. FRED DFF korzysta z istniejącego publicznego CSV. |
+| OLLAMA_MODEL | Z `ollama list` wybierz dokładny tag lokalnego modelu tekstowego, np. `qwen3:8b` jeśli jest zainstalowany. Zostaw lokalny OLLAMA_URL. Drugi model nie jest potrzebny. |
+| CLARITY_CLOUD_AI_ENABLED | Domyślnie 0. Tylko jeśli chcesz korzystać z Claude, podaj ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ustaw limity i włącz wartość 1. Analiza w widoku USD wymaga dodatkowego potwierdzenia konkretnego wysłania. |
+
+Dodatkowe odczyty poniżej zużywają limity. Pierwsze polecenie sprawdza integracje. Drugie korzysta z odrębnej, tymczasowej bazy SQLite. Odczytuje ceny NVDA i BTC, zapisuje próbne zakupy w tej bazie i sprawdza dostęp do wspólnej historii. Brak kompletu danych daje niezerowy kod wyjścia. Próba ma własne liczniki, więc jej wywołań nie zobaczysz w głównej bazie. Uruchom ją jednorazowo po sprawdzeniu dostępnego limitu.
+
+```powershell
+.\live.ps1 -CheckOnly -Probe
+.\.venv\Scripts\python.exe tests\probe_market.py --probe
+.\live.ps1
+```
+
+Otwórz [Rynek USD](http://127.0.0.1:8000/#live), podaj tylko CLARITY_TOKEN. W zakładce Aktywa sprawdź instrument, giełdę, źródło i godzinę. Zapisz własną operację po cenie wykonania. W Portfelu odśwież ceny. Sprawdź Ryzyko, następnie w Aktywach wyszukaj kolejny walor i porównaj inwestycję bez zapisu. Wpływ pobiera wiadomości. Alerty zawierają liczniki API. Po utracie sesji sprawdź historię przed ponowieniem zapisu.
+
+## Limity i odświeżanie
+
+`LIVE_REFRESH_MINUTES=0` oraz `LIVE_MAX_ASSETS=0` wyłączają harmonogram USD. Włącz go po sprawdzeniu limitów, ustawiając interwał co najmniej 15 minut oraz limit 1–50 instrumentów. Jeden proces obsługuje księgę main. Przekroczenie liczby aktywów pomija cały cykl. Przy włączonych alertach i poprawnej wycenie harmonogram pobiera też nagłówki. Nie wywołuje AI.
+
+Dostawcy obsługiwani przez transport.py i generacja Claude mają zmienne `CLARITY_<NAZWA>_DAY_LIMIT` i `CLARITY_<NAZWA>_MONTH_LIMIT`. Nazwy to TWELVE_DATA, COINGECKO, EODHD, MARKETAUX, SEC, FRED, FED, ECB, GLEIF, STATE_STREET i CLAUDE. Puste ustawienie pomija dodatkowy limit. 0 blokuje nowe połączenia. Wartość niepoprawna blokuje ruch danego źródła. Zrestartuj aplikację po zmianie. Każde ponowienie zużywa próbę, trafienie w cache jej nie zużywa. Liczniki dotyczą jednej bazy. Nie obejmują innych instalacji, odczytu metadanych Claude ani niezależnych narzędzi dostawcy. Żądanie może zużyć wiele jednostek planu. Ustaw też limity po stronie dostawcy.

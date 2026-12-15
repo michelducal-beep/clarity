@@ -1,4 +1,14 @@
-# Clarity Demo · stan na 14 grudnia 2026
+# Clarity · 15 grudnia 2026
+
+**Rynek USD** · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](docs/LIVE_API.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
+
+Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Tryb demonstracyjny na stronie startowej zachowuje dotychczasowe dane. Oba tryby używają osobnych ksiąg.
+
+## Stan integracji USD
+
+Działa osobna ścieżka portfela, cen, analiz i powiadomień. Lokalnie przeszły 134 testy Pythona, 20 JavaScript oraz Chromium i WebKit na czterech szerokościach. Sprawdzono SQLite, PostgreSQL, brak danych i limity. Testy ścieżki USD korzystały z kontrolowanych odpowiedzi dostawców. Otwarte są weryfikacja rzeczywistych usług, historyczna walidacja modeli i zewnętrzne powiadomienia.
+
+## Wcześniejsze etapy demonstracyjne
 
 **Prywatne demo do integracji i odbioru.** Gałąź develop. Bez połączenia z main, publikacji aplikacji i zakupów. Nie potwierdzono pełnego kryterium Integration Ready dla wszystkich wymagań. Gotowość poszczególnych funkcji poniżej.
 
@@ -34,4 +44,4 @@ Dołączono identyfikator kompilacji PWA, kontrolę zgodności z serwerem i diag
 
 ## Silnik USD po d39bca8
 
-Pierwszy etap obejmuje osobny rejestr i księgę /live, pobieranie notowań, szeregi USD, profile, analizę zdarzeń i zgodę na AI. 115 testów pytest przeszło lokalnie z kontrolowanymi odpowiedziami. Nie potwierdzono sesji dostawców na komputerze właściciela. Instrukcja Windows bez Dockera w docs/live-setup.md. Kolejny krok to podłączenie widoku rynkowego i pełna kontrola E2E.
+Pierwszy etap obejmuje osobny rejestr i księgę /live, pobieranie notowań, szeregi USD, profile, analizę zdarzeń i zgodę na AI. 115 testów pytest przeszło lokalnie z kontrolowanymi odpowiedziami. Nie potwierdzono sesji dostawców na komputerze właściciela. Instrukcja Windows bez Dockera w docs/live-setup.md. Widok rynkowy i testy E2E dodano w kolejnym etapie.

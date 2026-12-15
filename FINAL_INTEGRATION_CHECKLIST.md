@@ -1,6 +1,10 @@
-# Czynności właściciela Clarity
+# Odbiór Clarity
 
-## Uruchomienie na własnym komputerze · 10–30 min
+**Rynek USD** · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](docs/LIVE_API.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
+
+Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Tryb demonstracyjny na stronie startowej zachowuje dotychczasowe dane. Oba tryby używają osobnych ksiąg.
+
+## Alternatywa z Dockerem · 10–30 min
 
 Potrzebujesz dostępu do repozytorium i uprawnień instalacyjnych na urządzeniu. Zainstaluj Git, Python 3.12 i Docker z Compose v2, uruchom Docker. Sprawdź warunki licencji Docker Desktop dla swojej organizacji. Demo nie wymaga zakupu danych.
 

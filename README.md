@@ -1,5 +1,8 @@
-# Clarity Demo
+# Clarity
 
+**Rynek USD** · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](docs/LIVE_API.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
+
+Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Tryb demonstracyjny na stronie startowej zachowuje dotychczasowe dane. Oba tryby używają osobnych ksiąg.
 
 [Przebudowa interfejsu i zrzuty przed i po](docs/DESIGN.md)
 Prywatna aplikacja PWA do analizy portfela. Gałąź `develop`. Ceny i scenariusze na głównych ekranach są syntetyczne. Wyniki opisują założenia modelu i nie stanowią rekomendacji.
