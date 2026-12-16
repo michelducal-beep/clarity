@@ -342,12 +342,22 @@ function Conversation({
     </div>
   );
 }
+// Explicit, read-only visual fixtures for the hosted preview, never the local ledger.
+const hostedPreview = location.hostname.endsWith(".vercel.app");
+const previewWeights = {NVDA:0.4,AAPL:0.35,BTC:0.25};
+const previewBook = {
+  status:"Dane testowe",total_usd:31145,twr:0.0272,weights:previewWeights,
+  nav:[28500,29100,28800,29900,30200,29800,31145].map((value,i)=>({at:new Date(Date.UTC(2026,11,10+i)).toISOString(),value})),
+  holdings:[{asset_id:"NVDA",ticker:"NVDA",quantity:100,value_usd:12458},{asset_id:"AAPL",ticker:"AAPL",quantity:50,value_usd:10900.75},{asset_id:"BTC",ticker:"BTC",quantity:0.175,value_usd:7786.25}],
+  quotes:{NVDA:{price_usd:124.58,source:"Przykład",status:"testowe"},AAPL:{price_usd:218.015,source:"Przykład",status:"testowe"},BTC:{price_usd:44492.857,source:"Przykład",status:"testowe"}}
+} as unknown as import("./Live").Book;
 function Home() {
   const [hide, toggle] = useState(false);
-  const [book, setBook] = useState<import("./Live").Book>();
+  const [book, setBook] = useState<import("./Live").Book>(hostedPreview ? previewBook : undefined);
   const [news, setNews] = useState<import("./Live").Item[]>([]);
   const [failure, setFailure] = useState(false);
   useEffect(() => {
+    if(hostedPreview)return;
     let active = true;
     async function refresh() {
       const [portfolio, archive] = await Promise.allSettled([api("live/portfolio"),api("live/news")]);
@@ -364,7 +374,7 @@ function Home() {
   const spread = Object.keys(weights).length ? Math.round(100*(1-Object.values(weights).reduce((a,b)=>a+b*b,0))) : null;
   const value = book?.total_usd;
   return <div className="focus">
-    <Horizon caption="Twój portfel dziś" title={failure?"Połączenie z serwerem niedostępne":!book?"Pobieranie portfela…":book.holdings.length?"Twój portfel inwestycyjny":"Dodaj pierwszą inwestycję"}/>
+    <Horizon caption="Twój portfel dziś" title={hostedPreview?"Przykładowy portfel inwestycyjny":failure?"Połączenie z serwerem niedostępne":!book?"Pobieranie portfela…":book.holdings.length?"Twój portfel inwestycyjny":"Dodaj pierwszą inwestycję"}/>
     <article className="compact">
       <button onClick={()=>toggle(!hide)} aria-label="Ukryj lub pokaż wartość">Wartość portfela
         <strong>{hide?"••••••":value==null?"—":usd(value)}</strong>
@@ -446,11 +456,11 @@ function RealAlerts(){
   return <div className="focus"><h2>Powiadomienia</h2>{error&&<p role="alert">{error}</p>}{!items.length&&<p>Brak powiadomień.</p>}{items.map(x=><article className="card" key={x.uid}><b>{x.title}</b>{!x.read&&<button onClick={async()=>{try{await api("live/alerts/"+encodeURIComponent(x.uid)+"/read",{});await load()}catch(e){setError(e instanceof Error?e.message:"Błąd zapisu")}}}>Oznacz jako przeczytane</button>}</article>)}</div>
 }
 function RealPortfolio({view}:{view:string}) {
-  const [book,setBook]=useState<import("./Live").Book>();
+  const [book,setBook]=useState<import("./Live").Book>(hostedPreview?previewBook:undefined);
   const [report,setReport]=useState<import("./Live").Report>();
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  useEffect(()=>{let alive=true;api("live/portfolio").then(b=>{if(alive)setBook(b)}).catch(e=>{if(alive)setError(e.message)});return()=>{alive=false}},[]);
+  useEffect(()=>{if(hostedPreview)return;let alive=true;api("live/portfolio").then(b=>{if(alive)setBook(b)}).catch(e=>{if(alive)setError(e.message)});return()=>{alive=false}},[]);
   async function analyze(){setBusy(true);setError("");try{setReport(await api("live/risk",{}))}catch(e){setError(e instanceof Error?e.message:"Brak danych")}finally{setBusy(false)}}
   const m=report?.metrics;
   const weights=book?.weights??{};
