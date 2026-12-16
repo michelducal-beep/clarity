@@ -422,6 +422,38 @@ function MarketSearch() {
     <p role="status">{notice}</p>
   </div>;
 }
+function RealPortfolio({view}:{view:string}) {
+  const [book,setBook]=useState<import("./Live").Book>();
+  const [report,setReport]=useState<import("./Live").Report>();
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{let alive=true;api("live/portfolio").then(b=>{if(alive)setBook(b)}).catch(e=>{if(alive)setError(e.message)});return()=>{alive=false}},[]);
+  async function analyze(){setBusy(true);setError("");try{setReport(await api("live/risk",{}))}catch(e){setError(e instanceof Error?e.message:"Brak danych")}finally{setBusy(false)}}
+  const m=report?.metrics;
+  const weights=book?.weights??{};
+  return <div className="focus">
+    <div className="tabs">{[["portfolio","Przegląd"],["positions","Pozycje"],["analysis","Analiza"],["risk","Ryzyko"],["correlations","Korelacje"]].map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>go(id)}>{label}</button>)}</div>
+    {error&&<p role="alert">{error}</p>}
+    <div className="total">Wartość portfela<strong>{book?.total_usd==null?"—":usd(book.total_usd)}</strong><small>{book?.status??"Pobieranie"}</small></div>
+    {book&&book.nav.length>1&&<Curve data={book.nav}/>}
+    {Object.keys(weights).length>0&&<Donut weights={weights}/>}
+    {view==="positions"&&<>{book?.holdings.map(h=><article className="card" key={h.asset_id}><b>{h.ticker??h.asset_id}</b><p>{h.quantity} jednostek · {h.value_usd==null?"—":usd(h.value_usd)}</p><small>{book.quotes[h.asset_id]?.source} · {book.quotes[h.asset_id]?.status}</small></article>)}<button className="primary" onClick={()=>go("search")}>Dodaj transakcję</button></>}
+    {view!=="portfolio"&&view!=="positions"&&<><button className="primary" disabled={busy} onClick={()=>void analyze()}>{busy?"Obliczanie…":"Oblicz analizę portfela"}</button>{report&&<article className="card"><small>{report.status} · {report.observations} obserwacji · {report.as_of}</small>{m&&<><h2>Dywersyfikacja</h2>{m.diversification_score==null?"—":<Dial value={m.diversification_score}/>}<p>Zmienność: {pct(m.volatility)}</p><p>Maksymalne obsunięcie: {pct(m.drawdown)}</p><p>Efektywna liczba pozycji: {m.effective_holdings}</p>{view==="correlations"&&<div style={{overflowX:"auto"}}><table><thead><tr><th>Aktywo</th>{report.assets.map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{m.correlation.map((row,i)=><tr key={i}><th>{report.assets[i]}</th>{row.map((v,j)=><td key={j}>{v==null?"—":v.toFixed(2)}</td>)}</tr>)}</tbody></table></div>}</>}</article>}</>}
+    <Bars weights={weights}/>
+    <Shortcut title="Analiza portfela" note="Struktura i ryzyko" open={()=>go("analysis")}/>
+    <Shortcut title="Dodaj inwestycję" note="Wyszukaj aktywo" open={()=>go("search")}/>
+  </div>;
+}
+function RealNews(){
+  const [items,setItems]=useState<import("./Live").Item[]>([]);
+  const [error,setError]=useState("");
+  const [detail,setDetail]=useState<import("./Live").Detail>();
+  const [chosen,choose]=useState("");
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{let alive=true;async function load(){try{const r=await api("live/news");if(alive)setItems(r.items??[])}catch(e){if(alive)setError(e instanceof Error?e.message:"Brak danych")}}void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}},[]);
+  async function explain(uid:string,mode:"context"|"local"){setBusy(true);setError("");try{setDetail(await api("live/explain",{uid,mode}));choose(uid)}catch(e){setError(e instanceof Error?e.message:"Brak analizy")}finally{setBusy(false)}}
+  return <div className="focus"><h2>Wiadomości rynkowe</h2>{error&&<p role="alert">{error}</p>}{busy&&<p role="status">Analizowanie…</p>}{!items.length&&<p>Brak wiadomości w archiwum.</p>}{items.map(x=><div key={x.id}><LiveStory x={x} open={()=>{if(!busy)void explain(x.id,"context")}}/>{chosen===x.id&&detail&&<article className="card"><p>{detail.local_summary??detail.status}</p><button disabled={busy} onClick={()=>void explain(x.id,"local")}>Analiza lokalna AI</button>{x.url&&/^https:\/\//.test(x.url)&&<p><a href={x.url} target="_blank" rel="noreferrer">Źródło wiadomości</a></p>}</article>}</div>)}</div>
+}
 function Overview({
   p,
   analysis = false,
@@ -1626,42 +1658,15 @@ export function DemoApp() {
     );
   const screens: Record<string, [string, ReactNode]> = {
     home: ["Clarity", <Home />],
-    portfolio: ["Portfel", <Overview p={p} />],
-    positions: [
-      "Portfel",
-      <Book
-        key={book}
-        {...{ p, trades, save, book, switchBook }}
-        search={false}
-      />,
-    ],
-    search: ["Transakcja", <MarketSearch />],
-    analysis: ["Analiza portfela", <Overview p={p} analysis />],
-    breakdown: [
-      "Dywersyfikacja",
-      <>
-        <Mix w={p.w} />
-        <Donut weights={model(p).weights} />
-        <Analyze p={p} />
-      </>,
-    ],
-    risk: ["Ryzyko", <><Atlas w={p.w} initial={4}/><Info id="risk">Wkład w ryzyko ⓘ</Info> <Info id="vol">Zmienność ⓘ</Info><Shortcut title="Test odporności portfela" note="Scenariusze stresowe" open={()=>go("stress")}/></>],
-    correlations: ["Korelacje", <><Atlas w={p.w} initial={5}/><Info id="corr">Korelacja ⓘ</Info><Shortcut title="Pełna analiza" note="Modele ryzyka, skład i dane historyczne" open={()=>go("metrics")}/></>],
-    metrics: [
-      "Analiza",
-      <>
-        <button className="card full" onClick={() => go("research")}>
-          Research Lab · testy historyczne →
-        </button>
-        <button className="card full" onClick={() => go("knowledge")}>
-          Profil aktywa i skład ETF →
-        </button>
-        <Atlas w={p.w} />
-        <Quant w={p.w} />
-        <Analyze p={p} />
-      </>,
-    ],
-    stress: ["Stres cenowy", <Stress w={p.w} />],
+    portfolio: ["Portfel", <RealPortfolio view="portfolio"/>],
+    positions: ["Portfel", <RealPortfolio view="positions"/>],
+    search: ["Transakcja", <MarketSearch/>],
+    analysis: ["Analiza portfela", <RealPortfolio view="analysis"/>],
+    breakdown: ["Dywersyfikacja", <RealPortfolio view="analysis"/>],
+    risk: ["Ryzyko", <RealPortfolio view="risk"/>],
+    correlations: ["Korelacje", <RealPortfolio view="correlations"/>],
+    metrics: ["Analiza", <RealPortfolio view="analysis"/>],
+    stress: ["Ryzyko", <RealPortfolio view="risk"/>],
     research: ["Badania", <Research />],
     sim: [
       "Symulator",
@@ -1684,16 +1689,8 @@ export function DemoApp() {
         trial={trial}
       />,
     ],
-    events: ["Wydarzenia", <News p={p} />],
-    impact: [
-      "Wpływ na portfel",
-      <>
-        <EventView p={p} index={0} />
-        <button className="primary" onClick={() => go("events")}>
-          Wszystkie wydarzenia ›
-        </button>
-      </>,
-    ],
+    events: ["Wydarzenia", <RealNews/>],
+    impact: ["Wpływ na portfel", <RealNews/>],
     notifications: [
       "Powiadomienia",
       <>
