@@ -3,7 +3,7 @@
 import asyncio
 import math
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import knowledge
 import listings
@@ -187,6 +187,62 @@ async def twelve(symbol, mic=None):
     return row
 
 
+async def eod_close(a):
+    """Last completed US session close, never represented as a live quote."""
+    symbol = a["ticker"].upper()
+    if (
+        a.get("kind") != "equity"
+        or a.get("currency") != "USD"
+        or a.get("mic") not in {"XNAS", "XNYS", "ARCX"}
+        or not SYMBOL.fullmatch(symbol)
+        or a["providers"].get("eod") != symbol + ".US"
+    ):
+        raise ValueError("Unsupported EOD fallback")
+    today = now().date()
+    rows = await providers.fetch(
+        "https://eodhd.com/api/eod/" + symbol + ".US",
+        {
+            "api_token": providers.config("EODHD_API_KEY"),
+            "from": (today - timedelta(days=10)).isoformat(),
+            "to": (today - timedelta(days=1)).isoformat(),
+            "fmt": "json",
+        },
+    )
+    if not isinstance(rows, list):
+        raise ValueError("Invalid EOD response")
+    valid = {}
+    for row in rows:
+        try:
+            day = date.fromisoformat(row["date"])
+            if today - timedelta(days=10) <= day < today and day.weekday() < 5:
+                price = positive(row["close"])
+                if day in valid and valid[day] != price:
+                    raise ValueError("Conflicting EOD prices")
+                valid[day] = price
+        except (KeyError, TypeError):
+            continue
+    if not valid:
+        raise ValueError("No completed session")
+    day = max(valid)
+    # Date-only observation: do not invent an exchange timestamp.
+    observed = datetime.combine(day, datetime.min.time(), tzinfo=UTC)
+    return dict(
+        asset_id=a["id"],
+        price_usd=valid[day],
+        native_price=valid[day],
+        currency="USD",
+        fx_usd=1.0,
+        fx_at=None,
+        source="EODHD",
+        observed_at=observed.isoformat(),
+        session=day.isoformat(),
+        retrieved_at=now().isoformat(),
+        delay_seconds=None,
+        market="unknown",
+        method="previous-session-close-v1",
+    )
+
+
 async def request(a):
     symbol = a["ticker"].upper()
     fx = 1.0
@@ -207,7 +263,10 @@ async def request(a):
         mic = a.get("mic") or ""
         if not MIC.fullmatch(mic) or not SYMBOL.fullmatch(symbol):
             raise ValueError()
-        row = await twelve(symbol, mic)
+        try:
+            row = await twelve(symbol, mic)
+        except (IntegrationUnavailable, ValueError, TypeError, KeyError, AttributeError):
+            return await eod_close(a)
         currency = row["currency"]
         if not CURRENCY.fullmatch(currency) or currency != a.get("currency"):
             raise ValueError()
@@ -249,7 +308,11 @@ def classify(row, error=None):
     )
     return dict(
         row,
-        status="stale" if error or age > limit or old_fx else "success",
+        status=(
+            "stale"
+            if error or age > limit or old_fx or row.get("method") == "previous-session-close-v1"
+            else "success"
+        ),
         age_seconds=max(0, int(age)),
         error=error,
     )
