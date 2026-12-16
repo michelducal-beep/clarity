@@ -16,7 +16,7 @@ with sync_playwright() as p:
   def snap(n):
    if width in [390,1440]:t.screenshot(animations="disabled",path=out/(str(width)+'-'+n+'.png'))
    assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,n)
-  for n in 'home portfolio positions analysis breakdown stress metrics events impact event0 search sim ai'.split():
+  for n in 'home portfolio positions analysis breakdown risk correlations stress metrics events impact event0 search sim ai'.split():
    t.goto('http://127.0.0.1:'+str(server.server_port)+'/#'+n)
    t.wait_for_selector('[data-page="'+n+'"]')
    snap(n)

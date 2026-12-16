@@ -587,8 +587,8 @@ function Overview({
             onClick={() =>
               go(
                 (analysis
-                  ? ["analysis", "breakdown", "stress", "metrics"]
-                  : ["portfolio", "positions", "stress", "sim"])[i],
+                  ? ["analysis", "breakdown", "risk", "correlations"]
+                  : ["portfolio", "positions", "risk", "sim"])[i],
               )
             }
           >
@@ -1196,7 +1196,7 @@ function Feed({ p, limit = 3 }: Props & { limit?: number }) {
               {active(p.w).length} pozycji
             </small>
           </span>
-          <em aria-label={"Znaczenie " + exposure(p, e).score + "/100"}>
+          <em data-high={exposure(p,e).score>=70} aria-label={"Znaczenie " + exposure(p, e).score + "/100"}>
             {exposure(p, e).score >= 70
               ? "Wysoki"
               : exposure(p, e).score >= 35
@@ -1805,6 +1805,8 @@ function DemoApp() {
         <Analyze p={p} />
       </>,
     ],
+    risk: ["Ryzyko", <><Atlas w={p.w} initial={4}/><Shortcut title="Test odporności portfela" note="Scenariusze stresowe" open={()=>go("stress")}/></>],
+    correlations: ["Korelacje", <><Atlas w={p.w} initial={5}/><Shortcut title="Pełna analiza" note="Modele ryzyka, skład i dane historyczne" open={()=>go("metrics")}/></>],
     metrics: [
       "Analiza",
       <>
@@ -1931,7 +1933,7 @@ function DemoApp() {
                   go(
                     ["analysis", "positions"].includes(page)
                       ? "portfolio"
-                      : ["metrics", "breakdown"].includes(page)
+                      : ["metrics", "breakdown","risk","correlations"].includes(page)
                         ? "analysis"
                         : page === "events"
                           ? "home"
@@ -2003,7 +2005,7 @@ function DemoApp() {
             ? 2
             : [
                   "analysis",
-                  "metrics",
+                  "metrics","correlations","risk",
                   "breakdown",
                   "positions",
                   "stress",

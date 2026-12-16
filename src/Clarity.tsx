@@ -221,6 +221,7 @@ export function Structure({
   sectors?: Record<string, number>;
 }) {
   const [positions, toggle] = useState(false);
+  const count = Object.values(weights).filter(w => w > 0).length;
   const classified =
     sectors && Object.keys(sectors).some((x) => x !== "unknown");
   const distribution = classified && !positions ? sectors : weights;
@@ -270,10 +271,10 @@ export function Structure({
             );
           })}
           <text x="60" y="61" fill="white" textAnchor="middle" fontSize="24">
-            {Object.values(weights).filter((w) => w > 0).length}
+            {count}
           </text>
           <text x="60" y="76" fill="white" textAnchor="middle" fontSize="11">
-            aktywów
+            {count === 1 ? "aktywo" : "aktywów"}
           </text>
         </svg>
         <div>

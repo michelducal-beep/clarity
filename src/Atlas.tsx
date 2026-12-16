@@ -150,8 +150,8 @@ function Risk({ids,w,parts,vol}:{ids:number[];w:number[];parts:number[];vol:numb
   </>;
 }
 
-export function Atlas({w}:{w:number[]}) {
-  const [view,set] = useState(0);
+export function Atlas({w,initial=0}:{w:number[],initial?:0|4|5}) {
+  const [view,set] = useState<number>(initial);
   const report = useMemo(()=>diversity(w),[w]);
   const ids = w.flatMap((x,i)=>x>0?[i]:[]);
   const groups = report.breakdown[view-1];

@@ -113,7 +113,7 @@ main .surface .story.row em {
   margin-top: 3px;
   white-space: nowrap;
 }
-main .surface .story.row:nth-of-type(1) em {
+main .surface .story.row em[data-high="true"] {
   background: #391e2866;
   color: #ffadb4;
   border-color: #65404b;
@@ -986,3 +986,13 @@ main .live[data-view="7"] .conversation > h2 {
   font-size: 23px;
   margin: 6vh 0 24px;
 }
+main .surface .curve.detailed .rangeChoice {
+  min-width: 90px;
+  padding-right: 24px;
+  top: -50px;
+}
+main .surface .at-views button[aria-pressed=true] {
+  background: linear-gradient(#1b92f8,#0056b2);
+  color: #fff;
+}
+main .surface .atlas {background:var(--panel);border-radius:16px;border:1px solid var(--edge);padding:14px}
