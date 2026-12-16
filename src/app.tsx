@@ -1362,7 +1362,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     <Action name="Sprawdź zweryfikowane analogie" run={async()=>{const r:import("./Live").Detail=await api("live/explain",{uid:event.id,mode:"context"});const rows=Object.entries(r.context?.historical_data??{}).flatMap(([asset,h])=>Object.entries(h).filter(([,v])=>v.median!=null&&v.count>0).map(([days,v])=><p key={asset+days}>{asset} · {days} sesji · mediana {pct(v.median!)} · {v.count} obserwacji · względem {v.benchmark}</p>));return rows.length?rows:"Brak zweryfikowanych analogii dla tego kontekstu."}}/>
     <h2>Scenariusze jakościowe dla portfela</h2><Fork scenarios={event.scenarios}/>
     <button className="primary" onClick={()=>{pendingQuestion="Omów wiadomość: "+event.title+" — "+(event.ai_impact?.summary??"");go("ai")}}>Omów wydarzenie w Clarity AI</button>
-    {event.url&&<a href={event.url} target="_blank" rel="noreferrer">Oryginalne źródło ↗</a>}
+    
   </div>;
   return <div className="focus">
     {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · oceny AI po przetworzeniu</small>{error&&<p role="status">{error}</p>}{!ranked.length&&<p className="muted">{items.length?"Ostatnie wiadomości — brak potwierdzonego wysokiego wpływu.":"Archiwum wiadomości jest puste."}</p>}
