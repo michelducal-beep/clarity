@@ -244,7 +244,7 @@ export function Comparison({ report }: { report: Report }) {
                   role="img"
                   aria-label="Dywersyfikacja po symulacji"
                 >
-                  {["#1b3853", "#1197ff"].map((c, i) => (
+                  {["#1b3853", "#10dfad"].map((c, i) => (
                     <path
                       key={c}
                       d="M17 84 A60 60 0 1 1 133 84"
@@ -553,7 +553,7 @@ export function Chat({
               </button>
             )}
           </article>
-          <h2>Co warto sprawdzić?</h2>
+          <h2>W czym mogę pomóc Ci dzisiaj?</h2>
           <Action
             icon={2}
             title="Koncentracja ryzyka"
@@ -610,9 +610,9 @@ export function Chat({
           {t.answer ? (
             <p>{t.answer}</p>
           ) : (
-            <small>Ollama nie zwróciła odpowiedzi · tylko dane silnika</small>
+            <small>Dostępne są wyłącznie wyniki obliczeń</small>
           )}
-          {t.answer && <small>Ollama · interpretacja do weryfikacji</small>}
+          {t.answer && <small>Interpretacja do weryfikacji</small>}
           {t.tools?.simulation ? (
             <>
               <section className="simResult">
@@ -755,7 +755,7 @@ export function Chat({
             ? "Oczekuję na wynik serwera…"
             : purchase
               ? "Przeliczenie może zużyć limit historii cen."
-              : "Lokalnie · Ollama · ostatnie 2 wymiany"}
+              : "Kontekst obejmuje dwie ostatnie wymiany"}
         </small>
       </form>
     </div>

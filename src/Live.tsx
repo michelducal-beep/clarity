@@ -2519,7 +2519,7 @@ export function Live({
                               <blockquote>
                                 „{d.extraction.evidence}”
                                 <small>
-                                  {d.extraction.event_type} · Ollama
+                                  {d.extraction.event_type} · analiza tekstu
                                   {d.cached ? " · z pamięci" : ""}
                                 </small>
                               </blockquote>

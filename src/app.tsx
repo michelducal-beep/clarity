@@ -1,3 +1,5 @@
+import { Scenario, PairChart, type Trial } from "./Scenario";
+import { Glyph } from "./Clarity";
 import { diversity } from "./diversification.js";
 import { Action as Shortcut, Bars } from "./Identity";
 import { Dock, Horizon, Curve, Structure as Donut } from "./Clarity";
@@ -21,7 +23,7 @@ import { Center } from "./Center";
 import { Quant, Future } from "./Quant";
 import { Research } from "./Research";
 import sec from "../backend/sec.json";
-import { useState, useLayoutEffect, useMemo, ReactNode } from "react";
+import { useRef, useState, useLayoutEffect, useMemo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   beta,
@@ -154,125 +156,314 @@ function Dial({ value }: { value: number }) {
   );
 }
 let pendingQuestion = "";
-function Conversation({ p }: { p: Position }) {
-  const [draft, setDraft] = useState(pendingQuestion);
+type TurnView = { question: string; body: ReactNode };
+type Threads = { active: TurnView[]; past: TurnView[][] };
+function Conversation({
+  p,
+  threads,
+  update,
+  trial,
+}: {
+  p: Position;
+  threads: Threads;
+  update: (x: Threads) => void;
+  trial?: Trial;
+}) {
+  const [draft, setDraft] = useState(pendingQuestion),
+    [context, setContext] = useState(
+      pendingQuestion && trial && pendingQuestion.includes("symulację")
+        ? "trial"
+        : "",
+    );
+  const history = useRef<HTMLDialogElement>(null),
+    scroll = useRef<HTMLDivElement>(null);
+  const { active: turns, past } = threads;
   useLayoutEffect(() => {
     pendingQuestion = "";
+    const vv = window.visualViewport;
+    function size() {
+      document.documentElement.style.setProperty(
+        "--chat-height",
+        (vv?.height ?? innerHeight) + "px",
+      );
+    }
+    size();
+    vv?.addEventListener("resize", size);
+    return () => {
+      vv?.removeEventListener("resize", size);
+      document.documentElement.style.removeProperty("--chat-height");
+    };
   }, []);
-  const [history, save] = useState<{ q: string; a: string }[]>([]);
-  const { r, weights, change } = model(p);
-  const top = Object.entries(weights).sort((a, b) => b[1] - a[1])[0];
-  function ask(q: string) {
-    if (!q.trim()) return;
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [turns]);
+  function switchTo(i = -1) {
+    update({
+      active: past[i] || [],
+      past: [
+        ...(turns.length ? [turns] : []),
+        ...past.filter((_, j) => i !== j),
+      ].slice(0, 12),
+    });
+    setDraft("");
+    setContext("");
+    history.current?.close();
+  }
+  function ask(question: string) {
+    const q = question.trim();
+    if (!q) return;
+    const { weights, r, change } = model(p);
+    const top = Object.entries(weights).sort((a, b) => b[1] - a[1])[0];
+    const selected = catalog.findIndex(
+      (a) =>
+        a.id === context ||
+        q
+          .toUpperCase()
+          .split(/[^A-Z]+/)
+          .includes(a.id),
+    );
     const event =
-      events.find((e) => q.includes(e.title)) ??
+      events.find((e) => e.title === q) ??
       (/nvidia|nvda/i.test(q)
         ? events[1]
         : /btc/i.test(q)
           ? events[2]
           : events[0]);
-    const a = /wydarz|fed|nvidia|nvda|btc/i.test(q)
-      ? event.title +
-        ". " +
-        event.summary +
-        " Łączna waga powiązanych pozycji wynosi " +
-        pct(exposure(p, event).share) +
-        ". To zakres ekspozycji, nie prognoza zmiany ceny."
-      : /ryzyk|zmienno/i.test(q)
-        ? "Roczna zmienność modelowa wynosi " +
-          pct(r.vol) +
-          ". Oszacowanie opiera się na 504 syntetycznych sesjach przy stałych wagach."
-        : /koncentr|największ|dywersy/i.test(q) && top
-          ? "Największą pozycją jest " +
-            top[0] +
-            " (" +
-            pct(top[1]) +
-            "). Efektywna liczba pozycji wynosi " +
-            r.effective.toFixed(2) +
-            "."
-          : /wynik|kwartał/i.test(q)
-            ? "Wynik modelu za 63 sesje to " +
-              signed(change) +
-              ". Obliczenie pomija przepływy gotówkowe."
-            : "W podglądzie mogę obliczyć koncentrację, zmienność i wynik albo opisać wydarzenie. Dowolny tekst możesz przeanalizować po połączeniu z Ollama.";
-    save((old) => [...old, { q, a }]);
+    const linked = exposure(p, event);
+    let body: ReactNode;
+    if (context === "trial" && trial)
+      body = (
+        <>
+          <h2>
+            Symulacja · {trial.id} · {usd(trial.amount * 4)}
+          </h2>
+          {trial.note}
+          <PairChart before={trial.before} after={trial.after} />
+        </>
+      );
+    else if (/wydarz|wpływa|fed|wyniki kwartalne|płynności/i.test(q))
+      body = (
+        <>
+          <h2>{event.title}</h2>
+          {event.summary}
+          <p>
+            Powiązane aktywa stanowią {pct(linked.share)} portfela. To
+            ekspozycja, bez prognozy zmiany ceny.
+          </p>
+          <Bars
+            weights={Object.fromEntries(
+              active(p.w)
+                .filter((i) => linked.links[i])
+                .map((i) => [catalog[i].id, p.w[i]]),
+            )}
+          />
+          <button onClick={() => go("event" + events.indexOf(event))}>
+            Zobacz scenariusze ›
+          </button>
+        </>
+      );
+    else if (/inwestycj|zakup|symul|kupi/i.test(q))
+      body = (
+        <>
+          <h2>Porównaj warianty</h2>Wybierz kwotę i źródło środków. Możesz
+          wrócić z wynikiem i porównać obie struktury.
+          <button
+            onClick={() => {
+              if (selected >= 0) pendingAsset = selected;
+              go("sim");
+            }}
+          >
+            Otwórz Symulator ›
+          </button>
+        </>
+      );
+    else if (selected >= 0)
+      body = (
+        <>
+          <h2>{catalog[selected].name}</h2>Udział w portfelu ·{" "}
+          {pct(p.w[selected])}. Zmiana za ostatnią sesję ·{" "}
+          {signed(market.at(-1)![selected])}.<Spark i={selected} />
+          <button onClick={() => go("profile" + selected)}>
+            Profil aktywa ›
+          </button>
+        </>
+      );
+    else if (/ryzyk|zmienno/i.test(q))
+      body = (
+        <>
+          <h2>Zmienność roczna · {pct(r.vol)}</h2>Wkład poszczególnych pozycji w
+          zmienność
+          <Bars
+            weights={Object.fromEntries(
+              active(p.w).map((i) => [catalog[i].id, Math.abs(r.parts[i])]),
+            )}
+          />
+          <small>Wartości bezwzględne · 504 sesje</small>
+        </>
+      );
+    else if (/histori|wynik|kwartał/i.test(q))
+      body = (
+        <>
+          <h2>Wynik za 63 sesje · {signed(change)}</h2>
+          <Curve data={model(p).nav} />
+        </>
+      );
+    else if (/portfel|dywersy|koncentr|największ/i.test(q))
+      body = (
+        <>
+          <h2>Największa pozycja · {top[0]}</h2>Stanowi <b>{pct(top[1])}</b>{" "}
+          koszyka. Efektywna liczba pozycji wynosi {r.effective.toFixed(2)}. W
+          symulatorze możesz sprawdzić, czy inna alokacja zmniejszy
+          koncentrację.
+          <Donut weights={weights} />
+          <button onClick={() => go("analysis")}>Przejdź do analizy ›</button>
+        </>
+      );
+    else
+      body = (
+        <>
+          W podglądzie mogę obliczyć wynik, ryzyko lub koncentrację. Zapytaj np.
+          „Jak zmienił się wynik w ostatnim kwartale?”
+        </>
+      );
+    update({
+      ...threads,
+      active: [
+        ...turns,
+        {
+          question:
+            q +
+            (context
+              ? " · " + (context === "trial" ? "symulacja" : context)
+              : ""),
+          body,
+        },
+      ].slice(-50),
+    });
     setDraft("");
-    requestAnimationFrame(() =>
-      document.getElementById("prompt")?.scrollIntoView({ block: "center" }),
-    );
+    setContext("");
   }
   return (
-    <div className="conversation">
-      <small>Portfel demo · obliczenia lokalne bez modelu AI</small>
-      {!history.length && <h1>Co chcesz sprawdzić w swoim portfelu?</h1>}
-      <div aria-live="polite">
-        {history.map(({ q, a }, i) => (
-          <div key={i}>
-            <p>{q}</p>
-            <article>{a}</article>
-          </div>
-        ))}
+    <div className="dialogue">
+      <div className="chatHead">
+        <i className="brandmark" />
+        <b>Clarity AI</b>
+        <button
+          aria-label="Historia rozmów"
+          onClick={() => history.current?.showModal()}
+        >
+          <Icon d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 6v6l4 2" />
+        </button>
+        <button aria-label="Nowa rozmowa" onClick={() => switchTo()}>
+          <Icon d="M12 4v16M4 12h16" />
+        </button>
       </div>
-      <div className="prompts">
-        {[
-          "Największa pozycja",
-          "Ryzyko",
-          "Wynik za kwartał",
-          "Decyzja Fed",
-        ].map((q) => (
-          <button key={q} onClick={() => ask(q)}>
-            {q}
+      <dialog className="finder" ref={history}>
+        <div className="spread">
+          <h2>Historia rozmów</h2>
+          <button onClick={() => history.current?.close()}>Zamknij</button>
+        </div>
+        <small>Rozmowy z bieżącej sesji</small>
+        {turns.length > 0 && (
+          <button
+            className="assetSelect"
+            onClick={() => history.current?.close()}
+          >
+            Teraz · {turns[0].question}
+          </button>
+        )}
+        {past.map((x, i) => (
+          <button key={i} className="assetSelect" onClick={() => switchTo(i)}>
+            {x[0].question}
           </button>
         ))}
-      </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask(draft);
-        }}
-      >
-        <input
-          id="prompt"
-          aria-label="Pytanie"
-          placeholder="Zapytaj o portfel…"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <button disabled={!draft.trim()} aria-label="Wyślij">
-          ↑
-        </button>
-      </form>
-      {history.length > 0 && (
-        <button onClick={() => save([])}>Nowa rozmowa</button>
-      )}
-      <details>
-        <summary>Analiza tekstu · Ollama</summary>
-        <News p={p} ai />
-      </details>
-    </div>
-  );
-}
-function Allocation({ current, next }: { current: number[]; next: number[] }) {
-  const rows = active(next.map((v, i) => v + current[i]));
-  return (
-    <article className="allocation">
-      <h2>Struktura portfela</h2>
-      <small>
-        ● Obecnie　<span>● Po symulacji</span>
-      </small>
-      <div>
-        {rows.map((i) => (
-          <div key={i}>
-            {[current[i], next[i]].map((v, j) => (
-              <div key={j} style={{ height: Math.max(1, v * 100) + "%" }}>
-                <small>{Math.round(v * 100)}%</small>
-              </div>
-            ))}
-            <b>{catalog[i].id}</b>
+        {!past.length && !turns.length && <p>Tu pojawią się Twoje rozmowy.</p>}
+      </dialog>
+      <div ref={scroll} className="stream" role="log">
+        {!turns.length ? (
+          <div className="welcome">
+            <div className="star">✦</div>
+            <h1>
+              W czym mogę pomóc
+              <br />
+              Ci dzisiaj?
+            </h1>
+            <div className="ideas">
+              {[
+                "Przeanalizuj mój portfel",
+                "Co dziś wpływa na moje inwestycje?",
+                "Jak mogę poprawić dywersyfikację?",
+                "Sprawdź potencjalną inwestycję",
+              ].map((q, i) => (
+                <button key={q} onClick={() => ask(q)}>
+                  <Glyph index={[1, 2, 0, 3][i]} />
+                  {q}
+                  <span>↗</span>
+                </button>
+              ))}
+            </div>
           </div>
-        ))}
+        ) : (
+          turns.map((t, i) => (
+            <div key={i}>
+              <div className="bubble">{t.question}</div>
+              <article className="reply focus">
+                <div>✦　Clarity AI</div>
+                {t.body}
+                <footer>
+                  Model demo · dane syntetyczne · stan z chwili pytania
+                </footer>
+              </article>
+            </div>
+          ))
+        )}
       </div>
-    </article>
+      <div className="inputBase">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask(draft);
+          }}
+        >
+          <textarea
+            id="prompt"
+            rows={2}
+            placeholder="Zapytaj o swój portfel…"
+            value={draft}
+            aria-label="Pytanie"
+            maxLength={1200}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                ask(draft);
+              }
+            }}
+          />
+          <div className="spread">
+            <select
+              aria-label="Kontekst"
+              value={context}
+              onChange={(e) => setContext(e.target.value)}
+            >
+              <option value="">＋ Mój portfel</option>
+              {trial && <option value="trial">Symulacja · {trial.id}</option>}
+              {catalog.map((x) => (
+                <option key={x.id}>{x.id}</option>
+              ))}
+            </select>
+            <button aria-label="Wyślij" disabled={!draft.trim()}>
+              ↑
+            </button>
+          </div>
+        </form>
+        <small>Demo · lokalne obliczenia na danych syntetycznych</small>
+      </div>
+    </div>
   );
 }
 function Home({ p }: { p: Position }) {
@@ -314,14 +505,14 @@ function Home({ p }: { p: Position }) {
       </article>
       <div className="three">
         <button onClick={() => go("analysis")}>
-          Ocena rozproszenia
+          Rozproszenie
           <Dial value={div} />
           <small>1 − HHI</small>
         </button>
         <button onClick={() => go("analysis")}>
           Dywersyfikacja<strong>{score ?? "—"}</strong>
-          <meter max={100} value={score ?? 0} aria-label="Dywersyfikacja" />
-          na 100
+          <meter max={100} value={score ?? 0} aria-label="Dywersyfikacja" />/
+          100
         </button>
         <button onClick={() => go("sim")}>
           Symulacja kwartalna
@@ -329,14 +520,14 @@ function Home({ p }: { p: Position }) {
             {signed(mid)}
           </strong>
           <small>
-            P10 – P90
+            Zakres P10–90
             <br />
             {Math.round(low * 100)}% do {Math.round(high * 100)}%
           </small>
         </button>
       </div>
       <h2>
-        <button onClick={() => go("impact")}>
+        <button onClick={() => go("events")}>
           Kluczowe wydarzenia dla Twojego portfela <span>›</span>
         </button>
       </h2>
@@ -350,6 +541,10 @@ function Home({ p }: { p: Position }) {
       {order.map((i) => (
         <Asset key={i} i={i} p={p} />
       ))}
+      <details>
+        <summary>Historia i okresy</summary>
+        <Trend daily={r.daily} end={value} hide={hide} />
+      </details>
       <Mix w={p.w} />
       <Pulse w={p.w} />
       <div className="quick">
@@ -407,9 +602,13 @@ function Overview({
           <div>
             {data.score === null ? "—" : <Dial value={data.score} />}
             <span>
-              Efektywna liczba pozycji <b>{r.effective.toFixed(2)}</b>
-              <br />
-              Pokrycie modelu · {pct(data.coverage)}
+              <span className="facts">
+                <span>Efektywne pozycje · {r.effective.toFixed(2)}</span>
+                <span>
+                  Największa waga · {Math.round(Math.max(...p.w) * 100)}%
+                </span>
+                <span>Pokrycie · {pct(data.coverage)}</span>
+              </span>
             </span>
           </div>
         </article>
@@ -426,11 +625,12 @@ function Overview({
           <Curve data={nav} />
         </>
       )}
-      <Donut weights={weights} sectors={analysis ? sectors : undefined} />
+      <Donut weights={weights} sectors={sectors} />
       {analysis ? (
         <>
           <Bars weights={weights} />
           <Shortcut
+            icon={2}
             title="Test odporności portfela"
             note="Sprawdź zachowanie w stresie"
             open={() => go("stress")}
@@ -931,166 +1131,6 @@ function Analyze({ p }: { p: Position }) {
     </>
   );
 }
-function Sim({ p }: { p: Position }) {
-  const [id, choose] = useState(catalog[pendingAsset]?.id || "GLD"),
-    [weight, adjust] = useState(10),
-    [days, horizon] = useState(63);
-  const [funding, fund] = useState(true);
-  const [draft, setDraft] = useState<string | null>(null);
-  const base = (p.modelTotal || 124580) / 4;
-  const maxAmount = base * (funding ? 99 : 1);
-  const next = allocate(p.w, id, weight / 100);
-  const amount = (base * weight) / (funding ? 100 - weight : 100);
-  const rows = useMemo(
-    () =>
-      [p.w, next].map((w) => {
-        const r = stats(w);
-        return [
-          pct(r.vol),
-          r.effective.toFixed(2),
-          ...scenarios(r.daily, days).map(pct),
-        ];
-      }),
-    [p, weight, id, days],
-  );
-  return (
-    <>
-      <div className="tabs">
-        {["Nowa inwestycja", "Zmiana alokacji", "Future Lab"].map((x, i) => (
-          <button
-            key={x}
-            aria-pressed={i === +!funding}
-            onClick={() => {
-              if (i === 2) {
-                document.getElementById("future")?.scrollIntoView();
-                return;
-              }
-              fund(!i);
-              setDraft(null);
-              adjust(Math.min(weight, 99));
-            }}
-          >
-            {x}
-          </button>
-        ))}
-      </div>
-      <label>
-        Wybierz aktywo
-        <div className="pick">
-          <Mark id={id} />
-          <select value={id} onChange={(e) => choose(e.target.value)}>
-            {catalog.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.id} · {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </label>
-      <label>
-        Kwota modelowa · USD
-        <input
-          type="number"
-          step="any"
-          min="0"
-          max={maxAmount}
-          value={draft ?? amount.toFixed(2)}
-          onBlur={() => setDraft(null)}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            const n = Math.min(maxAmount, Math.max(0, +e.target.value));
-            adjust((100 * n) / (base + (funding ? n : 0)));
-          }}
-        />
-      </label>
-      {draft !== null && (+draft < 0 || +draft > maxAmount) && (
-        <small role="alert">
-          Zakres symulacji od 0 do {usd(maxAmount * 4)}. Zastosowano wartość
-          graniczną.
-        </small>
-      )}
-      <label>
-        Alokacja · {+weight.toFixed(2)}% · {usd(amount * 4)}
-        <input
-          type="range"
-          min="0"
-          max={funding ? 99 : 100}
-          step="any"
-          value={weight}
-          onChange={(e) => {
-            setDraft(null);
-            adjust(+e.target.value);
-          }}
-        />
-      </label>
-      <small>
-        {funding
-          ? "Udział dopłaty po inwestycji"
-          : "Część obecnego kapitału przenoszona proporcjonalnie"}{" "}
-        · bez zapisu transakcji
-      </small>
-      <article className="rating">
-        <h2>Wpływ na portfel</h2>
-        <div>
-          <Dial value={Math.round(100 * (1 - 1 / stats(next).effective))} />
-          <span>
-            Rozproszenie (1 − HHI)
-            <br />
-            Zmienność roczna
-            <br />
-            {rows[0][0]} → {rows[1][0]}
-          </span>
-        </div>
-      </article>
-      <Allocation current={p.w} next={next} />
-      <Compare w={p.w} next={next} />
-      <RiskCheck w={next} id={id} />
-      <h2 id="future">Future Lab</h2>
-      <select
-        aria-label="Horyzont"
-        value={days}
-        onChange={(e) => horizon(+e.target.value)}
-      >
-        {[21, 63, 252].map((d) => (
-          <option key={d} value={d}>
-            {d} sesji
-          </option>
-        ))}
-      </select>
-      <table>
-        <thead>
-          <tr>
-            <th>Miara</th>
-            <th>Teraz</th>
-            <th>Po zmianie</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[
-            "Zmienność roczna",
-            "Pozycje efektywne",
-            "Zwrot · P10",
-            "Mediana",
-            "Zwrot · P90",
-          ].map((l, i) => (
-            <tr key={l}>
-              <td>{l}</td>
-              <td>{rows[0][i]}</td>
-              <td>{rows[1][i]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted">
-        1000 ścieżek z losowanych bloków po 20 sesji. Percentyle na danych
-        syntetycznych, bez kosztów i podatków. To nie jest prognoza.
-      </p>
-      <h2>Nowa struktura</h2>
-      <Structure w={next} />
-      <Future w={next} total={(base + (funding ? amount : 0)) * 4} />
-    </>
-  );
-}
 const events = [
   {
     title: "Decyzja Fed w sprawie stóp",
@@ -1156,7 +1196,13 @@ function Feed({ p, limit = 3 }: Props & { limit?: number }) {
               {active(p.w).length} pozycji
             </small>
           </span>
-          <em>{exposure(p, e).score}/100</em>
+          <em aria-label={"Znaczenie " + exposure(p, e).score + "/100"}>
+            {exposure(p, e).score >= 70
+              ? "Wysoki"
+              : exposure(p, e).score >= 35
+                ? "Średni"
+                : "Niski"}
+          </em>
         </button>
       ))}
     </>
@@ -1426,7 +1472,7 @@ function News({
         </>
       )}
       <label>
-        Tekst do analizy lokalnej
+        Tekst do analizy
         <textarea
           maxLength={16000}
           placeholder="Wklej treść lub wybierz nagłówek"
@@ -1439,7 +1485,7 @@ function News({
       </label>
       <Action
         key={article + published}
-        name="Analizuj lokalnie · Ollama"
+        name="Przeanalizuj tekst"
         run={async () => {
           if (!article.trim()) return "Wprowadź tekst";
           const response = await api("news/extract", {
@@ -1673,6 +1719,9 @@ function App() {
   );
 }
 function DemoApp() {
+  const [threads, updateThreads] = useState<Threads>({ active: [], past: [] });
+  const [trial, remember] = useState<Trial>();
+
   const [page, route] = useState(location.hash.slice(1) || "home");
   const [error, warn] = useState("");
   const [book, setBook] = useState(selectedBook);
@@ -1693,6 +1742,10 @@ function DemoApp() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   const p = useMemo(() => portfolio(trades || []), [trades]);
+  useLayoutEffect(() => {
+    updateThreads({ active: [], past: [] });
+    remember(undefined);
+  }, [book]);
   function switchBook(name: string) {
     try {
       const next = read(name);
@@ -1711,7 +1764,7 @@ function DemoApp() {
       localStorage.setItem(bookKey(book), JSON.stringify(t));
       update(t);
       warn("");
-      go("portfolio");
+      go("positions");
     } catch (err) {
       warn(
         err instanceof Error && err.name === "Error"
@@ -1768,13 +1821,35 @@ function DemoApp() {
     ],
     stress: ["Stres cenowy", <Stress w={p.w} />],
     research: ["Badania", <Research />],
-    sim: ["Symulator", <Sim p={p} />],
-    ai: ["Clarity AI", <Conversation p={p} />],
+    sim: [
+      "Symulator",
+      <Scenario
+        p={p}
+        initial={pendingAsset}
+        discuss={(t) => {
+          remember(t);
+          pendingQuestion = "Omów symulację zakupu " + t.id;
+          go("ai");
+        }}
+      />,
+    ],
+    ai: [
+      "Clarity AI",
+      <Conversation
+        p={p}
+        threads={threads}
+        update={updateThreads}
+        trial={trial}
+      />,
+    ],
+    events: ["Wydarzenia", <News p={p} />],
     impact: [
       "Wpływ na portfel",
       <>
         <EventView p={p} index={0} />
-        <News p={p} />
+        <button className="primary" onClick={() => go("events")}>
+          Wszystkie wydarzenia ›
+        </button>
       </>,
     ],
     notifications: [
@@ -1785,7 +1860,31 @@ function DemoApp() {
       </>,
     ],
     knowledge: ["Rejestr", <Knowledge p={p} />],
-    info: ["Integracje", <Settings />],
+    info: [
+      "Integracje",
+      <>
+        <Settings />
+        <details>
+          <summary>Źródła ilustracji</summary>
+          <p>
+            Zdjęcie Fed, gdy dostępne ·{" "}
+            <a href="https://commons.wikimedia.org/wiki/File:Federal_Reserve.jpg">
+              Dan Smith i Dontworry
+            </a>{" "}
+            ·{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/2.5/">
+              CC BY-SA 2.5
+            </a>
+            . Kadr i gradient w interfejsie, na tej samej licencji. W trybie
+            zastępczym wyświetlamy ilustrację z projektu Clarity.
+          </p>
+        </details>
+        <details>
+          <summary>Analiza tekstu</summary>
+          <News p={p} ai />
+        </details>
+      </>,
+    ],
   };
   catalog.forEach(
     (a, i) =>
@@ -1818,49 +1917,68 @@ function DemoApp() {
     : screens.home;
   return (
     <>
-      <header>
-        {page === "home" ? (
-          <span className="wordmark">
-            <i className="brandmark" /> Clarity
-          </span>
-        ) : (
-          <>
-            <button aria-label="Wróć" onClick={() => go(["analysis","positions"].includes(page)?"portfolio":["metrics","breakdown"].includes(page)?"analysis":page.startsWith("event")?"impact":"home")}>
-              ‹
-            </button>
-            {title}
-          </>
-        )}
-        <span>
-          {page === "portfolio" && (
-            <button aria-label="Dodaj pozycję" onClick={() => go("search")}>
-              ⊕
-            </button>
-          )}
-          {page === "home" && (
+      {page !== "ai" && page !== "sim" && (
+        <header>
+          {page === "home" ? (
+            <span className="wordmark">
+              <i className="brandmark" /> Clarity
+            </span>
+          ) : (
             <>
-              <button aria-label="Szukaj" onClick={() => go("search")}>
-                <Icon d="M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21" />
-              </button>
               <button
-                className={inbox.unread ? "has-alert" : ""}
-                aria-label="Powiadomienia"
-                onClick={() => go("notifications")}
+                aria-label="Wróć"
+                onClick={() =>
+                  go(
+                    ["analysis", "positions"].includes(page)
+                      ? "portfolio"
+                      : ["metrics", "breakdown"].includes(page)
+                        ? "analysis"
+                        : page === "events"
+                          ? "home"
+                          : page.startsWith("event")
+                            ? "events"
+                            : "home",
+                  )
+                }
               >
-                <Icon d="M5 17H19L17 13V9a5 5 0 0 0-10 0V13ZM10 21H14" />
+                ‹
               </button>
+              {title}
             </>
           )}
-          <button aria-label="Integracje" onClick={() => go("info")}>
-            <Icon d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M3 21a9 8 0 0 1 18 0Z" />
-          </button>
-        </span>
-      </header>
-      <div className="demo">
-        Demo · ceny syntetyczne{" "}
-        <button onClick={() => go("live")}>Portfel prywatny ›</button>
-      </div>
-      {p.total > p.modelTotal && (
+          <span>
+            {page === "portfolio" && (
+              <button aria-label="Dodaj pozycję" onClick={() => go("search")}>
+                ⊕
+              </button>
+            )}
+            {page === "home" && (
+              <>
+                <button aria-label="Szukaj" onClick={() => go("search")}>
+                  <Icon d="M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21" />
+                </button>
+                <button
+                  className={inbox.unread ? "has-alert" : ""}
+                  aria-label="Powiadomienia"
+                  onClick={() => go("notifications")}
+                >
+                  <Icon d="M5 17H19L17 13V9a5 5 0 0 0-10 0V13ZM10 21H14" />
+                </button>
+              </>
+            )}
+            <button aria-label="Integracje" onClick={() => go("info")}>
+              <Icon d="M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0M3 21a9 8 0 0 1 18 0Z" />
+            </button>
+          </span>
+        </header>
+      )}
+      {page !== "ai" && (
+        <div className="demo">
+          Demo · ceny syntetyczne{" "}
+          <button onClick={() => go("live")}>Portfel prywatny ›</button>
+        </div>
+      )}
+      {page !== "ai" && p.total > p.modelTotal && (
         <p className="card">
           Portfel uwzględnia własne wyceny. Wykres, ryzyko, wpływ, alerty i
           symulacje dotyczą{" "}
@@ -1908,3 +2026,5 @@ if ("serviceWorker" in navigator)
 import "./precision.css";
 
 import "./surface.css";
+
+import "./polish.css";

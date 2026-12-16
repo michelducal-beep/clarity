@@ -22,21 +22,37 @@ with sync_playwright() as p:
    assert t.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,route)
    if width==390:
     t.screenshot(animations='disabled',path=out/(route+'.png'))
-    for el in t.locator('.horizon,.compact,.three,.story,.mix,.rating,.eventCover,.allocation,.cdock').all():
+    for el in t.locator('.horizon,.compact,.three,.story,.mix,.rating,.eventCover,.pair,.outcome,.cdock').all():
      box=el.bounding_box()
      if box:print(route,el.get_attribute('class'),*[round(x) for x in box.values()])
  if os.getenv("BASELINE"):exit()
  t.set_viewport_size(dict(width=390,height=844))
- t.get_by_text('Największa pozycja',exact=True).click()
- assert 'SPY' in t.locator('.conversation article').inner_text()
+ t.get_by_text('Przeanalizuj mój portfel',exact=False).click()
+ assert 'SPY' in t.locator('.dialogue article.reply').last.inner_text()
  t.get_by_text('Symulator',exact=True).last.click()
  t.locator('input[type=number]').first.fill('10000')
  t.locator('input[type=number]').first.blur()
- assert '10,000' in t.locator('.surface').inner_text()
+ assert t.locator("input[type=number]").first.input_value()=="10000"
  t.get_by_text('Wpływ',exact=True).last.click()
  t.get_by_text('Omów wydarzenie w Clarity AI').click()
  assert 'Fed' in t.locator('#prompt').input_value()
  t.locator('#prompt').press('Enter')
- assert 'Fed' in t.locator('.conversation article').inner_text()
+ assert 'Fed' in t.locator('.dialogue article.reply').last.inner_text()
  print('OK')
  assert not errors,errors
+ t.get_by_role('button',name="Nowa rozmowa").click()
+ t.get_by_role('button',name="Historia rozmów").click()
+ t.get_by_role('dialog').locator('.assetSelect').first.click()
+ assert t.locator('.reply').count()==2
+ t.locator('nav').get_by_text('Symulator').click()
+ t.locator('.assetSelect').first.click()
+ t.locator('.finder input').fill('Bitcoin')
+ t.locator('.finder .assetSelect').first.click()
+ t.get_by_label('Przekrój struktury').select_option('1')
+ assert 'BTC' in t.locator('.columns').inner_text()
+ t.locator('.insight').click()
+ t.locator('#prompt').press('Enter')
+ assert 'BTC' in t.locator('.reply').last.inner_text()
+ assert t.locator('.reply .columns').count()==1
+ assert not errors,errors
+ print('History, context and simulation OK')

@@ -38,6 +38,8 @@ def check(engine, width):
         time.sleep(0.05)
     assert server.started
     page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/")
+    page.locator('[data-page="home"]').wait_for()
+    page.get_by_text("Portfel prywatny ›").click()
     page.get_by_text("Zaloguj się do Clarity").wait_for()
     if width == 320:
         page.get_by_label("Kod dostępu").fill("invalid")
@@ -91,11 +93,12 @@ def check(engine, width):
         page.locator('[name=price]').fill("95000")
         page.locator('[name=fx]').fill("4")
         has("0,010526")
-        click("Analiza")
+        page.evaluate("location.hash='metrics'")
         click("Mapa udziałów")
         for view in ["Sektory", "Geografia", "Waluty", "Ryzyko", "Korelacje"]:
             page.locator(".at-views").get_by_role("button", name=view).click()
         page.locator("nav").get_by_role("button",name="Start").click()
+    page.get_by_text("Historia i okresy",exact=True).click()
     for name in ("1D", "1T", "1M", "1R", "2R"):
         click(name)
     click("Szukaj")
@@ -106,12 +109,14 @@ def check(engine, width):
     page.get_by_label("Ilość jednostek").fill("2")
     page.get_by_role("button", name="Zapisz transakcję").click()
     has("2 szt.")
-    click("Analiza")
+    page.evaluate("location.hash='metrics'")
     click("Porównaj z Ledoit–Wolf · API")
     has("Spearman")
     click("Symulator aktywa →")
+    click("Zmiana alokacji")
+    page.get_by_text("Ryzyko i korelacje",exact=True).click()
     page.get_by_role("slider").first.fill("35")
-    has("35%")
+    has("35,0%")
     has("Zmienność po zmianie ·")
     click("Wpływ")
     page.get_by_text("Decyzja Fed w sprawie stóp").click()
@@ -139,6 +144,7 @@ def check(engine, width):
 
         knowledge(page)
     click("Portfel")
+    click("Pozycje")
     click("Zapisz kopię na serwerze")
     has("Kopia nr")
     click("Zamknij")
@@ -168,7 +174,7 @@ def check(engine, width):
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), route
         assert page.locator("select:visible").evaluate_all("""nodes => nodes.every(node => {
             const style = getComputedStyle(node);
-            return style.appearance === "none" && style.backgroundColor === "rgb(16, 24, 38)"
+            return (node.closest(".scenario") ? parseFloat(style.fontSize)>=12 : style.appearance === "none" && style.backgroundColor === "rgb(16, 24, 38)")
                 && style.color !== style.backgroundColor;
         })"""), route
         if width == 390 and route != "info" and os.getenv("CLARITY_SHOTS"):
@@ -213,7 +219,7 @@ def check(engine, width):
               patch.object(live_features, "fetch_history", bars),
               patch.object(live_market.providers, "news", news)):
 
-            click("Rynek USD →")
+            click("Portfel prywatny ›")
             has("Twój portfel dziś")
             click("Portfel")
             previous = page.locator(".live .wealth").inner_text()
@@ -319,7 +325,7 @@ def check(engine, width):
                 page.get_by_label("Zapytaj o portfel").fill("Co zmienia dodanie BTC?")
                 click("Zapytaj Clarity AI")
                 page.locator(".answers .groups").wait_for(timeout=15000)
-                has("Ollama nie zwróciła")
+                has("Dostępne są wyłącznie wyniki obliczeń")
                 if os.getenv("CLARITY_SHOTS"):
                     page.locator(".answers").evaluate("el=>el.scrollIntoView()")
                     page.screenshot(path=str(folder / f"{engine.name}-tools.png"))
@@ -375,8 +381,9 @@ def check(engine, width):
         == "rgb(5, 9, 16)"
     )
     click("Portfel")
+    click("Pozycje")
     has("2 szt.")
-    click("Analiza")
+    page.evaluate("location.hash='metrics'")
     click("Porównaj z Ledoit–Wolf · API")
     has("Brak połączenia")
     assert not errors, errors
