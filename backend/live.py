@@ -146,22 +146,21 @@ def monitor_news(alerts_enabled):
 
 
 async def scheduled(minutes, cap):
-    # Explicitly enabled, single process, main book only. No AI or cloud generation.
+    # News must continue even with an empty book or unavailable quotes.
     while True:
+        status = "failed"
+        news_status = "disabled"
+        weights = {}
+        items = []
+        enabled = False
         try:
-            rows = ledger.trades("main")
-            count = len(ledger.positions(rows))
+            enabled = preferences("main").enabled
+            count = len(ledger.positions(ledger.trades("main")))
             if 0 < count <= cap:
                 report = await dashboard("main", True)
                 status = report["status"]
-                enabled = preferences("main").enabled
-                items = []
                 if status == "success":
-                    registry = market.registry()
-                    if monitor_news(enabled):
-                        news = await live_context.headlines(report["weights"], registry)
-                        items.extend(news["items"])
-                    items.extend(await nightly.close_jobs(report["weights"], registry))
+                    weights = report["weights"]
                 elif enabled:
                     items.append(
                         nightly.alert(
@@ -171,19 +170,38 @@ async def scheduled(minutes, cap):
                             market.now().isoformat(),
                         )
                     )
-                if enabled and notify("main", items):
-                    await push.dispatch("main", retry=True)
             else:
                 status = "empty" if not count else "over_limit"
-            store.archive(
-                "live_schedule",
-                {"main": dict(status=status, at=market.now().isoformat())},
-            )
         except Exception:
-            # Next cycle restarts from the persisted trades, quotes and articles.
             import logging
 
-            logging.getLogger(__name__).warning("Live refresh failed")
+            logging.getLogger(__name__).warning("Live valuation failed")
+        if monitor_news(enabled):
+            try:
+                news = await live_context.headlines(weights, market.registry())
+                news_status = news.get("status", "unknown")
+                if weights:
+                    items.extend(news["items"])
+            except Exception:
+                news_status = "failed"
+        if weights:
+            try:
+                items.extend(await nightly.close_jobs(weights, market.registry()))
+            except Exception:
+                import logging
+
+                logging.getLogger(__name__).warning("Daily analysis failed")
+        try:
+            if enabled and notify("main", items):
+                await push.dispatch("main", retry=True)
+            store.archive(
+                "live_schedule",
+                {"main": dict(status=status, news_status=news_status, at=market.now().isoformat())},
+            )
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).warning("Live schedule persistence failed")
         await asyncio.sleep(minutes * 60)
 
 
