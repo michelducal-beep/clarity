@@ -1,7 +1,7 @@
 import { Scenario, PairChart, type Trial } from "./Scenario";
 import { Glyph } from "./Clarity";
 import { diversity } from "./diversification.js";
-import { Action as Shortcut, Bars } from "./Identity";
+import { Action as Shortcut, Bars, Story as LiveStory } from "./Identity";
 import { Dock, Horizon, Curve, Structure as Donut } from "./Clarity";
 import {
   RiskCheck,
@@ -23,7 +23,7 @@ import { Center } from "./Center";
 import { Quant, Future } from "./Quant";
 import { Research } from "./Research";
 import sec from "../backend/sec.json";
-import { useRef, useState, useLayoutEffect, useMemo, ReactNode } from "react";
+import { useRef, useState, useEffect, useLayoutEffect, useMemo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   beta,
@@ -1333,7 +1333,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
   const [busy,setBusy]=useState(false);
   useEffect(()=>{
     let alive=true;
-    async function load(){try{const r=await api("live/news");if(alive){setItems(r.items??[]);setError("")}}catch{if(alive)setError("Oczekiwanie na połączenie z serwerem wiadomości.")}}
+    async function load(){try{const r=await api("live/news");if(alive){setItems(Array.isArray(r.items)?r.items.map((x:import("./Live").Item)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]})):[]);setError("")}}catch{if(alive)setError("Oczekiwanie na połączenie z serwerem wiadomości.")}}
     if(!ai){void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}}
     return()=>{alive=false};
   },[ai]);
@@ -1676,15 +1676,7 @@ function DemoApp() {
       />,
     ],
     events: ["Wydarzenia", <News p={p} />],
-    impact: [
-      "Wpływ na portfel",
-      <>
-        <EventView p={p} index={0} />
-        <button className="primary" onClick={() => go("events")}>
-          Wszystkie wydarzenia ›
-        </button>
-      </>,
-    ],
+    impact: ["Wpływ na portfel", <News p={p} />],
     notifications: [
       "Powiadomienia",
       <>
