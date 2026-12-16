@@ -145,6 +145,19 @@ def monitor_news(alerts_enabled):
     return alerts_enabled or os.getenv("LIVE_MONITOR_NEWS", "0") == "1"
 
 
+def news_weights(weights, registry, empty):
+    if weights or not empty:
+        return weights
+    result = {}
+    for ticker, weight in (("NVDA", .4), ("AAPL", .35), ("BTC", .25)):
+        matches = [k for k, v in registry.items() if v.get("ticker", "").upper() == ticker
+                   and v.get("currency") == "USD"
+                   and (v.get("kind") == "crypto" if ticker == "BTC" else v.get("mic") == "XNAS")]
+        if len(matches) == 1:
+            result[matches[0]] = weight
+    return result if len(result) == 3 else {}
+
+
 async def scheduled(minutes, cap):
     # News must continue even with an empty book or unavailable quotes.
     while True:
@@ -178,7 +191,9 @@ async def scheduled(minutes, cap):
             logging.getLogger(__name__).warning("Live valuation failed")
         if monitor_news(enabled):
             try:
-                news = await live_context.headlines(weights, market.registry())
+                registry = market.registry()
+                context_weights = news_weights(weights, registry, status == "empty")
+                news = await live_context.headlines(context_weights, registry)
                 news_status = news.get("status", "unknown")
                 if weights:
                     items.extend(news["items"])
@@ -376,8 +391,11 @@ async def simulate(c: Candidate, book: Book = "main"):
 async def archived_news(book: Book = "main"):
     p = await dashboard(book)
     weights = p["weights"] if p["status"] == "success" else {}
-    items = await asyncio.to_thread(live_context.recent_items, weights, market.registry())
-    return dict(items=items, basis="current_weights", source="archive", revision=p["revision"],
+    registry = market.registry()
+    actual = weights
+    weights = news_weights(weights, registry, not p["holdings"])
+    items = await asyncio.to_thread(live_context.recent_items, weights, registry)
+    return dict(items=items, basis="sample_weights" if weights and not actual else "current_weights", source="archive", revision=p["revision"],
                 weights=weights, history=await asyncio.to_thread(portfolio_chat.snapshot, weights))
 
 
@@ -434,7 +452,11 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
 async def news(book: Book = "main"):
     p = await dashboard(book)
     weights = p["weights"] if p["status"] == "success" else {}
-    result = await live_context.headlines(weights, market.registry())
+    registry = market.registry()
+    context_weights = news_weights(weights, registry, not p["holdings"])
+    result = await live_context.headlines(context_weights, registry)
+    if context_weights and not weights:
+        result["basis"] = "sample_weights"
     if weights:
         if notify(book, result["items"]):
             await push.dispatch(book, retry=True)
