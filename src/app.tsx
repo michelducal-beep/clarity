@@ -422,6 +422,29 @@ function MarketSearch() {
     <p role="status">{notice}</p>
   </div>;
 }
+function RealSimulator(){
+  const [query,setQuery]=useState("");
+  const [kind,setKind]=useState("equity");
+  const [items,setItems]=useState<{id:string;ticker:string;name:string}[]>([]);
+  const [selected,select]=useState("");
+  const [result,setResult]=useState<import("./Live").Report>();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function run(fn:()=>Promise<void>){setBusy(true);setError("");try{await fn()}catch(e){setError(e instanceof Error?e.message:"Brak danych")}finally{setBusy(false)}}
+  return <div className="focus"><h2>Symulator inwestycji</h2><form onSubmit={e=>{e.preventDefault();void run(async()=>{select("");setResult(undefined);const r=await api("live/search?q="+encodeURIComponent(query.trim())+"&kind="+kind);setItems(r.items??[]);if(!r.items?.length)setError("Brak wyników: "+r.status)})}}><input required value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nazwa lub ticker"/><select value={kind} onChange={e=>setKind(e.target.value)}><option value="equity">Akcje</option><option value="crypto">Krypto</option></select><button disabled={busy}>Szukaj</button></form>
+  {items.map(x=><button className="card full" key={x.id} disabled={busy} onClick={()=>{select(x.id);setResult(undefined)}} aria-pressed={selected===x.id}>{x.ticker} · {x.name}</button>)}
+  {selected&&<form key={selected} onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);void run(async()=>setResult(await api("live/simulate",{asset_id:selected,amount_usd:Number(d.get("amount")),funding:d.get("funding")})))}}><h2>{selected}</h2><label>Kwota USD<input name="amount" type="number" min="0.01" step="0.01" required/></label><label>Finansowanie<select name="funding"><option value="additional">Nowe środki</option><option value="cash">Gotówka</option><option value="rebalance">Zmiana alokacji</option></select></label><button className="primary" disabled={busy}>Analizuj inwestycję</button></form>}
+  {busy&&<p role="status">Obliczanie…</p>}{error&&<p role="alert">{error}</p>}
+  {result&&<article className="card"><h2>Wpływ na portfel</h2><small>{result.status} · {result.observations} obserwacji</small>{result.metrics&&result.after&&<><p>Dywersyfikacja: {result.metrics.diversification_score??"—"} → {result.after.metrics.diversification_score??"—"}</p><p>Zmienność: {pct(result.metrics.volatility)} → {pct(result.after.metrics.volatility)}</p><p>Koncentracja HHI: {result.metrics.capital_hhi.toFixed(3)} → {result.after.metrics.capital_hhi.toFixed(3)}</p></>}{result.proposed&&<Donut weights={result.proposed}/>}</article>}
+  </div>
+}
+function RealAlerts(){
+  const [items,setItems]=useState<{uid:string;title:string;read:boolean}[]>([]);
+  const [error,setError]=useState("");
+  async function load(){try{const r=await api("live/alerts");setItems(r.items??[])}catch(e){setError(e instanceof Error?e.message:"Brak danych")}}
+  useEffect(()=>{void load();const timer=window.setInterval(load,60000);return()=>window.clearInterval(timer)},[]);
+  return <div className="focus"><h2>Powiadomienia</h2>{error&&<p role="alert">{error}</p>}{!items.length&&<p>Brak powiadomień.</p>}{items.map(x=><article className="card" key={x.uid}><b>{x.title}</b>{!x.read&&<button onClick={async()=>{try{await api("live/alerts/"+encodeURIComponent(x.uid)+"/read",{});await load()}catch(e){setError(e instanceof Error?e.message:"Błąd zapisu")}}}>Oznacz jako przeczytane</button>}</article>)}</div>
+}
 function RealPortfolio({view}:{view:string}) {
   const [book,setBook]=useState<import("./Live").Book>();
   const [report,setReport]=useState<import("./Live").Report>();
@@ -438,7 +461,7 @@ function RealPortfolio({view}:{view:string}) {
     {book&&book.nav.length>1&&<Curve data={book.nav}/>}
     {Object.keys(weights).length>0&&<Donut weights={weights}/>}
     {view==="positions"&&<>{book?.holdings.map(h=><article className="card" key={h.asset_id}><b>{h.ticker??h.asset_id}</b><p>{h.quantity} jednostek · {h.value_usd==null?"—":usd(h.value_usd)}</p><small>{book.quotes[h.asset_id]?.source} · {book.quotes[h.asset_id]?.status}</small></article>)}<button className="primary" onClick={()=>go("search")}>Dodaj transakcję</button></>}
-    {view!=="portfolio"&&view!=="positions"&&<><button className="primary" disabled={busy} onClick={()=>void analyze()}>{busy?"Obliczanie…":"Oblicz analizę portfela"}</button>{report&&<article className="card"><small>{report.status} · {report.observations} obserwacji · {report.as_of}</small>{m&&<><h2>Dywersyfikacja</h2>{m.diversification_score==null?"—":<Dial value={m.diversification_score}/>}<p>Zmienność: {pct(m.volatility)}</p><p>Maksymalne obsunięcie: {pct(m.drawdown)}</p><p>Efektywna liczba pozycji: {m.effective_holdings}</p>{view==="correlations"&&<div style={{overflowX:"auto"}}><table><thead><tr><th>Aktywo</th>{report.assets.map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{m.correlation.map((row,i)=><tr key={i}><th>{report.assets[i]}</th>{row.map((v,j)=><td key={j}>{v==null?"—":v.toFixed(2)}</td>)}</tr>)}</tbody></table></div>}</>}</article>}</>}
+    {view!=="portfolio"&&view!=="positions"&&<><button className="primary" disabled={busy} onClick={()=>void analyze()}>{busy?"Obliczanie…":"Oblicz analizę portfela"}</button>{report&&<article className="card"><small>{report.status} · {report.observations} obserwacji · {report.as_of}</small>{m&&<><h2>Dywersyfikacja</h2>{m.diversification_score==null?"—":<Dial value={m.diversification_score}/>}<p>Zmienność: {pct(m.volatility)}</p><p>Maksymalne obsunięcie: {pct(m.drawdown)}</p><p>Efektywna liczba pozycji: {m.effective_holdings}</p><p>Presja rynkowa: {report.pressure?.score??"—"}</p><p>Wskaźnik strachu: {m.fear?.score??"—"}</p>{view==="correlations"&&<div style={{overflowX:"auto"}}><table><thead><tr><th>Aktywo</th>{report.assets.map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{m.correlation.map((row,i)=><tr key={i}><th>{report.assets[i]}</th>{row.map((v,j)=><td key={j}>{v==null?"—":v.toFixed(2)}</td>)}</tr>)}</tbody></table></div>}</>}</article>}</>}
     <Bars weights={weights}/>
     <Shortcut title="Analiza portfela" note="Struktura i ryzyko" open={()=>go("analysis")}/>
     <Shortcut title="Dodaj inwestycję" note="Wyszukaj aktywo" open={()=>go("search")}/>
@@ -1668,18 +1691,7 @@ export function DemoApp() {
     metrics: ["Analiza", <RealPortfolio view="analysis"/>],
     stress: ["Ryzyko", <RealPortfolio view="risk"/>],
     research: ["Badania", <Research />],
-    sim: [
-      "Symulator",
-      <Scenario
-        p={p}
-        initial={pendingAsset}
-        discuss={(t) => {
-          remember(t);
-          pendingQuestion = "Omów symulację zakupu " + t.id;
-          go("ai");
-        }}
-      />,
-    ],
+    sim: ["Symulator", <RealSimulator/>],
     ai: [
       "Clarity AI",
       <Conversation
@@ -1691,13 +1703,7 @@ export function DemoApp() {
     ],
     events: ["Wydarzenia", <RealNews/>],
     impact: ["Wpływ na portfel", <RealNews/>],
-    notifications: [
-      "Powiadomienia",
-      <>
-        {inbox.view}
-        <News p={p} alerts />
-      </>,
-    ],
+    notifications: ["Powiadomienia", <RealAlerts/>],
     knowledge: ["Rejestr", <Knowledge p={p} />],
     info: [
       "Integracje",
