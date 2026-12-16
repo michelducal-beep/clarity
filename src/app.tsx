@@ -1,8 +1,8 @@
-import {Info, Bar, Exposure} from "./Explain";import {useId} from "react";
+import {Info, Bar, Exposure} from "./Explain";import {useId,useEffect} from "react";
 import { Scenario, PairChart, type Trial } from "./Scenario";
 import { Glyph } from "./Clarity";
 import { diversity } from "./diversification.js";
-import { Action as Shortcut, Bars } from "./Identity";
+import { Action as Shortcut, Bars, Story as LiveStory } from "./Identity";
 import { Dock, Horizon, Curve, Structure as Donut } from "./Clarity";
 import {
   RiskCheck,
@@ -467,81 +467,49 @@ function Conversation({
     </div>
   );
 }
-function Home({ p }: { p: Position }) {
+function Home() {
   const [hide, toggle] = useState(false);
-  const { r, change, nav, value, div } = model(p);
-  const {score,coverage} = diversity(p.w);
-  const [low, mid, high] = scenarios(r.daily, 63);
-  const order = active(p.w).sort((a, b) => p.w[b] - p.w[a]);
-  return (
-    <div className="focus">
-      <Horizon
-        caption="Twój portfel dziś"
-        title={
-          change > 0
-            ? "Wzrost wartości w ostatnim kwartale"
-            : change < 0
-              ? "Spadek wartości w ostatnim kwartale"
-              : "Wartość bez zmian"
-        }
-      />
-      <article className="compact">
-        <button
-          onClick={() => toggle(!hide)}
-          aria-label="Ukryj lub pokaż wartość"
-        >
-          {p.modelTotal ? "Pozycje demo" : "Wartość portfela"}
-          <strong data-long={!hide&&usd(value).length>11}>{hide ? "••••••" : usd(value)}</strong>
-          {!hide && (
-            <span>
-              {[r.daily.at(-1)!, change].map((x, i) => (
-                <span key={i} style={{ color: x < 0 ? "#ff787d" : "#00ebaf" }}>
-                  {signed(x)} <small>({i ? "3M" : "1D"}) </small>
-                </span>
-              ))}
-            </span>
-          )}
-        </button>
-        {!hide && <Curve data={nav} mini />}
-      </article>
-      <div className="three refined">
-        <button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("analysis")} aria-label="Rozproszenie">Rozproszenie<Dial value={div}/><small>1 − HHI</small></button>
-        <button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("analysis")} aria-label="Dywersyfikacja">Dywersyfikacja<strong>{score??"—"}</strong><Bar value={score}/><small>na 100</small></button>
-        <button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("sim")} aria-label="Symulacja kwartalna">Symulacja kwartalna<strong style={{color:mid<0?"#ff8b89":mid>0?"#23e1b5":"inherit"}}>{signed(mid)}</strong><small>Zakres modelowy<br/>{Math.round(low*100)}% do {Math.round(high*100)}%</small></button>
-      </div>
-      <h2>
-        <button onClick={() => go("events")}>
-          Kluczowe wydarzenia dla Twojego portfela <span>›</span>
-        </button>
-      </h2>
-      <Feed p={p} limit={2} />
-      <Shortcut
-        title="Scenariusze dla portfela"
-        note="Sprawdź wpływ zmiany alokacji"
-        open={() => go("sim")}
-      />
-      <h2>Notowania demo</h2>
-      {order.map((i) => (
-        <Asset key={i} i={i} p={p} />
-      ))}
-      <details>
-        <summary>Historia i okresy</summary>
-        <Trend daily={r.daily} end={value} hide={hide} />
-      </details>
-      <Mix w={p.w} />
-      <Pulse w={p.w} />
-      <div className="quick">
-        {["Transakcja", "Badania", "Analiza"].map((x, i) => (
-          <button
-            key={x}
-            onClick={() => go(["search", "research", "analysis"][i])}
-          >
-            {x}
-          </button>
-        ))}
-      </div>
+  const [book, setBook] = useState<import("./Live").Book>();
+  const [news, setNews] = useState<import("./Live").Item[]>([]);
+  const [failure, setFailure] = useState(false);
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      const [portfolio, archive] = await Promise.allSettled([api("live/portfolio"),api("live/news")]);
+      if (!active) return;
+      if (portfolio.status === "fulfilled") {setBook(portfolio.value);setFailure(false);}
+      else setFailure(true);
+      if (archive.status === "fulfilled") setNews(archive.value.items ?? []);
+    }
+    void refresh();
+    const timer = window.setInterval(refresh,60000);
+    return () => {active=false;window.clearInterval(timer);};
+  },[]);
+  const weights = book?.weights ?? {};
+  const spread = Object.keys(weights).length ? Math.round(100*(1-Object.values(weights).reduce((a,b)=>a+b*b,0))) : null;
+  const value = book?.total_usd;
+  return <div className="focus">
+    <Horizon caption="Twój portfel dziś" title={failure?"Połączenie z serwerem niedostępne":!book?"Pobieranie portfela…":book.holdings.length?"Twój portfel inwestycyjny":"Dodaj pierwszą inwestycję"}/>
+    <article className="compact">
+      <button onClick={()=>toggle(!hide)} aria-label="Ukryj lub pokaż wartość">Wartość portfela
+        <strong>{hide?"••••••":value==null?"—":usd(value)}</strong>
+        {!hide && <small>{book?.twr==null?"Brak historii wyniku":signed(book.twr)+" TWR"} · {book?.status??"Łączenie"}</small>}
+      </button>
+      {!hide && book && book.nav.length>1 && <Curve data={book.nav} mini/>}
+    </article>
+    <div className="three refined">
+      <button className="tileInfo" onClick={()=>go("analysis")}>Rozproszenie{spread==null?<strong>—</strong>:<Dial value={spread}/>}<small>1 − HHI</small></button>
+      <button className="tileInfo" onClick={()=>go("analysis")}>Dywersyfikacja<strong>—</strong><small>Brak wyniku analizy</small></button>
+      <button className="tileInfo" onClick={()=>go("sim")}>Symulacja kwartalna<strong>—</strong><small>Brak zweryfikowanej prognozy</small></button>
     </div>
-  );
+    <h2>Kluczowe wydarzenia dla Twojego portfela</h2>
+    {news.slice(0,2).map(x=><LiveStory key={x.id} x={x} holdings={book?.holdings} open={()=>{if(x.url && /^https:\/\//.test(x.url)) window.open(x.url,"_blank","noopener,noreferrer");}}/>)}
+    {!news.length && <small>Brak wiadomości w archiwum serwera.</small>}
+    <Shortcut title="Scenariusze dla portfela" note="Sprawdź wpływ zmiany alokacji" open={()=>go("sim")}/>
+    <h2>Notowania rynkowe</h2>
+    {book?.holdings.map(h=><article className="asset" key={h.asset_id}><b>{h.ticker??h.asset_id}</b> · {book.quotes[h.asset_id]?.price_usd==null?"—":usd(book.quotes[h.asset_id].price_usd!)}<small>{book.quotes[h.asset_id]?.source} · {book.quotes[h.asset_id]?.status}</small></article>)}
+    <Donut weights={weights}/>
+  </div>;
 }
 function Overview({
   p,
@@ -1746,7 +1714,7 @@ export function DemoApp() {
       </p>
     );
   const screens: Record<string, [string, ReactNode]> = {
-    home: ["Clarity", <Home p={p} />],
+    home: ["Clarity", <Home />],
     portfolio: ["Portfel", <Overview p={p} />],
     positions: [
       "Portfel",
