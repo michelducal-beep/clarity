@@ -1678,21 +1678,15 @@ function Settings() {
     </>
   );
 }
-import { Live } from "./Live";
+
 function App() {
-  const [session, reset] = useState(0);
-  useLayoutEffect(() => {
-    const expired = () => reset((x) => x + 1);
-    window.addEventListener("clarity-session-ended", expired);
-    return () => window.removeEventListener("clarity-session-ended", expired);
-  }, []);
-  return <Live key={session} expired={session > 0} version={<Version />} />;
+  return <DemoApp />;
 }
 export function DemoApp() {
   const [threads, updateThreads] = useState<Threads>({ active: [], past: [] });
   const [trial, remember] = useState<Trial>();
 
-  const [page, route] = useState(location.hash.slice(1) || "home");
+  const [page, route] = useState((location.hash === "#live" ? "home" : location.hash.slice(1) || "home"));
   const [error, warn] = useState("");
   const [book, setBook] = useState(selectedBook);
   const [trades, update] = useState<Trade[] | null>(() => {
@@ -1944,12 +1938,7 @@ export function DemoApp() {
           </span>
         </header>
       )}
-      {page !== "ai" && (
-        <div className="demo">
-          Demo · ceny syntetyczne{" "}
-          <button onClick={() => go("live")}>Portfel prywatny ›</button>
-        </div>
-      )}
+      {page !== "ai" && <div className="demo">Dane syntetyczne · integracja rzeczywistych danych w toku</div>}
       {page !== "ai" && p.total > p.modelTotal && (
         <p className="card">
           Portfel uwzględnia własne wyceny. Wykres, ryzyko, wpływ, alerty i
