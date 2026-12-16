@@ -199,6 +199,7 @@ function Conversation({
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [turns]);
   function switchTo(i = -1) {
+    if (sending.current) return;
     update({
       active: past[i] || [],
       past: [
@@ -210,139 +211,21 @@ function Conversation({
     setContext("");
     history.current?.close();
   }
-  function ask(question: string) {
-    const q = question.trim();
-    if (!q) return;
-    const { weights, r, change } = model(p);
-    const top = Object.entries(weights).sort((a, b) => b[1] - a[1])[0];
-    const selected = catalog.findIndex(
-      (a) =>
-        a.id === context ||
-        q
-          .toUpperCase()
-          .split(/[^A-Z]+/)
-          .includes(a.id),
-    );
-    const event =
-      events.find((e) => e.title === q) ??
-      (/nvidia|nvda/i.test(q)
-        ? events[1]
-        : /btc/i.test(q)
-          ? events[2]
-          : events[0]);
-    const linked = exposure(p, event);
-    let body: ReactNode;
-    if (context === "trial" && trial)
-      body = (
-        <>
-          <h2>
-            Symulacja · {trial.id} · {usd(trial.amount * 4)}
-          </h2>
-          {trial.note}
-          <PairChart before={trial.before} after={trial.after} />
-        </>
-      );
-    else if (/wydarz|wpływa|fed|wyniki kwartalne|płynności/i.test(q))
-      body = (
-        <>
-          <h2>{event.title}</h2>
-          {event.summary}
-          <p>
-            Powiązane aktywa stanowią {pct(linked.share)} portfela. To
-            ekspozycja, bez prognozy zmiany ceny.
-          </p>
-          <Bars
-            weights={Object.fromEntries(
-              active(p.w)
-                .filter((i) => linked.links[i])
-                .map((i) => [catalog[i].id, p.w[i]]),
-            )}
-          />
-          <button onClick={() => go("event" + events.indexOf(event))}>
-            Zobacz scenariusze ›
-          </button>
-        </>
-      );
-    else if (/inwestycj|zakup|symul|kupi/i.test(q))
-      body = (
-        <>
-          <h2>Porównaj warianty</h2>Wybierz kwotę i źródło środków. Możesz
-          wrócić z wynikiem i porównać obie struktury.
-          <button
-            onClick={() => {
-              if (selected >= 0) pendingAsset = selected;
-              go("sim");
-            }}
-          >
-            Otwórz Symulator ›
-          </button>
-        </>
-      );
-    else if (selected >= 0)
-      body = (
-        <>
-          <h2>{catalog[selected].name}</h2>Udział w portfelu ·{" "}
-          {pct(p.w[selected])}. Zmiana za ostatnią sesję ·{" "}
-          {signed(market.at(-1)![selected])}.<Spark i={selected} />
-          <button onClick={() => go("profile" + selected)}>
-            Profil aktywa ›
-          </button>
-        </>
-      );
-    else if (/ryzyk|zmienno/i.test(q))
-      body = (
-        <>
-          <h2>Zmienność roczna · {pct(r.vol)}</h2>Wkład poszczególnych pozycji w
-          zmienność
-          <Bars
-            weights={Object.fromEntries(
-              active(p.w).map((i) => [catalog[i].id, Math.abs(r.parts[i])]),
-            )}
-          />
-          <small>Wartości bezwzględne · 504 sesje</small>
-        </>
-      );
-    else if (/histori|wynik|kwartał/i.test(q))
-      body = (
-        <>
-          <h2>Wynik za 63 sesje · {signed(change)}</h2>
-          <Curve data={model(p).nav} />
-        </>
-      );
-    else if (/portfel|dywersy|koncentr|największ/i.test(q))
-      body = (
-        <>
-          <h2>Największa pozycja · {top[0]}</h2>Stanowi <b>{pct(top[1])}</b>{" "}
-          koszyka. Efektywna liczba pozycji wynosi {r.effective.toFixed(2)}. W
-          symulatorze możesz sprawdzić, czy inna alokacja zmniejszy
-          koncentrację.
-          <Donut weights={weights} />
-          <button onClick={() => go("analysis")}>Przejdź do analizy ›</button>
-        </>
-      );
-    else
-      body = (
-        <>
-          W podglądzie mogę obliczyć wynik, ryzyko lub koncentrację. Zapytaj np.
-          „Jak zmienił się wynik w ostatnim kwartale?”
-        </>
-      );
-    update({
-      ...threads,
-      active: [
-        ...turns,
-        {
-          question:
-            q +
-            (context
-              ? " · " + (context === "trial" ? "symulacja" : context)
-              : ""),
-          body,
-        },
-      ].slice(-50),
-    });
-    setDraft("");
-    setContext("");
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const [chatError,setChatError] = useState("");
+  async function ask(question: string) {
+    const q=question.trim();
+    if(!q || sending.current) return;
+    sending.current=true;setBusy(true);setChatError("");
+    try {
+      const book=await api("live/portfolio");
+      const reply=await api("live/chat",{question:q,revision:book.revision,previous:turns.slice(-4).map(t=>t.question.slice(0,600))});
+      if(typeof reply.answer!=="string" || !reply.answer.trim()) throw Error("Lokalny model nie zwrócił odpowiedzi. Sprawdź Ollama i konfigurację modelu.");
+      update({...threads,active:[...turns,{question:q,body:<><p style={{whiteSpace:"pre-wrap"}}>{reply.answer}</p><small>Interpretacja AI · wymaga weryfikacji</small></>}].slice(-50)});
+      setDraft("");setContext("");
+    } catch(e) {setChatError(e instanceof Error?e.message:"Brak połączenia z lokalnym modelem.");}
+    finally {sending.current=false;setBusy(false);}
   }
   return (
     <div className="dialogue">
@@ -412,7 +295,7 @@ function Conversation({
                 <div>✦　Clarity AI</div>
                 {t.body}
                 <footer>
-                  Model demo · dane syntetyczne · stan z chwili pytania
+                  Lokalny model · kontekst rzeczywistego portfela
                 </footer>
               </article>
             </div>
@@ -420,6 +303,8 @@ function Conversation({
         )}
       </div>
       <div className="inputBase">
+        {busy && <p role="status">Clarity analizuje pytanie…</p>}
+        {chatError && <p role="alert">{chatError}</p>}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -432,7 +317,7 @@ function Conversation({
             placeholder="Zapytaj o swój portfel…"
             value={draft}
             aria-label="Pytanie"
-            maxLength={1200}
+            maxLength={600}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (
@@ -446,23 +331,13 @@ function Conversation({
             }}
           />
           <div className="spread">
-            <select
-              aria-label="Kontekst"
-              value={context}
-              onChange={(e) => setContext(e.target.value)}
-            >
-              <option value="">＋ Mój portfel</option>
-              {trial && <option value="trial">Symulacja · {trial.id}</option>}
-              {catalog.map((x) => (
-                <option key={x.id}>{x.id}</option>
-              ))}
-            </select>
-            <button aria-label="Wyślij" disabled={!draft.trim()}>
+            <small>Mój rzeczywisty portfel</small>
+            <button aria-label="Wyślij" disabled={busy || !draft.trim()}>
               ↑
             </button>
           </div>
         </form>
-        <small>Demo · lokalne obliczenia na danych syntetycznych</small>
+        <small>Ollama · lokalne przetwarzanie danych</small>
       </div>
     </div>
   );
