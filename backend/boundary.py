@@ -94,7 +94,18 @@ def install(app):
                 or (parsed.hostname == private and parsed.scheme != "https")
             ):
                 return error(403, "Origin not allowed")
-        if path not in PUBLIC:
+        # Local browser access only: never trust forwarded loopback requests.
+        local_browser = (
+            client in ("127.0.0.1", "::1")
+            and request.url.hostname in ("127.0.0.1", "localhost")
+            and request.headers.get("sec-fetch-site") == "same-origin"
+            and request.headers.get("sec-fetch-mode") == "cors"
+            and request.headers.get("sec-fetch-dest") == "empty"
+            and not any(request.headers.get(h) for h in (
+                "forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto"
+            ))
+        )
+        if path not in PUBLIC and not local_browser:
             token = os.getenv("CLARITY_TOKEN", "")
             if len(token) < 32 or not secrets.compare_digest(
                 request.headers.get("authorization", "").encode(),
