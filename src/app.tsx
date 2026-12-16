@@ -342,6 +342,100 @@ function Conversation({
     </div>
   );
 }
+function PreviewHome({ p }: { p: Position }) {
+  const [hide, toggle] = useState(false);
+  const { r, change, nav, value, div } = model(p);
+  const score = diversity(p.w).score;
+  const [low, mid, high] = scenarios(r.daily, 63);
+  const order = active(p.w).sort((a, b) => p.w[b] - p.w[a]);
+  return (
+    <div className="focus">
+      <Horizon
+        caption="Twój portfel dziś"
+        title={
+          change > 0
+            ? "Wzrost wartości w ostatnim kwartale"
+            : change < 0
+              ? "Spadek wartości w ostatnim kwartale"
+              : "Wartość bez zmian"
+        }
+      />
+      <article className="compact">
+        <button
+          onClick={() => toggle(!hide)}
+          aria-label="Ukryj lub pokaż wartość"
+        >
+          {p.modelTotal ? "Pozycje demo" : "Wartość portfela"}
+          <strong>{hide ? "••••••" : usd(value)}</strong>
+          {!hide && (
+            <span>
+              {[r.daily.at(-1)!, change].map((x, i) => (
+                <span key={i} style={{ color: x < 0 ? "#ff787d" : "#00ebaf" }}>
+                  {signed(x)} <small>({i ? "3M" : "1D"}) </small>
+                </span>
+              ))}
+            </span>
+          )}
+        </button>
+        {!hide && <Curve data={nav} mini />}
+      </article>
+      <div className="three">
+        <button onClick={() => go("analysis")}>
+          Rozproszenie
+          <Dial value={div} />
+          <small>1 − HHI</small>
+        </button>
+        <button onClick={() => go("analysis")}>
+          Dywersyfikacja<strong>{score ?? "—"}</strong>
+          <meter max={100} value={score ?? 0} aria-label="Dywersyfikacja" />/
+          100
+        </button>
+        <button onClick={() => go("sim")}>
+          Symulacja kwartalna
+          <strong style={{ color: mid < 0 ? "#ff8282" : "#00ebaf" }}>
+            {signed(mid)}
+          </strong>
+          <small>
+            Zakres P10–90
+            <br />
+            {Math.round(low * 100)}% do {Math.round(high * 100)}%
+          </small>
+        </button>
+      </div>
+      <h2>
+        <button onClick={() => go("events")}>
+          Kluczowe wydarzenia dla Twojego portfela <span>›</span>
+        </button>
+      </h2>
+      <Feed p={p} limit={2} />
+      <Shortcut
+        title="Scenariusze dla portfela"
+        note="Sprawdź wpływ zmiany alokacji"
+        open={() => go("sim")}
+      />
+      <h2>Notowania demo</h2>
+      {order.map((i) => (
+        <Asset key={i} i={i} p={p} />
+      ))}
+      <details>
+        <summary>Historia i okresy</summary>
+        <Trend daily={r.daily} end={value} hide={hide} />
+      </details>
+      <Mix w={p.w} />
+      <Pulse w={p.w} />
+      <div className="quick">
+        {["Transakcja", "Badania", "Analiza"].map((x, i) => (
+          <button
+            key={x}
+            onClick={() => go(["search", "research", "analysis"][i])}
+          >
+            {x}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 function Home() {
   const [hide, toggle] = useState(false);
   const [book, setBook] = useState<import("./Live").Book>();
@@ -1690,12 +1784,13 @@ export function DemoApp() {
         Dane pozostały bez zmian.
       </p>
     );
+  const preview = location.hostname.endsWith(".vercel.app");
   const screens: Record<string, [string, ReactNode]> = {
-    home: ["Clarity", <Home />],
-    portfolio: ["Portfel", <RealPortfolio view="portfolio"/>],
+    home: ["Clarity", preview ? <PreviewHome p={p}/> : <Home />],
+    portfolio: ["Portfel", preview ? <Overview p={p}/> : <RealPortfolio view="portfolio"/>],
     positions: ["Portfel", <RealPortfolio view="positions"/>],
     search: ["Transakcja", <MarketSearch/>],
-    analysis: ["Analiza portfela", <RealPortfolio view="analysis"/>],
+    analysis: ["Analiza portfela", preview ? <Overview p={p} analysis/> : <RealPortfolio view="analysis"/>],
     breakdown: ["Dywersyfikacja", <RealPortfolio view="analysis"/>],
     risk: ["Ryzyko", <RealPortfolio view="risk"/>],
     correlations: ["Korelacje", <RealPortfolio view="correlations"/>],
@@ -1712,8 +1807,8 @@ export function DemoApp() {
         trial={trial}
       />,
     ],
-    events: ["Wydarzenia", <RealNews/>],
-    impact: ["Wpływ na portfel", <RealNews/>],
+    events: ["Wydarzenia", preview ? <News p={p}/> : <RealNews/>],
+    impact: ["Wpływ na portfel", preview ? <News p={p}/> : <RealNews/>],
     notifications: ["Powiadomienia", <RealAlerts/>],
     knowledge: ["Rejestr", <Knowledge p={p} />],
     info: [
