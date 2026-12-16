@@ -9,7 +9,7 @@ const shell = [
   "./app.css", "./art-A.webp",
 ];
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(version).then((c) => c.addAll(shell))),
+  e.waitUntil(caches.open(version).then((c) => c.addAll(shell)).then(() => self.skipWaiting())),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
@@ -39,7 +39,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       caches
         .open(version)
-        .then(async (c) => (await c.match(e.request)) || fetch(e.request)),
+        .then(async (c) => { try { return await fetch(e.request, {cache: "no-store"}); } catch { return (await c.match(e.request)) || Response.error(); } }),
     );
 });
 self.addEventListener("push", (e) =>
@@ -53,5 +53,5 @@ self.addEventListener("push", (e) =>
 );
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.openWindow("./#live"));
+  e.waitUntil(self.clients.openWindow("./"));
 });
