@@ -492,3 +492,33 @@ def test_eod_fallback_is_not_live(client, monkeypatch):
     book = client.post("/live/refresh").json()
     assert book["total_usd"] == 250
     assert book["status"] == "stale"
+
+
+@pytest.mark.parametrize("count", [0, 1, 51])
+def test_scheduled_news_independent_of_valuation(client, monkeypatch, count):
+    import asyncio
+
+    monkeypatch.setenv("LIVE_MONITOR_NEWS", "1")
+    monkeypatch.setattr(live.ledger, "positions", lambda rows: {
+        str(i): 1 for i in range(count)
+    })
+    calls = []
+
+    async def unavailable(*args):
+        raise RuntimeError("quote unavailable")
+
+    async def headlines(weights, registry):
+        calls.append(weights)
+        return {"items": [], "status": "success"}
+
+    async def stop(seconds):
+        assert seconds == 900
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(live, "dashboard", unavailable)
+    monkeypatch.setattr(live.live_context, "headlines", headlines)
+    monkeypatch.setattr(live.asyncio, "sleep", stop)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(live.scheduled(15, 50))
+    assert calls == [{}]
+    assert store.get_record("live_schedule", "main")["news_status"] == "success"
