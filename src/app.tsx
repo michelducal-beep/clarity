@@ -1680,10 +1680,11 @@ function Settings() {
 }
 import { Live } from "./Live";
 function App() {
-  const [live, set] = useState(location.hash === "#live");
+  const local = ["127.0.0.1", "localhost"].includes(location.hostname) || location.hostname.endsWith(".ts.net");
+  const [live, set] = useState(local || location.hash === "#live");
   useLayoutEffect(() => {
     const change = () => {
-      set(location.hash === "#live");
+      set(local || location.hash === "#live");
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", change);
