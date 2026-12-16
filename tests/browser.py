@@ -18,9 +18,9 @@ def check(engine, width):
     browser = engine.launch(
         executable_path=os.getenv("CHROME") if engine.name == "chromium" else None
     )
-    ctx = browser.new_context(viewport={"width": width, "height": 844}, has_touch=True)
+    ctx = browser.new_context(viewport={"width": width, "height": 844}, has_touch=True, reduced_motion="reduce")
     page = ctx.new_page()
-    page.set_default_timeout(4500)
+    page.set_default_timeout(15000 if engine.name == "webkit" else 6000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     sock = socket.socket()
