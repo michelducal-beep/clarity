@@ -474,8 +474,8 @@ function RealNews(){
   const [chosen,choose]=useState("");
   const [busy,setBusy]=useState(false);
   useEffect(()=>{let alive=true;async function load(){try{const r=await api("live/news");if(alive)setItems(r.items??[])}catch(e){if(alive)setError(e instanceof Error?e.message:"Brak danych")}}void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}},[]);
-  async function explain(uid:string,mode:"context"|"local"){setBusy(true);setError("");try{setDetail(await api("live/explain",{uid,mode}));choose(uid)}catch(e){setError(e instanceof Error?e.message:"Brak analizy")}finally{setBusy(false)}}
-  return <div className="focus"><h2>Wiadomości rynkowe</h2>{error&&<p role="alert">{error}</p>}{busy&&<p role="status">Analizowanie…</p>}{!items.length&&<p>Brak wiadomości w archiwum.</p>}{items.map(x=><div key={x.id}><LiveStory x={x} open={()=>{if(!busy)void explain(x.id,"context")}}/>{chosen===x.id&&detail&&<article className="card"><p>{detail.local_summary??detail.status}</p><button disabled={busy} onClick={()=>void explain(x.id,"local")}>Analiza lokalna AI</button>{x.url&&/^https:\/\//.test(x.url)&&<p><a href={x.url} target="_blank" rel="noreferrer">Źródło wiadomości</a></p>}</article>}</div>)}</div>
+  async function explain(uid:string,mode:"context"|"local"|"claude"){setBusy(true);setError("");try{setDetail(await api("live/explain",{uid,mode,consent:mode==="claude"}));choose(uid)}catch(e){setError(e instanceof Error?e.message:"Brak analizy")}finally{setBusy(false)}}
+  return <div className="focus"><h2>Wiadomości rynkowe</h2>{error&&<p role="alert">{error}</p>}{busy&&<p role="status">Analizowanie…</p>}{!items.length&&<p>Brak wiadomości w archiwum.</p>}{items.map(x=><div key={x.id}><LiveStory x={x} open={()=>{if(!busy)void explain(x.id,"context")}}/>{chosen===x.id&&detail&&<article className="card"><p>{detail.analysis?.summary??detail.local_summary??detail.status}</p>{detail.analysis?.scenarios.map((v,i)=><section key={i}><b>{v.title}</b><p>{v.conditions}</p></section>)}{Object.entries(detail.context?.historical_data??{}).map(([asset,horizons])=><section key={asset}><h3>{asset} · historyczne reakcje</h3>{Object.entries(horizons).map(([h,v])=><p key={h}>{h}: {v.median==null?"—":pct(v.median)} · {v.count} obserwacji · {v.benchmark}</p>)}</section>)}<button disabled={busy} onClick={()=>void explain(x.id,"local")}>Analiza lokalna AI</button><button disabled={busy} onClick={()=>{if(window.confirm("Przekazać do Claude ograniczony kontekst analityczny? Zapytanie może generować koszt."))void explain(x.id,"claude")}}>Rozszerzona analiza Claude</button>{x.url&&/^https:\/\//.test(x.url)&&<p><a href={x.url} target="_blank" rel="noreferrer">Źródło wiadomości</a></p>}</article>}</div>)}</div>
 }
 function Overview({
   p,
@@ -1632,7 +1632,7 @@ export function DemoApp() {
   });
   useLayoutEffect(() => {
     const change = () => {
-      route(location.hash.slice(1) || "home");
+      route(location.hash === "#live" ? "home" : location.hash.slice(1) || "home");
       warn("");
       window.scrollTo(0, 0);
     };
