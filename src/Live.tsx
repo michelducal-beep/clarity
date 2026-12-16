@@ -824,6 +824,7 @@ export function Live({
       wait(false);
     }
   }
+  const loopback = ["127.0.0.1", "localhost"].includes(location.hostname);
   const [host, setHost] = useState("");
   const [info, setInfo] = useState<{ storage: string; providers: string[] }>();
   useEffect(() => {
@@ -833,7 +834,7 @@ export function Live({
     };
     const reconnect = () => {
       setOnline(true);
-      if (token) run(() => load());
+      if (token || loopback) run(() => load());
     };
     window.addEventListener("online", reconnect);
     window.addEventListener("offline", disconnected);
@@ -857,7 +858,7 @@ export function Live({
     describe(undefined);
   }
   useEffect(() => {
-    if (token) run(() => load());
+    if (token || loopback) run(() => load());
   }, []);
   useEffect(() => {
     if (!book || busy) return;
@@ -1133,7 +1134,7 @@ export function Live({
             ))}
           </div>
         ) : (
-          <button onClick={() => (location.hash = "home")}>Wróć do demo</button>
+          null
         )}
       </header>
       {tools && (
@@ -1157,7 +1158,9 @@ export function Live({
           księgę.
         </p>
       )}
-      {!book ? (
+      {!book ? loopback ? (
+        <article><p role="status">{busy ? "Łączenie z Clarity…" : "Połącz z lokalnym serwerem Clarity."}</p><button disabled={busy} onClick={() => run(() => load())}>Ponów połączenie</button></article>
+      ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1214,12 +1217,7 @@ export function Live({
         </form>
       ) : (
         <>
-          {tab === 8 && (
-            <button onClick={() => (location.hash = "home")}>
-              Wróć do demo
-            </button>
-          )}
-          {tab === 8 && (
+          {tab === 8 && !loopback && (
             <button className="actionRow" onClick={() => location.reload()}>
               Wyloguj się
             </button>
