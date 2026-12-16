@@ -1343,7 +1343,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     if(!ai){void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}}
     return()=>{alive=false};
   },[ai]);
-  const ranked=items.filter(x=>(x.exposure??0)>0 && (!x.ai_impact || x.ai_impact.importance>=60)).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
+  const ranked=items.filter(x=>x.ai_impact?x.ai_impact.importance>=60:(x.exposure??0)>0).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
   const visible=ranked.length?ranked:items.slice(0,10);
   const event=visible.find(x=>x.id===selected);
   async function ask(){if(!draft.trim()||busy)return;setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
@@ -1366,7 +1366,14 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
   </div>;
   return <div className="focus">
     {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · oceny AI po przetworzeniu</small>{error&&<p role="status">{error}</p>}{!ranked.length&&<p className="muted">{items.length?"Ostatnie wiadomości — brak potwierdzonego wysokiego wpływu.":"Archiwum wiadomości jest puste."}</p>}
-    {visible.map(x=><div key={x.id}><LiveStory x={{...x,title:x.ai_impact?.title??x.title,importance:x.ai_impact?x.ai_impact.importance/100:x.importance}} open={()=>select(selected===x.id?"":x.id)}/><small>{x.stale?"Archiwalna · ":""}{x.ai_impact?"Ocena AI: "+x.ai_impact.importance+"/100":"Ocena AI niedostępna"}</small>{selected===x.id&&<article className="card scenario"><h2>{x.ai_impact?.title??x.title}</h2><p>{x.ai_impact?.summary??"Brak gotowej oceny AI."}</p><small>Istotność AI {x.ai_impact?.importance??"—"}/100 · Ekspozycja {pct(x.exposure??NaN)}</small><Fork scenarios={x.scenarios}/>{x.url&&<a href={x.url} target="_blank" rel="noreferrer">Źródło ↗</a>}</article>}</div>)}</>}
+    {visible.map(x=><button key={x.id} onClick={()=>select(x.id)} style={{display:"grid",gridTemplateColumns:"64px minmax(0,1fr) auto",alignItems:"center",gap:12,width:"100%",padding:"14px 0",textAlign:"left",background:"transparent",border:0,borderBottom:"1px solid #203443",borderRadius:0}}>
+      <span style={{width:64,height:64,overflow:"hidden",borderRadius:10,display:"block",position:"relative"}}><NewsCover url={x.image_url} category={x.category}/></span>
+      <span style={{minWidth:0,display:"grid",gap:6}}><b style={{fontSize:14,lineHeight:1.35,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{x.ai_impact?.title??x.title}</b>
+      <small style={{opacity:.75}}>{x.source} · {x.stale?"Archiwum":new Date(x.published).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"})}</small>
+      {x.ai_impact&&<span style={{display:"flex",gap:3}}>{Array.from({length:10},(_,i)=><span key={i} style={{flex:1,height:4,borderRadius:3,background:i<x.ai_impact!.importance/10?"#329de9":"#233a4a"}}/>)}</span>}
+      <small>{x.ai_impact?({positive:"Korzystny",negative:"Niekorzystny",mixed:"Mieszany",uncertain:"Nieustalony"} as Record<string,string>)[x.ai_impact.direction]:"Oczekuje na ocenę"}</small></span>
+      <span style={{fontSize:11,color:"#9ec9ec",border:"1px solid #28465b",borderRadius:12,padding:"4px 7px"}}>{x.ai_impact?x.ai_impact.importance+"/100":"—"}</span>
+    </button>)} </>}
     <article className="card"><h2>✦ Clarity AI</h2><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article>
   </div>
 }
