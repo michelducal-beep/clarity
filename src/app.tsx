@@ -467,15 +467,26 @@ function RealPortfolio({view}:{view:string}) {
     <Shortcut title="Dodaj inwestycję" note="Wyszukaj aktywo" open={()=>go("search")}/>
   </div>;
 }
+type PreparedNews = import("./Live").Item & {ai_impact?: {title:string;summary:string;importance:number;direction:string;rationale:string}|null};
 function RealNews(){
-  const [items,setItems]=useState<import("./Live").Item[]>([]);
+  const [items,setItems]=useState<PreparedNews[]>([]);
   const [error,setError]=useState("");
   const [detail,setDetail]=useState<import("./Live").Detail>();
-  const [chosen,choose]=useState("");
+  const [chosen,choose]=useState<PreparedNews>();
   const [busy,setBusy]=useState(false);
   useEffect(()=>{let alive=true;async function load(){try{const r=await api("live/news");if(alive)setItems(r.items??[])}catch(e){if(alive)setError(e instanceof Error?e.message:"Brak danych")}}void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}},[]);
-  async function explain(uid:string,mode:"context"|"local"|"claude"){setBusy(true);setError("");try{setDetail(await api("live/explain",{uid,mode,consent:mode==="claude"}));choose(uid)}catch(e){setError(e instanceof Error?e.message:"Brak analizy")}finally{setBusy(false)}}
-  return <div className="focus"><h2>Wiadomości rynkowe</h2>{error&&<p role="alert">{error}</p>}{busy&&<p role="status">Analizowanie…</p>}{!items.length&&<p>Brak wiadomości w archiwum.</p>}{items.map(x=><div key={x.id}><LiveStory x={x} open={()=>{if(!busy)void explain(x.id,"context")}}/>{chosen===x.id&&detail&&<article className="card"><p>{detail.analysis?.summary??detail.local_summary??detail.status}</p>{detail.analysis?.scenarios.map((v,i)=><section key={i}><b>{v.title}</b><p>{v.conditions}</p></section>)}{Object.entries(detail.context?.historical_data??{}).map(([asset,horizons])=><section key={asset}><h3>{asset} · historyczne reakcje</h3>{Object.entries(horizons).map(([h,v])=><p key={h}>{h}: {v.median==null?"—":pct(v.median)} · {v.count} obserwacji · {v.benchmark}</p>)}</section>)}<button disabled={busy} onClick={()=>void explain(x.id,"local")}>Analiza lokalna AI</button><button disabled={busy} onClick={()=>{if(window.confirm("Przekazać do Claude ograniczony kontekst analityczny? Zapytanie może generować koszt."))void explain(x.id,"claude")}}>Rozszerzona analiza Claude</button>{x.url&&/^https:\/\//.test(x.url)&&<p><a href={x.url} target="_blank" rel="noreferrer">Źródło wiadomości</a></p>}</article>}</div>)}</div>
+  async function open(x:PreparedNews){choose(x);setDetail(undefined);setBusy(true);try{setDetail(await api("live/explain",{uid:x.id,mode:"context"}))}catch(e){setError(e instanceof Error?e.message:"Brak analizy")}finally{setBusy(false)}}
+  const relevant=items.filter(x=>(x.exposure??0)>0).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
+  const assessed=relevant.filter(x=>x.ai_impact&&!x.stale);
+  const direction=(x:PreparedNews)=>({positive:"Korzystny",negative:"Niekorzystny",mixed:"Mieszany",uncertain:"Nieustalony"}[x.ai_impact?.direction??"uncertain"]??"Nieustalony");
+  const lead=relevant[0];
+  return <div className="focus">{error&&<p role="alert">{error}</p>}
+    {chosen?<><button onClick={()=>{choose(undefined);setDetail(undefined)}}>‹ Wydarzenia</button><article className="card"><small>{chosen.source} · {new Date(chosen.published).toLocaleString("pl-PL")}</small><h2>{chosen.ai_impact?.title??chosen.title}</h2><p>{chosen.ai_impact?.summary??"Analiza AI oczekuje na przetworzenie."}</p><div className="spread"><span>Ekspozycja <b>{pct(chosen.exposure??NaN)}</b></span><span>Istotność AI <b>{chosen.ai_impact?.importance??"—"}/100</b></span></div><meter min={0} max={1} value={chosen.exposure??0}/><p>Kierunek: {direction(chosen)}</p><p>{chosen.ai_impact?.rationale}</p></article><h2>Historyczne reakcje</h2>{busy?<p>Ładowanie…</p>:Object.entries(detail?.context?.historical_data??{}).map(([asset,horizons])=><article className="card" key={asset}><b>{asset}</b>{Object.entries(horizons).map(([h,v])=><p key={h}>{h} sesji · {v.median==null?"—":pct(v.median)} · {v.count} obserwacji</p>)}</article>)}<h2>Scenariusze warunkowe</h2>{chosen.scenarios.map((v,i)=><article className="card" key={i}>{i===0?"A":"B"} · {v}</article>)}{chosen.url&&<a href={chosen.url} target="_blank" rel="noreferrer">Oryginalne źródło</a>}</>:<>
+    <article className="rating"><h2>Monitoring portfela</h2><div><Dial value={assessed.length?Math.max(...assessed.map(x=>x.ai_impact!.importance)):0}/><span><b>{assessed.length?"Najwyższa istotność AI":"Oczekiwanie na ocenę AI"}</b><small>{assessed.length} aktualnych analiz · {relevant.length} powiązanych wydarzeń</small></span></div></article>
+    <div className="spread">{["positive","negative","mixed","uncertain"].map(d=><span key={d}><b>{assessed.filter(x=>x.ai_impact?.direction===d).length}</b><small>{({positive:"Korzystne",negative:"Niekorzystne",mixed:"Mieszane",uncertain:"Nieustalone"} as Record<string,string>)[d]}</small></span>)}</div>
+    {lead&&<article className="card"><small>Najważniejsze wydarzenie</small><LiveStory x={{...lead,title:lead.ai_impact?.title??lead.title}} open={()=>void open(lead)}/><p>{lead.ai_impact?.summary??"Oczekiwanie na analizę AI"}</p><small>Istotność AI: {lead.ai_impact?.importance??"—"}/100 · {direction(lead)}</small></article>}
+    <h2>Wydarzenia powiązane z portfelem</h2>{!relevant.length&&<p>Brak potwierdzonych powiązań z rzeczywistym portfelem.</p>}{relevant.slice(1).map(x=><LiveStory key={x.id} x={{...x,title:x.ai_impact?.title??x.title}} open={()=>void open(x)}/>)}</>}
+  </div>
 }
 function Overview({
   p,
