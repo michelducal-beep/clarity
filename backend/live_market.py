@@ -177,7 +177,16 @@ async def twelve(symbol, mic=None):
     params = {"symbol": symbol, "apikey": providers.config("TWELVE_DATA_API_KEY")}
     if mic:
         params["mic_code"] = mic
-    row = await providers.fetch(TD + "quote", params)
+    try:
+        row = await providers.fetch(TD + "quote", params)
+    except IntegrationUnavailable:
+        # XNAS is the operating MIC; Twelve Data may require a segment MIC.
+        # Retry without a venue filter, then enforce the original identity below.
+        if mic != "XNAS":
+            raise
+        params = dict(params)
+        params.pop("mic_code")
+        row = await providers.fetch(TD + "quote", params)
     if row["symbol"].upper() != symbol:
         raise ValueError()
     venue = str(row.get("mic_code") or EXCHANGES.get(str(row.get("exchange")).upper())).upper()
