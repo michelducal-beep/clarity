@@ -149,13 +149,20 @@ def news_weights(weights, registry, empty):
     if weights or not empty:
         return weights
     result = {}
-    for ticker, weight in (("NVDA", .4), ("AAPL", .35), ("BTC", .25)):
-        matches = [k for k, v in registry.items() if v.get("ticker", "").upper() == ticker
-                   and v.get("currency") == "USD"
-                   and (v.get("kind") == "crypto" if ticker == "BTC" else v.get("mic") == "XNAS")]
-        if len(matches) == 1:
-            result[matches[0]] = weight
-    return result if len(result) == 3 else {}
+    for ticker, name, weight, kind, mic in (
+        ("NVDA", "NVIDIA", .4, "equity", "XNAS"),
+        ("AAPL", "Apple", .35, "equity", "XNAS"),
+        ("BTC", "Bitcoin", .25, "crypto", ""),
+    ):
+        for key in list(registry):
+            if registry[key].get("ticker", "").upper() == ticker:
+                del registry[key]
+        key = "NEWS_SAMPLE:" + ticker
+        registry[key] = dict(id=key, ticker=ticker, name=name, kind=kind,
+                             currency="USD", mic=mic, exchange="NASDAQ" if mic else "",
+                             providers={})
+        result[key] = weight
+    return result
 
 
 async def scheduled(minutes, cap):
@@ -396,7 +403,7 @@ async def archived_news(book: Book = "main"):
     weights = news_weights(weights, registry, not p["holdings"])
     items = await asyncio.to_thread(live_context.recent_items, weights, registry)
     return dict(items=items, basis="sample_weights" if weights and not actual else "current_weights", source="archive", revision=p["revision"],
-                weights=weights, history=await asyncio.to_thread(portfolio_chat.snapshot, weights))
+                weights=weights, history=await asyncio.to_thread(portfolio_chat.snapshot, actual))
 
 
 @router.post("/chat")
