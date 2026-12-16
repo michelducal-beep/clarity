@@ -1324,8 +1324,14 @@ type Headline = {
     { kind: string; evidence: string; fraction?: number }
   >;
 };
+function NewsCover({url,category}:{url?:string;category:string}){
+  const [failed,fail]=useState(false);
+  useEffect(()=>fail(false),[url]);
+  const safe=typeof url==="string"&&/^https:\/\/[a-zA-Z0-9._-]+\/[^\s]+$/.test(url);
+  return safe&&!failed?<span className="visual wide"><img src={url} alt="Ilustracja ze źródła wiadomości" referrerPolicy="no-referrer" onError={()=>fail(true)} style={{width:"100%",height:"100%",objectFit:"cover"}}/></span>:<Artwork index={/crypto/i.test(category)?2:/earn|result/i.test(category)?1:3} wide/>;
+}
 function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
-  const [items,setItems]=useState<(import("./Live").Item & {ai_impact?:{title:string;summary:string;importance:number;direction:string}})[]>([]);
+  const [items,setItems]=useState<(import("./Live").Item & {image_url?:string;ai_impact?:{title:string;summary:string;importance:number;direction:string;rationale?:string}})[]>([]);
   const [error,setError]=useState("");
   const [selected,select]=useState<string>("");
   const [draft,setDraft]=useState("");
@@ -1341,6 +1347,23 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
   const visible=ranked.length?ranked:items.slice(0,10);
   const event=visible.find(x=>x.id===selected);
   async function ask(){if(!draft.trim()||busy)return;setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
+  if(event && !ai)return <div className="focus">
+    <button className="card full" onClick={()=>select("")}>‹ Wszystkie wydarzenia</button>
+    <div className="eventCover">
+      <NewsCover url={event.image_url} category={event.category}/>
+      <small>{event.source} · {new Date(event.published).toLocaleString("pl-PL")}</small>
+      <h1>{event.ai_impact?.title??event.title}</h1>
+    </div>
+    <p>{event.ai_impact?.summary??"Oczekiwanie na ocenę AI."}</p>
+    <div className="eventStats"><span>Powiązane instrumenty<b>{event.symbols.length}</b></span><span>Ekspozycja<b>{pct(event.exposure??NaN)}</b></span><span>Istotność AI<b>{event.ai_impact?.importance??"—"}/100</b></span></div>
+    <details><summary>Jak wyliczono wpływ?</summary><p>Ekspozycja wynika z rozpoznanych powiązań kapitałowych. Istotność AI jest oceną jakościową, nie prognozą ceny.</p><p>{event.ai_impact?.rationale??"Brak uzasadnienia AI."}</p></details>
+    <h2>Kierunek wpływu</h2><p>{({positive:"Korzystny",negative:"Niekorzystny",mixed:"Mieszany",uncertain:"Nieustalony"} as Record<string,string>)[event.ai_impact?.direction??"uncertain"]??"Nieustalony"}</p>
+    <h2>Historyczne reakcje</h2>
+    <Action name="Sprawdź zweryfikowane analogie" run={async()=>{const r:import("./Live").Detail=await api("live/explain",{uid:event.id,mode:"context"});const rows=Object.entries(r.context?.historical_data??{}).flatMap(([asset,h])=>Object.entries(h).filter(([,v])=>v.median!=null&&v.count>0).map(([days,v])=><p key={asset+days}>{asset} · {days} sesji · mediana {pct(v.median!)} · {v.count} obserwacji · względem {v.benchmark}</p>));return rows.length?rows:"Brak zweryfikowanych analogii dla tego kontekstu."}}/>
+    <h2>Scenariusze jakościowe dla portfela</h2><Fork scenarios={event.scenarios}/>
+    <button className="primary" onClick={()=>{pendingQuestion="Omów wiadomość: "+event.title+" — "+(event.ai_impact?.summary??"");go("ai")}}>Omów wydarzenie w Clarity AI</button>
+    {event.url&&<a href={event.url} target="_blank" rel="noreferrer">Oryginalne źródło ↗</a>}
+  </div>;
   return <div className="focus">
     {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · oceny AI po przetworzeniu</small>{error&&<p role="status">{error}</p>}{!ranked.length&&<p className="muted">{items.length?"Ostatnie wiadomości — brak potwierdzonego wysokiego wpływu.":"Archiwum wiadomości jest puste."}</p>}
     {visible.map(x=><div key={x.id}><LiveStory x={{...x,title:x.ai_impact?.title??x.title,importance:x.ai_impact?x.ai_impact.importance/100:x.importance}} open={()=>select(selected===x.id?"":x.id)}/><small>{x.stale?"Archiwalna · ":""}{x.ai_impact?"Ocena AI: "+x.ai_impact.importance+"/100":"Ocena AI niedostępna"}</small>{selected===x.id&&<article className="card scenario"><h2>{x.ai_impact?.title??x.title}</h2><p>{x.ai_impact?.summary??"Brak gotowej oceny AI."}</p><small>Istotność AI {x.ai_impact?.importance??"—"}/100 · Ekspozycja {pct(x.exposure??NaN)}</small><Fork scenarios={x.scenarios}/>{x.url&&<a href={x.url} target="_blank" rel="noreferrer">Źródło ↗</a>}</article>}</div>)}</>}
