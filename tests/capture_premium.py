@@ -20,6 +20,27 @@ with sync_playwright() as p:
    t.goto('http://127.0.0.1:'+str(server.server_port)+'/#'+n)
    t.wait_for_selector('[data-page="'+n+'"]')
    snap(n)
+   if not os.getenv("BASELINE") and n in ("home","event0"):
+    trigger=t.locator(".tileInfo" if n=="home" else ".exFull").first
+    trigger.focus()
+    trigger.press("Enter")
+    dialog=t.locator("dialog.explain[open]")
+    dialog.wait_for()
+    snap("explain" if n=="home" else "exposure")
+    if n=="event0":
+     assert dialog.locator(".linkedAsset").count()==3
+    else:
+     dialog.locator("summary").click()
+     snap("method")
+     assert dialog.locator("details").get_attribute("open") is not None
+    t.keyboard.press("Escape")
+    dialog.wait_for(state="hidden")
+    assert trigger.evaluate("el=>el===document.activeElement")
+    if n=="home":
+     for i in [1,2]:
+      t.locator(".tileInfo").nth(i).click()
+      dialog.locator("header button").click()
+      dialog.wait_for(state="hidden")
    if n=='search':
     t.get_by_label('Ilość jednostek').fill('2');t.get_by_label('Ilość jednostek').evaluate('(node)=>node.scrollIntoView({block:"center"})');snap('transaction')
    if n=='sim':

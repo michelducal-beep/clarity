@@ -1,3 +1,4 @@
+import {Info, Bar, Exposure} from "./Explain";import {useId} from "react";
 import { Scenario, PairChart, type Trial } from "./Scenario";
 import { Glyph } from "./Clarity";
 import { diversity } from "./diversification.js";
@@ -130,22 +131,22 @@ function model(p: Position) {
 }
 const signed = (v: number) => (v > 0 ? "+" : "") + pct(v);
 function Dial({ value }: { value: number }) {
-  return (
+  const id=useId(); return (
     <div className="arc">
-      <svg viewBox="0 0 110 62">
+      <svg aria-hidden="true" viewBox="0 0 110 62"><defs><linearGradient id={id}><stop stopColor="#00aa91"/><stop offset="1" stopColor="#42efc2"/></linearGradient></defs>
         <path
           d="M7 56A48 48 0 0 1 103 56"
           fill="none"
           stroke="#1b344c"
-          strokeWidth="11"
+          strokeWidth="8"
         />
         <path
           d="M7 56A48 48 0 0 1 103 56"
           pathLength="100"
           strokeDasharray={value + " 100"}
           fill="none"
-          stroke="#04e7b0"
-          strokeWidth="11"
+          stroke={"url(#"+id+")"}
+          strokeWidth="8"
         />
       </svg>
       <b>
@@ -469,7 +470,7 @@ function Conversation({
 function Home({ p }: { p: Position }) {
   const [hide, toggle] = useState(false);
   const { r, change, nav, value, div } = model(p);
-  const score = diversity(p.w).score;
+  const {score,coverage} = diversity(p.w);
   const [low, mid, high] = scenarios(r.daily, 63);
   const order = active(p.w).sort((a, b) => p.w[b] - p.w[a]);
   return (
@@ -490,7 +491,7 @@ function Home({ p }: { p: Position }) {
           aria-label="Ukryj lub pokaż wartość"
         >
           {p.modelTotal ? "Pozycje demo" : "Wartość portfela"}
-          <strong>{hide ? "••••••" : usd(value)}</strong>
+          <strong data-long={!hide&&usd(value).length>11}>{hide ? "••••••" : usd(value)}</strong>
           {!hide && (
             <span>
               {[r.daily.at(-1)!, change].map((x, i) => (
@@ -503,29 +504,11 @@ function Home({ p }: { p: Position }) {
         </button>
         {!hide && <Curve data={nav} mini />}
       </article>
-      <div className="three">
-        <button onClick={() => go("analysis")}>
-          Rozproszenie
-          <Dial value={div} />
-          <small>1 − HHI</small>
-        </button>
-        <button onClick={() => go("analysis")}>
-          Dywersyfikacja<strong>{score ?? "—"}</strong>
-          <meter max={100} value={score ?? 0} aria-label="Dywersyfikacja" />/
-          100
-        </button>
-        <button onClick={() => go("sim")}>
-          Symulacja kwartalna
-          <strong style={{ color: mid < 0 ? "#ff8282" : "#00ebaf" }}>
-            {signed(mid)}
-          </strong>
-          <small>
-            Zakres P10–90
-            <br />
-            {Math.round(low * 100)}% do {Math.round(high * 100)}%
-          </small>
-        </button>
-      </div>
+      <div className="three refined">
+ <Info className="tileInfo" id="spread" value={div+"/100 · HHI "+(1/r.effective).toFixed(3)} extra={<p>Przy obecnych wagach koncentracja odpowiada {r.effective.toFixed(2)} równym pozycjom. Największa pozycja to {catalog[order[0]]?.id} ({pct(p.w[order[0]]??0)}).</p>} next={()=>go("analysis")}>Rozproszenie<Dial value={div}/><small>1 − HHI</small></Info>
+ <Info className="tileInfo" id="div" value={score==null?"—":score+"/100"} extra={<p>Rozpoznana część danych w podziale na sektory, regiony i waluty wynosi średnio {pct(coverage)}.</p>} next={()=>go("analysis")}>Dywersyfikacja<strong>{score??"—"}</strong><Bar value={score}/><small>na 100</small></Info>
+ <Info className="tileInfo" id="quarter" value={signed(mid)+" · 3M"} next={()=>go("sim")} extra={<p>P10　{signed(low)}　 ·　 P90　{signed(high)}</p>}>Symulacja kwartalna<strong style={{color:mid<0?"#ff8b89":mid>0?"#23e1b5":"inherit"}}>{signed(mid)}</strong><small>Zakres modelowy<br/>{Math.round(low*100)}% do {Math.round(high*100)}%</small></Info>
+ </div>
       <h2>
         <button onClick={() => go("events")}>
           Kluczowe wydarzenia dla Twojego portfela <span>›</span>
@@ -598,7 +581,7 @@ function Overview({
       </div>
       {analysis ? (
         <article className="rating">
-          <h2>Clarity Diversification Score</h2>
+          <h2>Clarity Diversification Score <Info id="div" value={String(data.score??"—")}/></h2>
           <div>
             {data.score === null ? "—" : <Dial value={data.score} />}
             <span>
@@ -607,7 +590,7 @@ function Overview({
                 <span>
                   Największa waga · {Math.round(Math.max(...p.w) * 100)}%
                 </span>
-                <span>Pokrycie · {pct(data.coverage)}</span>
+                <span>Pokrycie · {pct(data.coverage)} <Info id="coverage" value={pct(data.coverage)}/></span>
               </span>
             </span>
           </div>
@@ -616,7 +599,7 @@ function Overview({
         <>
           <div className="total">
             {p.modelTotal ? "Pozycje demo" : "Wartość portfela"}
-            <small>β {beta(r.daily).toFixed(2)}</small>
+            <small><Info id="beta" value={beta(r.daily).toFixed(2)}>β {beta(r.daily).toFixed(2)} ⓘ</Info></small>
             <strong>{usd(value)}</strong>
             <b style={{ color: change < 0 ? "#ff7777" : "#00ebaf" }}>
               {signed(change)} (3M)
@@ -1003,7 +986,7 @@ function Analyze({ p }: { p: Position }) {
   return (
     <>
       <div className="card">
-        <small>Efektywna liczba pozycji · 1 / HHI</small>
+        <small>Efektywna liczba pozycji · 1 / HHI <Info id="effective" value={r.effective.toFixed(2)}/></small>
         <h1>{r.effective.toFixed(2)}</h1>Miara koncentracji kapitału pomija
         korelacje i wspólne składniki funduszy.
       </div>
@@ -1016,7 +999,7 @@ function Analyze({ p }: { p: Position }) {
           <b>{(100 * r.parts[i]).toFixed(2)} pp</b>
         </p>
       ))}
-      <p>Beta względem SPY · {beta(r.daily).toFixed(2)}</p>
+      <p>Beta względem SPY · {beta(r.daily).toFixed(2)} <Info id="beta" value={beta(r.daily).toFixed(2)}/></p>
       <small>
         Wrażliwość na syntetyczny czynnik rynku USA. Wartość 1 oznacza
         jednostkową ekspozycję w badanej próbie.
@@ -1189,7 +1172,7 @@ function Feed({ p, limit = 3 }: Props & { limit?: number }) {
           <Artwork index={i} />
           <span>
             <b>{e.title}</b>
-            <small>Ekspozycja · {pct(exposure(p, e).share)}</small>
+            <Exposure share={exposure(p,e).share} count={active(p.w).filter(k=>exposure(p,e).links[k]).length}/>
             <small>
               {e.time} ·{" "}
               {active(p.w).filter((k) => exposure(p, e).links[k]).length} z{" "}
@@ -1229,18 +1212,18 @@ function EventView({ p, index }: Props & { index: number }) {
             {active(p.w).length}
           </b>
         </span>
+        <span><Exposure share={r.share} count={active(p.w).filter(k=>r.links[k]).length} total={active(p.w).length}>
+ {active(p.w).filter(k=>r.links[k]).map(k=><div className="linkedAsset" key={k}><Mark id={catalog[k].id}/><span>{catalog[k].name} · {catalog[k].id}<small>{r.links[k]===1?"Bezpośrednio · aktywo wskazane w wydarzeniu":"Pośrednio · powiązanie w modelu demo"}</small></span>{pct(p.w[k])}</div>)}<p>Kierunek zależy od scenariusza.</p></Exposure></span>
         <span>
-          Ekspozycja<b>{pct(r.share)}</b>
-        </span>
-        <span>
-          Znaczenie<b>{r.score}/100</b>
+          Znaczenie<b><Info id="importance" value={r.score+"/100"}>{r.score}/100 ⓘ</Info></b>
         </span>
       </div>
+
       <details>
         <summary>Jak wyliczono wpływ?</summary>
         <ImpactMap links={r.links} w={p.w} score={r.score} />
       </details>
-      <h2>Historyczne reakcje portfela</h2>
+      <h2>Historyczne reakcje portfela <Info id="history"/></h2>
       <small>
         Brak zweryfikowanej serii reakcji portfela. Analogie dotyczą instrumentu
         względem benchmarku.
@@ -1805,8 +1788,8 @@ function DemoApp() {
         <Analyze p={p} />
       </>,
     ],
-    risk: ["Ryzyko", <><Atlas w={p.w} initial={4}/><Shortcut title="Test odporności portfela" note="Scenariusze stresowe" open={()=>go("stress")}/></>],
-    correlations: ["Korelacje", <><Atlas w={p.w} initial={5}/><Shortcut title="Pełna analiza" note="Modele ryzyka, skład i dane historyczne" open={()=>go("metrics")}/></>],
+    risk: ["Ryzyko", <><Atlas w={p.w} initial={4}/><Info id="risk">Wkład w ryzyko ⓘ</Info> <Info id="vol">Zmienność ⓘ</Info><Shortcut title="Test odporności portfela" note="Scenariusze stresowe" open={()=>go("stress")}/></>],
+    correlations: ["Korelacje", <><Atlas w={p.w} initial={5}/><Info id="corr">Korelacja ⓘ</Info><Shortcut title="Pełna analiza" note="Modele ryzyka, skład i dane historyczne" open={()=>go("metrics")}/></>],
     metrics: [
       "Analiza",
       <>
@@ -2030,3 +2013,5 @@ import "./precision.css";
 import "./surface.css";
 
 import "./polish.css";
+
+import "./explain.css";

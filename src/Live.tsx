@@ -1,3 +1,4 @@
+import {Info,Bar,liveKeys} from "./Explain";
 import { Action, Mark, Story, Bars, Pairs, identity, media } from "./Identity";
 import { ImpactPanel } from "./ImpactPanel";
 import {
@@ -180,6 +181,7 @@ export type Report = {
   proposed?: Record<string, number>;
 };
 export type Item = {
+  evidence?:Record<string,{evidence?:string;depth?:number}>;
   importance?: number | null;
   category: string;
   id: string;
@@ -421,7 +423,7 @@ function Gauge({
 }) {
   return (
     <article>
-      <b>Clarity Diversification Score</b>
+      <b>Clarity Diversification Score <Info id="live" value={score(value)}/></b>
       <div className={metrics ? "factorGauge" : ""}>
         <svg
           viewBox="0 0 220 119"
@@ -550,9 +552,9 @@ function Analytics({ report: r }: { report: Report }) {
           </p>
         ))}
       </details>
-      {metrics.map(([k, f]) => (
+      {metrics.map(([k, f],i) => (
         <p className="row" key={k}>
-          {k}
+          <Info id={liveKeys[i]} value={f(m)}>{k} ⓘ</Info>
           <b>
             {f(m)}
             {after && " → " + f(after)}
@@ -1274,7 +1276,7 @@ export function Live({
                 <article className="snapshot">
                   <button onClick={() => navigate(0)}>
                     Wartość portfela
-                    <strong className="wealth">{money(book.total_usd)}</strong>
+                    <strong className="wealth" data-long={money(book.total_usd).length>11}>{money(book.total_usd)}</strong>
                     <small className="returns">
                       <span
                         className={(daily ?? 0) < 0 ? "adverse" : "favorable"}
@@ -1292,44 +1294,13 @@ export function Live({
                   </button>
                   {book.nav.length > 1 && <Curve data={book.nav} mini />}
                 </article>
-                <div className="tiles">
-                  <button onClick={() => navigate(2)}>
-                    Ocena portfela
-                    <svg viewBox="0 0 100 59">
-                      <path
-                        d="M7 51A43 43 0 0 1 93 51"
-                        fill="none"
-                        stroke="#214057"
-                        strokeWidth="9"
-                      />
-                      <text
-                        x="50"
-                        y="46"
-                        fontSize="16"
-                        fill="white"
-                        textAnchor="middle"
-                      >
-                        — /100
-                      </text>
-                    </svg>
-                    <span>Brak oceny</span>
-                  </button>
-                  <button onClick={() => navigate(2)}>
-                    Dywersyfikacja
-                    <strong>{div == null ? "—" : +div.toFixed(1)}</strong>
-                    <meter
-                      value={div ?? 0}
-                      max="100"
-                      aria-label="Dywersyfikacja na 100"
-                    />
-                  </button>
-                  <button onClick={() => navigate(10)}>
-                    Perspektywa kwartalna<strong>—</strong>
-                    <span>Brak prognozy</span>
-                  </button>
-                </div>
+                <div className="tiles refined">
+ <Info className="tileInfo" id="rating" value="—" next={()=>navigate(2)}>Ocena portfela<strong>—</strong><small>Brak oceny</small></Info>
+ <Info className="tileInfo" id="live" value={div==null?"—":score(div)+"/100"} next={()=>navigate(2)}>Dywersyfikacja<strong>{div==null?"—":+div.toFixed(1)}</strong><Bar value={div??null}/><small>{div==null?"Brak danych":"na 100"}</small></Info>
+ <Info className="tileInfo" id="outlook" value="—" next={()=>navigate(10)}>Perspektywa kwartalna<strong>—</strong><small>Brak prognozy</small></Info>
+ </div>
                 <small className="tension">
-                  Napięcie rynku ·{" "}
+                  Napięcie rynku <Info id="stress" value={score(summary?.metrics?.stress_score??null)}/> ·{" "}
                   {score(summary?.metrics?.stress_score ?? null)} / 100{" "}
                   {summary && " · " + summary.as_of}
                 </small>
@@ -1339,7 +1310,7 @@ export function Live({
                   .sort((a, b) => (b.exposure ?? 0) - (a.exposure ?? 0))
                   .slice(0, 2)
                   .map((x) => (
-                    <Story key={x.id} x={x} open={() => navigate(3, x.id)} />
+                    <Story holdings={book.holdings} key={x.id} x={x} open={() => navigate(3, x.id)} />
                   ))}
                 {archiveError ? (
                   <small>Nie udało się odczytać archiwum.</small>
@@ -2451,7 +2422,7 @@ export function Live({
                           {x.stale && "· Archiwum"}
                         </small>
                         {!focused ? (
-                          <Story x={x} open={() => navigate(3, x.id)} />
+                          <Story holdings={book.holdings} x={x} open={() => navigate(3, x.id)} />
                         ) : (
                           <h2>Szczegóły i źródła</h2>
                         )}

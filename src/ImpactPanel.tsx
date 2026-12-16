@@ -1,3 +1,4 @@
+import {Exposure,Info} from "./Explain";import {matched,Mark} from "./Identity";
 import { useEffect, useState } from "react";
 import { api } from "./services.js";
 import type { Item, Detail, Book } from "./Live";
@@ -102,11 +103,7 @@ export function ImpactPanel({
       active = false;
     };
   }, [x.id]);
-  const linked = book.holdings.filter(
-    (h) =>
-      x.symbols.includes(h.asset_id) ||
-      (!!h.ticker && x.symbols.includes(h.ticker)),
-  ).length;
+  const positions=matched(x,book.holdings),linked=positions.length;
   return (
     <section className="impactTop">
       <div className="panorama">{media(x.title, x.symbols)}</div>
@@ -119,13 +116,13 @@ export function ImpactPanel({
           minute: "2-digit",
         })}{" "}
         {x.stale && "· Archiwum"}
-        <em>{rank(x)} istotność</em>
+        <em><Info id="importance" value={rank(x)}>{rank(x)} istotność ⓘ</Info></em>
       </div>
       <h2>{x.title}</h2>
       <p>
         {linked
           ? "W portfelu powiązane z wydarzeniem są pozycje: " +
-            x.symbols.slice(0, 4).join(", ") +
+            positions.slice(0,4).map(h=>h.ticker||h.asset_id).join(", ") +
             "."
           : "Sprawdź pośredni wpływ na skład portfela."}
       </p>
@@ -136,17 +133,14 @@ export function ImpactPanel({
             {linked} z {book.holdings.length}
           </b>
         </div>
-        <div>
-          Ekspozycja
-          <b>
-            {x.exposure == null ? "—" : +(100 * x.exposure).toFixed(2) + "%"}
-          </b>
-        </div>
+        <div><Exposure share={x.exposure} count={linked} total={book.holdings.length}>
+ {positions.map(h=>{const link=x.evidence?.[h.asset_id],w=book.weights[h.asset_id];return <div className="linkedAsset" key={h.asset_id}><Mark id={h.asset_id}/><span>{h.name} · {h.ticker||h.asset_id}<small>{link?.evidence?"Bezpośrednio · dopasowanie do wiadomości":link?"Pośrednio · przez sieć powiązań":"Typ powiązania niedostępny"}</small></span>{w==null?"—":w.toLocaleString("pl",{style:"percent",maximumFractionDigits:2})}</div>})}<p>Kierunek nieustalony.</p></Exposure></div>
         <div title="Brak wiarygodnej estymacji">
           Potencjalny zakres<b>—</b>
         </div>
       </div>
-      <h3>Historyczne reakcje aktywów</h3>
+      
+ <h3>Historyczne reakcje aktywów <Info id="history"/></h3>
       {busy ? (
         <div className="band empty">Sprawdzam historię…</div>
       ) : (

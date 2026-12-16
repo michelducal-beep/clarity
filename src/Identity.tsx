@@ -1,3 +1,4 @@
+import {Exposure} from "./Explain";import type {Book as PortfolioBook} from "./Live";
 import type { Item } from "./Live";
 export const marks = [
   {
@@ -256,17 +257,15 @@ export function media(title: string, symbols: string[] = []) {
     </span>
   );
 }
-export function Story({ x, open }: { x: Item; open: () => void }) {
+export function matched(x:Item,holdings:PortfolioBook["holdings"]){return holdings.filter(h=>x.symbols.includes(h.asset_id)||!!h.ticker&&x.symbols.includes(h.ticker))}
+export function Story({ x, open, holdings }: {holdings?:PortfolioBook["holdings"]; x: Item; open: () => void }) {
   return (
     <button className="story" onClick={open}>
       {media(x.title, x.symbols)}
       <span>
         <b>{x.title}</b>
-        <small>
-          {x.stale ? "Archiwum · " : ""}
-          {x.symbols.length} powiązań · Ekspozycja{" "}
-          {x.exposure == null ? "—" : +(100 * x.exposure).toFixed(1) + "%"}
-        </small>
+        <Exposure share={x.exposure} count={matched(x,holdings??[]).length}/>
+        <small>{x.stale?"Archiwum · ":""}{holdings?matched(x,holdings).length+" z "+holdings.length+" pozycji":x.symbols.length+" powiązań"}</small>
         <small>
           {x.scenarios.length >= 2
             ? "↕ Scenariusze warunkowe"

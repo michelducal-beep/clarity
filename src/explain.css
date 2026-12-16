@@ -1,0 +1,355 @@
+main :is(.surface, .live) :is(.compact, .snapshot, .refined button.tileInfo) {
+  background: linear-gradient(155deg, #132b40 0%, #091c2c 54%, #061420);
+  border: 1px solid #20384b;
+  box-shadow:
+    inset 0 1px #ffffff08,
+    0 5px 12px #0001;
+  font-variant-numeric: tabular-nums;
+}
+main :is(.surface, .live) :is(.compact, .snapshot) button strong {
+  font-size: clamp(24px, 8vw, 34px);
+  line-height: 1.18;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+main :is(.surface, .live) :is(.compact, .snapshot) button {
+  min-width: 0;
+}
+main :is(.surface, .live) :is(.compact, .snapshot) button span {
+  font-weight: 500;
+}
+main .surface .focus h2,
+main .surface .focus h2 button {
+  font-weight: 600;
+  font-size: clamp(14px, 4.36vw, 19px);
+}
+main :is(.surface, .live) .refined button.tileInfo {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  font-size: clamp(10px, 3.13vw, 14px);
+  font-weight: 500;
+  min-height: 124px;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  padding: 12px 3px;
+  text-align: center;
+  min-width: 0;
+}
+main .refined button.tileInfo strong,
+main .surface .refined button.tileInfo strong {
+  font-size: clamp(18px, 6vw, 27px);
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  line-height: 1.12;
+}
+main .refined button.tileInfo small {
+  font-size: clamp(10px, 2.85vw, 12px);
+  color: #c1d3e6;
+  font-weight: 400;
+  line-height: 1.38;
+}
+main .refined .arc b {
+  font-size: clamp(17px, 5.1vw, 24px);
+  font-weight: 600;
+  bottom: 0;
+}
+main .refined .arc b small {
+  margin-left: 1px;
+}
+main .arc path:last-child {
+  filter: none;
+}
+body .metricTrack {
+  display: flex;
+  width: 81%;
+  gap: 3px;
+  height: 9px;
+}
+body .metricTrack > i {
+  flex: 1;
+  background: #213a50;
+  border-radius: 2.5px;
+  overflow: hidden;
+}
+body .metricTrack > i > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#3fe7c2, #03b59c);
+}
+body .metricTrack.blue {
+  height: 5px;
+  width: 100%;
+  gap: 2px;
+}
+body .metricTrack.blue > i > i {
+  background: linear-gradient(#51bcff, #137feb);
+}
+body .exBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 4px 0;
+}
+body .exBar > .metricTrack {
+  flex: 1;
+  min-width: 40px;
+}
+body .story .exBar > span:first-child,
+body .story .exBar > span:first-child b {
+  display: inline;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #c6daed;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+body .story .exBar > span:first-child b {
+  color: #7ac8ff;
+}
+main button.exFull {
+  margin: 8px 0;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px;
+  min-height: 44px;
+  background: #0a1e31;
+  border-radius: 12px;
+  font-size: 12px;
+  color: #cfebff;
+  font-weight: 500;
+}
+.exFull .exBar {
+  flex: 1;
+}
+main button.learn,
+main .surface h2 button.learn,
+main .surface .focus h2 button.learn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  min-width: 30px;
+  width: auto;
+  font: inherit;
+  color: #94d4ff;
+  background: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+}
+body:has(dialog.explain[open]) {
+  overflow: hidden;
+}
+dialog.explain {
+  color: #f1f7ff;
+  border: 1px solid #28465e;
+  width: min(100%, 460px);
+  max-width: 100%;
+  padding: 0;
+  max-height: 86dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto auto 0;
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(155deg, #102a42, #041423 70%);
+  box-shadow: 0 12px 60px #0007;
+  font-size: 15px;
+}
+dialog.explain:not([open]) {
+  display: none;
+}
+dialog.explain::backdrop {
+  background: #000d1cb8;
+  backdrop-filter: blur(4px);
+}
+dialog.explain section {
+  padding: 0 21px calc(22px + env(safe-area-inset-bottom));
+}
+dialog.explain header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0 9px;
+  position: relative;
+  touch-action: none;
+}
+dialog.explain header:before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 45%;
+  width: 10%;
+  height: 4px;
+  border-radius: 4px;
+  background: #65839d;
+}
+dialog.explain h2 {
+  font-size: 21px;
+  font-weight: 600;
+  margin: 0;
+}
+dialog.explain header button {
+  font-size: 26px;
+  font-weight: 400;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff09;
+  color: #bcdbef;
+  padding: 0;
+}
+dialog.explain strong {
+  font-size: 22px;
+  color: #75caff;
+  font-weight: 600;
+}
+dialog.explain p {
+  font-size: 15px;
+  color: #c4d6e8;
+  line-height: 1.48;
+  margin: 9px 0 15px;
+}
+dialog.explain :is(h3, summary) {
+  font-size: 16px;
+  margin: 0;
+  font-weight: 600;
+}
+dialog.explain summary {
+  padding: 15px 0;
+  border-top: 1px solid #23405a;
+  color: #76caff;
+  cursor: pointer;
+}
+dialog.explain .moreInfo {
+  width: 100%;
+  padding: 13px;
+  border-radius: 13px;
+  background: linear-gradient(#138ef5, #065ec6);
+  font-weight: 600;
+  color: white;
+}
+.linkedAsset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  border-top: 1px solid #284359;
+  padding: 10px 0;
+}
+.linkedAsset > span:nth-child(2) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.linkedAsset small {
+  display: block;
+  color: #abc4db;
+  font-size: 12px;
+}
+@media (min-width: 650px) {
+  dialog.explain {
+    margin: auto;
+    border-radius: 22px;
+  }
+  dialog.explain header:before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.explain[open] {
+    animation: sheetEnter 0.2s ease-out;
+  }
+  .metricTrack i i {
+    transition: width 0.24s;
+  }
+  .tileInfo:active,
+  .exFull:active {
+    transform: scale(0.985);
+  }
+}
+@keyframes sheetEnter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@media (max-width: 360px) {
+  body .story .exBar {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  main .exFull .exBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  main .exFull .metricTrack {
+    flex: none;
+  }
+}
+main :is(.surface, .live) button.exFull {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px;
+  min-width: 0;
+  background: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  justify-items: start;
+  line-height: 1.2;
+}
+main :is(.surface, .live) button.exFull b {
+  font-size: 16px;
+  margin: 0;
+  color: #a6dcff;
+}
+main :is(.surface, .live) button.exFull .metricTrack {
+  width: 93%;
+  height: 5px;
+}
+main .surface .story .exBar .metricTrack {
+  display: flex;
+  height: 5px;
+}
+main .surface .refined .tileInfo:focus-visible,
+main button.learn:focus-visible,
+main button.exFull:focus-visible {
+  outline: 2px solid #58caff;
+  outline-offset: 2px;
+}
+dialog.explain header button {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+main
+  :is(.surface, .live)
+  :is(.compact, .snapshot):has([data-long="true"])
+  button {
+  width: 100%;
+  flex: 1;
+}
+main
+  :is(.surface, .live)
+  :is(.compact, .snapshot)
+  button
+  strong[data-long="true"] {
+  font-size: clamp(17px, 5vw, 25px);
+}
+main .surface .scenario .delta button.learn {
+  min-height: 24px;
+  color: inherit;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: left;
+}
+main .surface .refined button.tileInfo {
+  cursor: pointer;
+}

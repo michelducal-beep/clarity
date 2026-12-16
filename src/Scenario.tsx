@@ -1,3 +1,4 @@
+import {Info} from "./Explain";
 import { useState, useMemo, useRef } from "react";
 import { Mark, registry } from "./Identity";
 import { Spark, usd, Compare, RiskCheck, type Position } from "./Market";
@@ -476,7 +477,7 @@ export function Scenario({
                 <div>
                   {changes.map(([n, v, sign], i) => (
                     <div key={n} className="delta">
-                      <span>{n}</span>
+                      <span>{i<3?<Info id={(["div","hhi","vol"] as const)[i]} value={"Zmiana "+delta(v)+(i?" pp":" pkt")}>{n} ⓘ</Info>:n}</span>
                       <b
                         style={{
                           color:
@@ -521,11 +522,11 @@ export function Scenario({
           <details onToggle={(e) => expand(e.currentTarget.open)}>
             <summary>Ryzyko i korelacje</summary>
             <p>
-              Korelacja {id} z portfelem · {corr(a.risk.daily).toFixed(2)} →{" "}
+              <Info id="corr" value={corr(b.risk.daily).toFixed(2)}>Korelacja ⓘ</Info> {id} z portfelem · {corr(a.risk.daily).toFixed(2)} →{" "}
               {corr(b.risk.daily).toFixed(2)}
             </p>
             <p>
-              Wkład {id} w zmienność · {pc(a.risk.parts[index])} →{" "}
+              <Info id="risk" value={pc(b.risk.parts[index])}>Wkład ⓘ</Info> {id} w zmienność · {pc(a.risk.parts[index])} →{" "}
               {pc(b.risk.parts[index])}
             </p>
             <small>
