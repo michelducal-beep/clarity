@@ -463,3 +463,32 @@ def test_local_chat_contract(client, monkeypatch):
     assert client.post("/live/chat", json=body).json()["answer"] is None
     monkeypatch.delenv("OLLAMA_MODEL")
     assert client.post("/live/chat", json=body).json()["status"] == "provider_unavailable"
+
+
+def test_eod_fallback_is_not_live(client, monkeypatch):
+    monkeypatch.setenv("EODHD_API_KEY", "fixture")
+    fixed = dt.datetime(2026, 12, 16, 15, tzinfo=dt.timezone.utc)
+    monkeypatch.setattr(m, "now", lambda: fixed)
+
+    async def gateway(url, params, *args):
+        if url.endswith("/quote"):
+            raise m.IntegrationUnavailable("HTTP 429")
+        assert url.endswith("/NVDA.US")
+        assert params["to"] == "2026-12-15"
+        return [
+            {"date": "2026-12-16", "close": 999},
+            {"date": "2026-12-14", "close": 123.62, "adjusted_close": 120},
+            {"date": "2026-12-15", "close": 125, "adjusted_close": 121},
+        ]
+
+    monkeypatch.setattr(m.providers, "fetch", gateway)
+    result = client.get("/live/quote?asset_id=NVDA").json()
+    assert result["price_usd"] == 125
+    assert result["source"] == "EODHD"
+    assert result["session"] == "2026-12-15"
+    assert result["status"] == "stale"
+    assert result["method"] == "previous-session-close-v1"
+    assert client.post("/live/trades", json=purchase()).status_code == 200
+    book = client.post("/live/refresh").json()
+    assert book["total_usd"] == 250
+    assert book["status"] == "stale"
