@@ -1324,197 +1324,27 @@ type Headline = {
     { kind: string; evidence: string; fraction?: number }
   >;
 };
-function News({
-  p,
-  alerts = false,
-  ai = false,
-}: Props & { ai?: boolean; alerts?: boolean }) {
-  const [article, write] = useState("");
-  const [published, setPublished] = useState<string>();
-  const [items, show] = useState<Headline[]>([]);
-  return (
-    <>
-      {!ai && (
-        <>
-          {" "}
-          <Feed p={p} />
-          <h2>
-            {alerts
-              ? "Archiwum · powiązane wiadomości"
-              : "Wiadomości zewnętrzne"}
-          </h2>
-          {(alerts
-            ? ["notifications"]
-            : ["feed", "ecb", "news/source/fed", "news/source/sec"]
-          ).map((source) => (
-            <Action
-              key={source}
-              name={
-                source === "notifications"
-                  ? "Pokaż powiadomienia z serwera"
-                  : "Pobierz wiadomości · " +
-                    (source === "feed"
-                      ? "Marketaux"
-                      : source.split("/").pop()?.toUpperCase())
-              }
-              run={async () => {
-                show([]);
-                const x = await api(source, { weights: p.w });
-                show(x);
-                window.dispatchEvent(
-                  new CustomEvent("clarity-update", { detail: x }),
-                );
-                return x.length ? "" : "Brak wiadomości";
-              }}
-            />
-          ))}
-          {!!items.length && (
-            <p className="muted">
-              Znaczenie uwzględnia wagi pozycji. Dla połączeń pośrednich
-              stosujemy połowę wagi i znany udział w funduszu. Brak prognozy
-              kierunku.
-            </p>
-          )}
-          {items.map((a, i) => (
-            <article key={a.id || i} className="card scenario">
-              <small>
-                {a.source} · {new Date(a.published).toLocaleString("pl")}
-              </small>
-              <h2>{a.title}</h2>
-              <small>
-                {a.category} ·{" "}
-                {a.quality === "official"
-                  ? "kanał urzędowy"
-                  : "źródło do weryfikacji"}
-                {a.group &&
-                items.filter((item) => item.group === a.group).length > 1
-                  ? " · podobne nagłówki " +
-                    items.filter((item) => item.group === a.group).length
-                  : ""}
-              </small>
-              {a.scenarios && (
-                <details>
-                  <summary>Scenariusze warunkowe</summary>
-                  <Fork scenarios={a.scenarios} />
-                  <small>
-                    Reakcja i pewność nieoszacowane. Scenariusze według
-                    kategorii.
-                  </small>
-                </details>
-              )}
-              {a.id && Object.keys(a.evidence).length > 0 && (
-                <Action
-                  name="Porównaj z archiwum badań"
-                  run={async () => {
-                    const rows: Record<
-                      string,
-                      { count: number; median?: number; benchmark?: string }
-                    > = await api("news/history/" + a.id);
-                    return (
-                      Object.entries(rows)
-                        .map(
-                          ([id, r]) =>
-                            id +
-                            " · " +
-                            r.count +
-                            " analogii · " +
-                            (r.median == null
-                              ? "za mało danych"
-                              : "mediana ponad " +
-                                r.benchmark +
-                                " · 5 sesji · " +
-                                pct(r.median)),
-                        )
-                        .join("\n") || "Brak analogii"
-                    );
-                  }}
-                />
-              )}
-              {Object.keys(a.evidence).length ? (
-                <>
-                  <p>
-                    Powiązane pozycje · {pct(a.share)} · {a.score}/100
-                  </p>
-                  {Object.entries(a.evidence).map(([id, e]) => (
-                    <p key={id}>
-                      {id} · {e.kind === "direct" ? "wzmianka" : e.evidence}
-                      {e.fraction != null ? " · udział " + pct(e.fraction) : ""}
-                    </p>
-                  ))}
-                </>
-              ) : (
-                <p>Brak potwierdzonych powiązań</p>
-              )}
-              {/^https:\/\//i.test(a.url) && (
-                <a target="_blank" rel="noopener noreferrer" href={a.url}>
-                  Źródło ↗
-                </a>
-              )}
-              <button
-                className="full"
-                onClick={() => {
-                  setPublished(a.published);
-                  write(a.title);
-                  document.querySelector("textarea")?.focus();
-                }}
-              >
-                Przenieś do analizy lokalnej ↓
-              </button>
-            </article>
-          ))}
-          <Action
-            name="Stopa efektywna Fed · FRED"
-            run={async () => {
-              const x = await api("fred");
-              return x.date + " · DFF " + x.percent + "%";
-            }}
-          />
-        </>
-      )}
-      <label>
-        Tekst do analizy
-        <textarea
-          maxLength={16000}
-          placeholder="Wklej treść lub wybierz nagłówek"
-          value={article}
-          onChange={(e) => {
-            setPublished(undefined);
-            write(e.target.value);
-          }}
-        />
-      </label>
-      <Action
-        key={article + published}
-        name="Przeanalizuj tekst"
-        run={async () => {
-          if (!article.trim()) return "Wprowadź tekst";
-          const response = await api("news/extract", {
-            text: article,
-            as_of: published,
-          });
-          const x = response.result;
-          return (
-            "Niezweryfikowany wynik AI · " +
-            response.prompt +
-            " · fragmenty kontekstu " +
-            response.context_count +
-            " · " +
-            response.elapsed_ms +
-            " ms" +
-            (response.cached ? " · z pamięci" : "") +
-            "\n" +
-            x.summary +
-            "\n" +
-            x.event_type +
-            " · " +
-            (x.mentioned_assets.join(", ") || "brak aktywów") +
-            "\n" +
-            x.evidence
-          );
-        }}
-      />
-    </>
-  );
+function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
+  const [items,setItems]=useState<(import("./Live").Item & {ai_impact?:{title:string;summary:string;importance:number;direction:string}})[]>([]);
+  const [error,setError]=useState("");
+  const [selected,select]=useState<string>("");
+  const [draft,setDraft]=useState("");
+  const [answer,setAnswer]=useState("");
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let alive=true;
+    async function load(){try{const r=await api("live/news");if(alive){setItems(r.items??[]);setError("")}}catch{if(alive)setError("Oczekiwanie na połączenie z serwerem wiadomości.")}}
+    if(!ai){void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}}
+    return()=>{alive=false};
+  },[ai]);
+  const ranked=items.filter(x=>!x.stale&&(x.exposure??0)>0&&(x.ai_impact?.importance??0)>=60).sort((a,b)=>b.ai_impact!.importance-a.ai_impact!.importance);
+  const event=ranked.find(x=>x.id===selected);
+  async function ask(){if(!draft.trim()||busy)return;setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
+  return <div className="focus">
+    {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · istotność AI od 60/100</small>{error&&<p role="status">{error}</p>}{!ranked.length&&<p className="muted">Brak aktualnych wiadomości o wysokiej istotności z gotową oceną AI.</p>}
+    {ranked.map(x=><div key={x.id}><LiveStory x={{...x,title:x.ai_impact!.title,importance:x.ai_impact!.importance/100}} open={()=>select(selected===x.id?"":x.id)}/>{selected===x.id&&<article className="card scenario"><h2>{x.ai_impact!.title}</h2><p>{x.ai_impact!.summary}</p><small>Istotność AI {x.ai_impact!.importance}/100 · Ekspozycja {pct(x.exposure??NaN)}</small><Fork scenarios={x.scenarios}/>{x.url&&<a href={x.url} target="_blank" rel="noreferrer">Źródło ↗</a>}</article>}</div>)}</>}
+    <article className="card"><h2>✦ Clarity AI</h2><p className="muted">{event?"Kontekst: "+event.ai_impact!.title:"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article>
+  </div>
 }
 function ImportData() {
   const [path, choose] = useState("graph");
