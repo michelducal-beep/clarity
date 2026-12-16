@@ -1293,16 +1293,22 @@ export function Live({
                   {book.nav.length > 1 && <Curve data={book.nav} mini />}
                 </article>
                 <div className="tiles refined">
- <Info className="tileInfo" id="rating" value="—" next={()=>navigate(2)}>Ocena portfela<strong>—</strong><small>Brak oceny</small></Info>
- <Info className="tileInfo" id="live" value={div==null?"—":score(div)+"/100"} next={()=>navigate(2)}>Dywersyfikacja<strong>{div==null?"—":+div.toFixed(1)}</strong><Bar value={div??null}/><small>{div==null?"Brak danych":"na 100"}</small></Info>
- <Info className="tileInfo" id="outlook" value="—" next={()=>navigate(10)}>Perspektywa kwartalna<strong>—</strong><small>Brak prognozy</small></Info>
- </div>
+                  <button className="tileInfo" onClick={()=>navigate(2)}>Rozproszenie
+                    <svg viewBox="0 0 100 58" role="img" aria-label="Rozproszenie kapitału">
+                      <path d="M8 50 A42 42 0 0 1 92 50" fill="none" stroke="#1b334d" strokeWidth="8"/>
+                      <path d="M8 50 A42 42 0 0 1 92 50" fill="none" stroke="#06dfaa" strokeWidth="8" pathLength="100" strokeDasharray={(funded ? Math.max(0,100*(1-Object.values(book.weights).reduce((sum,w)=>sum+w*w,0))) : 0)+" 100"}/>
+                      <text x="50" y="46" textAnchor="middle" fill="currentColor" fontSize="18">{funded ? Math.round(100*(1-Object.values(book.weights).reduce((sum,w)=>sum+w*w,0))) : "—"}</text>
+                    </svg><small>1 − HHI</small>
+                  </button>
+                  <button className="tileInfo" onClick={()=>navigate(2)}>Dywersyfikacja<strong>{div==null?"—":+div.toFixed(1)}</strong><Bar value={div??null}/><small>na 100</small></button>
+                  <button className="tileInfo" onClick={()=>navigate(10)}>Symulacja kwartalna<strong>—</strong><small>Brak zweryfikowanej prognozy</small></button>
+                </div>
                 <small className="tension">
                   Napięcie rynku <Info id="stress" value={score(summary?.metrics?.stress_score??null)}/> ·{" "}
                   {score(summary?.metrics?.stress_score ?? null)} / 100{" "}
                   {summary && " · " + summary.as_of}
                 </small>
-                <h2>Kluczowe wydarzenia dla Twojego portfela</h2>
+                <h2><button onClick={()=>navigate(3)}>Kluczowe wydarzenia dla Twojego portfela ›</button></h2>
                 {news
                   .filter((x) => x.exposure != null && x.exposure > 0)
                   .sort((a, b) => (b.exposure ?? 0) - (a.exposure ?? 0))
@@ -1330,6 +1336,9 @@ export function Live({
                   }
                   open={() => navigate(book.holdings.length ? 10 : 1)}
                 />
+                <h2>Notowania rynkowe</h2>
+                {book.holdings.map(h=><article key={h.asset_id}><button className="row full" onClick={()=>run(()=>pick(h.asset_id))}><b><Mark id={h.asset_id}/>{h.ticker||h.asset_id}</b>{money(book.quotes[h.asset_id]?.price_usd??null)}</button><QuoteLine q={book.quotes[h.asset_id]}/></article>)}
+                {!book.holdings.length && <Action title="Szukaj aktywów" note="Akcje i kryptowaluty" open={()=>navigate(1)}/>}
               </>
             )}
             {tab === 10 && (
