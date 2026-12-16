@@ -21,3 +21,35 @@ Uruchom npm run build, następnie python tests/reference_ui.py w środowisku tes
 Zestawienie prywatne z dwoma oryginalnymi planszami dostarczono właścicielowi oddzielnie.
 
 Aktualizacja obejmuje również [Future Lab](implementation/future-lab.png) i [Clarity AI](implementation/chat.png). Skrypt kontroluje odczyt wybranego okresu z pasma P10–P90.
+
+
+## Clarity · 16.12.2026 · VISUAL ACCEPTANCE REPORT
+
+Chromium, 320/375/390/430/768/1440 px, sześć tras bez poziomego przewijania. Sprawdzono pytanie o koncentrację, kwotę 10 000 i kontekst Fed. npm run build, npm run check i 24 testy Node w lokalnej kopii frontendu. Test nazw obejmował lokalny indeks src i testów. Uruchom python tests/visual-preview.py po buildzie. Zrzuty przedstawiają standardowy koszyk demo. tests/reference-portfolio.json to osobny zestaw ośmiu pozycji do testów wizualnych, bez podłączenia do sześciopozycyjnego silnika. Brak odbioru iOS, prywatnego konta i pełnej regresji backendu.
+
+Pomiary 390 × 844 (x y szerokość wysokość)
+
+```
+home horizon 16 72 358 110
+home compact 16 192 358 98
+home three 16 300 358 118
+home story row full 16 472 358 73
+home story row full 16 545 358 73
+home mix 16 928 358 284
+home cdock 0 770 390 74
+portfolio mix 16 360 358 174
+portfolio cdock 0 770 390 74
+analysis rating 16 137 358 130
+analysis mix 16 277 358 174
+analysis cdock 0 770 390 74
+impact eventCover 16 72 358 149
+impact story row full 16 830 358 73
+impact story row full 16 903 358 73
+impact story row full 16 976 358 73
+impact cdock 0 770 390 74
+sim rating 16 392 358 130
+sim allocation 16 532 358 197
+sim cdock 0 770 390 74
+ai cdock 0 770 390 74
+OK
+```

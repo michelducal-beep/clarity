@@ -1,0 +1,10 @@
+{
+  "scope": "Visual test only. USD. Never load into live accounts.",
+  "value":142860.24,
+  "weights":{"NVDA":0.25,"AAPL":0.20,"MSFT":0.01,"AMZN":0.12,"MCD":0.10,"BTC":0.10,"ETH":0.08,"CAT":0.14},
+  "sectors":{"Technologia":0.46,"Konsumenckie":0.22,"Krypto":0.18,"Przemysł":0.14},
+  "after":{"Technologia":0.48,"Konsumenckie":0.21,"Krypto":0.17,"Przemysł":0.14},
+  "series":[127100,128420,131000,130350,132610,131800,130020,132300,134200,134900,136700,137200,135100,137500,138200,140300,139600,142860.24],
+  "events":["Decyzja Fed w sprawie stóp procentowych","Wyniki NVIDIA powyżej oczekiwań"],
+  "scenarios":["Łagodniejsza polityka Fed","Utrzymanie restrykcyjnej polityki"]
+}
