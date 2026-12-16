@@ -505,10 +505,10 @@ function Home({ p }: { p: Position }) {
         {!hide && <Curve data={nav} mini />}
       </article>
       <div className="three refined">
- <div style={{minWidth:0,display:"grid",gridTemplateRows:"1fr auto"}}><button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("analysis")} aria-label="Rozproszenie">Rozproszenie<Dial value={div}/><small>1 − HHI</small></button><div style={{display:"flex",justifyContent:"center"}}><Info id="spread" value={div+"/100 · HHI "+(1/r.effective).toFixed(3)} extra={<p>Przy obecnych wagach koncentracja odpowiada {r.effective.toFixed(2)} równym pozycjom. Największa pozycja to {catalog[order[0]]?.id} ({pct(p.w[order[0]]??0)}).</p>} next={()=>go("analysis")}/></div></div>
- <div style={{minWidth:0,display:"grid",gridTemplateRows:"1fr auto"}}><button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("analysis")} aria-label="Dywersyfikacja">Dywersyfikacja<strong>{score??"—"}</strong><Bar value={score}/><small>na 100</small></button><div style={{display:"flex",justifyContent:"center"}}><Info id="div" value={score==null?"—":score+"/100"} extra={<p>Rozpoznana część danych w podziale na sektory, regiony i waluty wynosi średnio {pct(coverage)}.</p>} next={()=>go("analysis")}/></div></div>
- <div style={{minWidth:0,display:"grid",gridTemplateRows:"1fr auto"}}><button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("sim")} aria-label="Symulacja kwartalna">Symulacja kwartalna<strong style={{color:mid<0?"#ff8b89":mid>0?"#23e1b5":"inherit"}}>{signed(mid)}</strong><small>Zakres modelowy<br/>{Math.round(low*100)}% do {Math.round(high*100)}%</small></button><div style={{display:"flex",justifyContent:"center"}}><Info id="quarter" value={signed(mid)+" · 3M"} next={()=>go("sim")} extra={<p>P10　{signed(low)}　 ·　 P90　{signed(high)}</p>}/></div></div>
- </div>
+        <button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("analysis")} aria-label="Rozproszenie">Rozproszenie<Dial value={div}/><small>1 − HHI</small></button>
+        <button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("analysis")} aria-label="Dywersyfikacja">Dywersyfikacja<strong>{score??"—"}</strong><Bar value={score}/><small>na 100</small></button>
+        <button type="button" className="tileInfo" style={{width:"100%"}} onClick={()=>go("sim")} aria-label="Symulacja kwartalna">Symulacja kwartalna<strong style={{color:mid<0?"#ff8b89":mid>0?"#23e1b5":"inherit"}}>{signed(mid)}</strong><small>Zakres modelowy<br/>{Math.round(low*100)}% do {Math.round(high*100)}%</small></button>
+      </div>
       <h2>
         <button onClick={() => go("events")}>
           Kluczowe wydarzenia dla Twojego portfela <span>›</span>
