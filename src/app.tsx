@@ -1680,29 +1680,15 @@ function Settings() {
 }
 import { Live } from "./Live";
 function App() {
-  const local = ["127.0.0.1", "localhost"].includes(location.hostname) || location.hostname.endsWith(".ts.net");
-  const [live, set] = useState(local || location.hash === "#live");
-  useLayoutEffect(() => {
-    const change = () => {
-      set(local || location.hash === "#live");
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
-  }, []);
   const [session, reset] = useState(0);
   useLayoutEffect(() => {
     const expired = () => reset((x) => x + 1);
     window.addEventListener("clarity-session-ended", expired);
     return () => window.removeEventListener("clarity-session-ended", expired);
   }, []);
-  return live ? (
-    <Live key={session} expired={session > 0} version={<Version />} />
-  ) : (
-    <DemoApp />
-  );
+  return <Live key={session} expired={session > 0} version={<Version />} />;
 }
-function DemoApp() {
+export function DemoApp() {
   const [threads, updateThreads] = useState<Threads>({ active: [], past: [] });
   const [trial, remember] = useState<Trial>();
 
