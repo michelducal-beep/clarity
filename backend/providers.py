@@ -114,6 +114,7 @@ async def local_completion(model, prompt, payload, schema):
                 json={
                     "model": model,
                     "stream": False,
+                    **({"think": False} if model.lower().startswith("qwen3") else {}),
                     "format": schema,
                     "options": {"temperature": 0, "num_predict": 750},
                     "messages": [
@@ -127,6 +128,8 @@ async def local_completion(model, prompt, payload, schema):
             )
             response.raise_for_status()
             content = response.json()["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Empty model response")
             record("Ollama")
             return content
         except (httpx.HTTPError, KeyError, TypeError, ValueError):
