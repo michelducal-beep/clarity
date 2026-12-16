@@ -511,6 +511,42 @@ function Home() {
     <Donut weights={weights}/>
   </div>;
 }
+function MarketSearch() {
+  const [query,setQuery]=useState("");
+  const [kind,setKind]=useState("equity");
+  const [items,setItems]=useState<{id:string;ticker:string;name:string}[]>([]);
+  const [selected,select]=useState("");
+  const [quote,setQuote]=useState<number|null>(null);
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const pending=useRef<{signature:string;uid:string;at:string}|undefined>(undefined);
+  async function execute(fn:()=>Promise<void>){
+    setBusy(true);setNotice("");
+    try{await fn();}catch(e){setNotice(e instanceof Error?e.message:"Błąd połączenia");}finally{setBusy(false);}
+  }
+  return <div className="focus">
+    <form onSubmit={e=>{e.preventDefault();void execute(async()=>{select("");setItems([]);const result=await api("live/search?q="+encodeURIComponent(query.trim())+"&kind="+kind);setItems(result.items??[]);setNotice(result.status==="success"?"":result.status);});}}>
+      <input aria-label="Szukaj" placeholder="Nazwa lub ticker" required value={query} onChange={e=>setQuery(e.target.value)}/>
+      <div className="tabs">{[["equity","Akcje"],["crypto","Krypto"]].map(([id,label])=><button type="button" key={id} aria-pressed={kind===id} onClick={()=>setKind(id)}>{label}</button>)}</div>
+      <button className="primary" disabled={busy}>Szukaj aktywów</button>
+    </form>
+    {items.map(x=><button className="asset full" key={x.id} disabled={busy} onClick={()=>void execute(async()=>{select(x.id);setQuote(null);const q=await api("live/quote?asset_id="+encodeURIComponent(x.id));setQuote(q.price_usd??null);})}><b>{x.ticker}</b> · {x.name}</button>)}
+    {selected&&<article className="card"><h2>{selected}</h2><p>Notowanie: {quote==null?"—":usd(quote)}</p>
+      <form key={selected} onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);void execute(async()=>{
+        const raw={asset_id:selected,kind:String(d.get("kind")),quantity:String(d.get("quantity")),price:String(d.get("price")),fee:String(d.get("fee")),currency:"USD",fx_usd:1};
+        const signature=JSON.stringify(raw);
+        if(pending.current?.signature!==signature)pending.current={signature,uid:crypto.randomUUID(),at:new Date().toISOString()};
+        await api("live/trades",{...raw,uid:pending.current.uid,at:pending.current.at});pending.current=undefined;select("");setNotice("Transakcja zapisana w księdze serwera.");go("home");
+      });}}>
+        <label>Operacja<select name="kind"><option value="buy">Kupno</option><option value="sell">Sprzedaż</option></select></label>
+        <label>Liczba jednostek<input name="quantity" type="number" min="0.000000000001" step="any" required/></label>
+        <label>Cena wykonania USD<input name="price" type="number" min="0.000000000001" step="any" required/></label>
+        <label>Prowizja USD<input name="fee" type="number" min="0" step="any" defaultValue="0" required/></label>
+        <button className="primary" disabled={busy}>Zapisz transakcję</button>
+      </form></article>}
+    <p role="status">{notice}</p>
+  </div>;
+}
 function Overview({
   p,
   analysis = false,
@@ -1724,10 +1760,7 @@ export function DemoApp() {
         search={false}
       />,
     ],
-    search: [
-      "Transakcja",
-      <Book key={book} {...{ p, trades, save, book, switchBook }} search />,
-    ],
+    search: ["Transakcja", <MarketSearch />],
     analysis: ["Analiza portfela", <Overview p={p} analysis />],
     breakdown: [
       "Dywersyfikacja",
