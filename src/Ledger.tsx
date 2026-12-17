@@ -328,37 +328,29 @@ export function History({ trades, p, save }: Ledger) {
   const [error, warn] = useState("");
   return (
     <>
+      <section className="transactionHistory">
+      <style>{`
+      .transactionHistory{display:grid;gap:8px;margin:20px 0}
+      .transactionHistory .txCard{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px;background:#102233;border:1px solid #26394b;border-radius:12px}
+      .transactionHistory .txIcon{display:grid;place-items:center;width:34px;height:34px;background:#19354e;border-radius:9px;color:#91c7ff}
+      .transactionHistory .txText{min-width:0;display:grid;gap:4px}
+      .transactionHistory .txText b{font-size:14px;overflow-wrap:normal}
+      .transactionHistory small{font-size:11px;color:#9eb2c8}
+      .transactionHistory .txAmount{text-align:right;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+      .transactionHistory .txAmount small{display:block}
+      .transactionHistory .txControl{padding:10px;border:1px solid #26394b;border-radius:10px;color:#9ac8ff;font-size:12px}
+      `}</style>
       <h2>Historia transakcji</h2>
-      {trades
-        .slice(-limit)
-        .reverse()
-        .map((t, i) => {
-          const row = p.timeline[trades.length - i - 1];
-          return (
-            <div className="asset" key={i}>
-              <small>
-                {t.at === "Import" ? t.at : new Date(t.at).toLocaleString("pl")}
-              </small>
-              <p>{describe(t)}</p>
-              <small>
-                {t.fee ? "Prowizja " + t.fee + " " + t.currency + " · " : ""}
-                {t.fx && t.fx !== 1 ? "Kurs " + t.fx + " · " : ""}
-                {row.flow ? "Przepływ " + pln(row.flow) + " · " : ""}Saldo{" "}
-                {pln(row.cash)}
-              </small>
-            </div>
-          );
-        })}
-      {limit < trades.length && (
-        <button onClick={() => more(limit + 25)}>Pokaż starsze</button>
-      )}
-      {!!trades.length && (
-        <button onClick={() => save(trades.slice(0, -1))}>
-          Cofnij ostatnią transakcję
-        </button>
-      )}
-      <details>
-        <summary>Narzędzia · Import i eksport CSV</summary>
+      {trades.slice(-limit).reverse().map((t,i)=>{
+        const isTrade=t.kind==="trade", isUSD=t.currency==="USD", amount=isTrade&&isUSD&&Number.isFinite(t.price)&&Number.isFinite(t.quantity)?Math.abs(t.quantity)*(t.price??0):null;
+        const fmt=(n:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
+        return <article className="txCard" key={i}><span className="txIcon" aria-hidden="true">{isTrade?(t.quantity>0?"↙":"↗"):"·"}</span><div className="txText"><b>{isTrade?(t.quantity>0?"Kupno ":"Sprzedaż ")+t.id:describe(t)}</b><small>{t.at==="Import"?t.at:new Date(t.at).toLocaleDateString("pl-PL",{day:"numeric",month:"short",year:"numeric"})}</small>{isTrade&&<small>{Math.abs(t.quantity)} jedn. · {isUSD&&t.price!=null?fmt(t.price):"Cena USD niezweryfikowana"}</small>}</div><div className="txAmount"><b>{amount===null?"—":fmt(amount)}</b>{isUSD&&!!t.fee&&<small>Prowizja {fmt(t.fee)}</small>}</div></article>;
+      })}
+      {limit<trades.length&&<button className="txControl" onClick={()=>more(limit+25)}>Pokaż starsze transakcje</button>}
+      {!!trades.length&&<button className="txControl" onClick={()=>{if(confirm("Cofnąć ostatnią transakcję?"))save(trades.slice(0,-1))}}>Cofnij ostatnią transakcję</button>}
+      </section>
+      <details style={{background:"#102233",border:"1px solid #26394b",borderRadius:14,padding:14,margin:"12px 0"}}>
+        <summary>Import i eksport historii · CSV</summary>
         <p>
           Wczytanie pliku po potwierdzeniu zastępuje historię wybranego
           portfela. Zapisz najpierw kopię.
