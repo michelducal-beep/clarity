@@ -31,8 +31,23 @@ async function load(id){
   return missing("provider_not_configured");
  }catch{return missing("provider_unavailable");}
 }
+async function history(id,days){
+ if(id==="BTC"){
+ const row=await json("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days="+days);
+ return row.prices.map(([t,p])=>({at:new Date(t).toISOString(),price:Number(p)})).filter(x=>Number.isFinite(x.price)&&x.price>0);
+ }
+ if(!process.env.TWELVE_DATA_API_KEY)throw Error("provider_not_configured");
+ const row=await json("https://api.twelvedata.com/time_series?"+new URLSearchParams({symbol:id,exchange:"NASDAQ",interval:"1day",outputsize:String(days),apikey:process.env.TWELVE_DATA_API_KEY}));
+ if(row.meta?.symbol!==id||row.meta?.currency!=="USD")throw Error("invalid_identity");
+ return row.values.map(x=>({at:x.datetime,price:Number(x.close)})).filter(x=>Number.isFinite(x.price)&&x.price>0).reverse();
+}
 module.exports=async function(req,res){
  if(req.method!=="GET")return res.status(405).end();
+ if(req.query.history){
+ const id=String(req.query.history),days=Number(req.query.days||365);
+ if(!Object.hasOwn(assets,id)||![30,90,180,365].includes(days))return res.status(400).json({error:"invalid_history"});
+ try{const points=await history(id,days);res.setHeader("Cache-Control","public, s-maxage=1800");return res.json({points,source:id==="BTC"?"CoinGecko":"Twelve Data"});}catch{return res.status(503).json({error:"history_unavailable"});}
+ }
  const ids=String(req.query.ids||"").split(",").filter(Boolean);
  if(!ids.length||ids.length>50)return res.status(400).json({error:"invalid_ids"});
  const unique=[...new Set(ids)];
