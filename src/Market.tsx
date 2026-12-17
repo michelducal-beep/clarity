@@ -99,9 +99,26 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  <div className="row"><small>Udział w instrumentach</small><b>{own?"Wymaga pełnej wyceny":"0%"}</b></div>
  <details><summary>Korelacje · model demo</summary>{catalog.map((x,j)=>i!==j&&<div className="row" key={x.id}>{x.id}<b>{rel[j].toFixed(2)}</b></div>)}</details>
  <p>{a.id==="BTC"?"Podaż i głębokość rynku":a.id==="AAPL"||a.id==="NVDA"?"Wyniki finansowe i mnożniki":"Aktywa netto i opłaty"} · brak danych w tej serii.</p>
- <button className="full" onClick={()=>location.hash="event"+event}>Powiązane wydarzenie i analogie →</button>
- <button className="full" onClick={()=>location.hash="stress"}>Stres cenowy i sentyment →</button>
- <button className="full" onClick={()=>{window.dispatchEvent(new CustomEvent("pickasset",{detail:i})); location.hash="sim"}}>Sprawdź wpływ na portfel →</button>
+ <section className="assetDeepDive">
+ <style>{`
+ .assetDeepDive{display:grid;gap:9px;margin:18px 0}
+ .assetDeepDive .deepHeading{font-size:15px;font-weight:650;letter-spacing:-.02em;margin:0 0 3px}
+ .assetDeepDive .deepCard{display:grid!important;grid-template-columns:42px minmax(0,1fr) 18px;align-items:center;gap:12px;width:100%;text-align:left!important;padding:14px 12px!important;border:1px solid #253b50!important;border-radius:14px;background:radial-gradient(ellipse at 0% 0%,#142c43,#0b1928 75%)!important;color:#e8f1ff;min-height:84px}
+ .assetDeepDive .deepIcon{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:#18334e;color:#8abfff}
+ .assetDeepDive .deepIcon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+ .assetDeepDive .deepCopy{display:grid;gap:5px;min-width:0}
+ .assetDeepDive .deepCopy b{font-size:14px;line-height:1.25;font-weight:600;letter-spacing:-.015em}
+ .assetDeepDive .deepCopy small{font-size:12px;line-height:1.4;color:#9eb2c8}
+ .assetDeepDive .deepArrow{color:#8abfff;font-size:23px}
+ .assetDeepDive .deepCard:active{background:#17334b!important}
+ `}</style>
+ <h3 className="deepHeading">Poznaj ryzyko i potencjał</h3>
+ {[
+ {title:"Wydarzenia i analogie",note:"Sprawdź, jak podobne sytuacje wpływały na rynek.",path:"M3 5h18v14H3z M7 9h10 M7 13h6 M7 16h8",open:()=>location.hash="impact"},
+ {title:"Stres rynkowy i sentyment",note:"Zrozum zmienność i sygnały presji rynkowej.",path:"M3 17a9 9 0 0 1 18 0 M12 17l5-6 M5 17h2 M17 17h2",open:()=>location.hash="stress"},
+ {title:"Wpływ na Twój portfel",note:"Zbadaj zmianę alokacji, ryzyka i dywersyfikacji.",path:"M4 20V12h4v8 M10 20V7h4v13 M16 20V3h4v17",open:()=>{window.dispatchEvent(new CustomEvent("pickasset",{detail:i}));location.hash="sim"}}
+ ].map(item=><button key={item.title} className="deepCard" onClick={()=>{ref.current?.close();item.open()}}><span className="deepIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.path}/></svg></span><span className="deepCopy"><b>{item.title}</b><small>{item.note}</small></span><span className="deepArrow" aria-hidden="true">›</span></button>)}
+ </section>
  <button className="primary" onClick={()=>{ref.current?.close();if(onChoose)onChoose();else {window.dispatchEvent(new CustomEvent("pickasset",{detail:i}));location.hash="search"}}}>Dodaj transakcję · {a.id}</button>
  </div></dialog></>
 }
