@@ -492,11 +492,14 @@ function Home({ p }: { p: Position }) {
         .clarityHomeValue .valueDecimals {font-size:.76em;font-weight:500;color:#b9cddd;}
         .focus .clarityHomeValue>button>span {font-size:11px!important;font-weight:500!important;}
         .focus .clarityHomeMetrics {gap:7px!important;}
-        .focus .clarityHomeMetrics>button {display:grid!important;grid-template-rows:28px 36px 22px 26px;align-items:center;justify-items:center;gap:3px!important;padding:9px 5px!important;min-width:0;min-height:136px;}
+        .focus .clarityHomeMetrics>button {display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:28px 36px 26px 26px;align-items:center!important;justify-items:center!important;text-align:center!important;gap:3px!important;padding:9px 5px!important;min-width:0;min-height:136px;}
         .focus .clarityHomeMetrics .metricLabel {font-size:clamp(10px,2.8vw,12px);font-weight:500;color:#c5d5e2;line-height:1.15;text-align:center;}
         .focus .clarityHomeMetrics>button>strong {font-size:clamp(21px,6vw,28px)!important;font-weight:600!important;letter-spacing:-.04em;line-height:1;}
         .focus .clarityHomeMetrics>button small {font-size:10px!important;font-weight:400!important;color:#a6bfce;line-height:1.25;}
-        .homeDial {width:86%;max-width:96px;height:22px;overflow:hidden;}
+        .focus .clarityHomeMetrics>button>* {justify-self:center!important;align-self:center!important;margin-inline:auto!important;text-align:center!important;}
+        .focus .clarityHomeMetrics>button>strong,.focus .clarityHomeMetrics>button>small,.focus .clarityHomeMetrics .metricLabel {width:100%;}
+        .homeDial {width:86%;max-width:96px;height:26px;overflow:hidden;}
+        .homeDial svg {margin-inline:auto!important;}
         .homeDial svg {width:100%;height:100%;display:block;}
         .homeSegments {display:flex;gap:2px;width:86%;height:7px;}
         .homeSegments>i {flex:1;background:#233e50;border-radius:2px;overflow:hidden;}
