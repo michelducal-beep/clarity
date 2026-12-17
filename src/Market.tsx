@@ -58,22 +58,22 @@ export function Mix({w}:{w:number[]}){
 
 export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  const ref=useRef<HTMLDialogElement>(null)
- const a=catalog[i],daily=market.map(r=>r[i]), move=daily.at(-1)!, own=p.units[i]>0
+ const a=catalog[i], own=p.units[i]>0
  const single=p.w.map((_:number,j:number)=>+(i===j))
  const risk=stats(single),rel=stats(p.w).corr[i]
  const event=[1,0,0,2,1,1][i]
  return <>
  <button className="ticker" onClick={()=>ref.current?.showModal()}>
- <Mark id={a.id}/><span><b>{a.id}</b><small>{a.name}</small></span><Spark i={i}/>
- <span><b>{usd(a.price)}</b><small className={move>0?"green":"red"}>{pct(move)}</small></span></button>
+ <Mark id={a.id}/><span><b>{a.id}</b><small>{a.name}</small></span>
+ <span><b><QuotePrice id={a.id}/></b></span></button>
  <dialog ref={ref} aria-label={"Profil "+a.id} onClick={e=>{if(e.target===ref.current)ref.current.close()}}><div className="sheet">
  <div className="row"><Mark id={a.id}/><strong>{a.name}</strong><button aria-label="Zamknij profil" onClick={()=>ref.current?.close()}>✕</button></div>
- <small>{a.id} · {a.exchange} · demo · 4 PLN/USD</small>
- <h1>{usd(a.price)}</h1><Trend daily={daily} end={a.price}/>
+ <small>{a.id} · {a.exchange} · USD</small>
+ <h1><QuotePrice id={a.id}/></h1>
  <ProviderQuote id={a.id}/>
- <div className="row"><small>Zmienność roczna</small><b>{pct(risk.vol).slice(1)}</b></div>
+ <div className="row"><small>Zmienność roczna · model demo</small><b>{pct(risk.vol).slice(1)}</b></div>
  <div className="row"><small>Udział w instrumentach</small><b>{own?pct(p.values[i]/p.total).slice(1):"0%"}</b></div>
- <details><summary>Korelacje · 504 sesje</summary>{catalog.map((x,j)=>i!==j&&<div className="row" key={x.id}>{x.id}<b>{rel[j].toFixed(2)}</b></div>)}</details>
+ <details><summary>Korelacje · model demo</summary>{catalog.map((x,j)=>i!==j&&<div className="row" key={x.id}>{x.id}<b>{rel[j].toFixed(2)}</b></div>)}</details>
  <p>{a.id==="BTC"?"Podaż i głębokość rynku":a.id==="AAPL"||a.id==="NVDA"?"Wyniki finansowe i mnożniki":"Aktywa netto i opłaty"} · brak danych w tej serii.</p>
  <button className="full" onClick={()=>location.hash="event"+event}>Powiązane wydarzenie i analogie →</button>
  <button className="full" onClick={()=>location.hash="stress"}>Stres cenowy i sentyment →</button>
@@ -121,17 +121,26 @@ export function RiskCheck({w,id}:{w:number[],id:string}){
  <small role="status">{report}</small></div>
 }
 
+type MarketQuote = {price_usd:number|null;status:string;source?:string;observed_at?:string};
+export function useProviderQuote(id:string) {
+ const [quote,setQuote]=useState<MarketQuote|null>(null);
+ useEffect(()=>{
+  let alive=true; let timer:ReturnType<typeof setTimeout>;
+  setQuote(null);
+  async function load(){
+   try {const result=await api("live/dashboard-quotes?ids="+encodeURIComponent(id));if(alive)setQuote(result.quotes?.[id]??null);}
+   catch {if(alive)setQuote(null);}
+   finally {if(alive)timer=setTimeout(load,300000);}
+  }
+  void load();return ()=>{alive=false;clearTimeout(timer);};
+ },[id]);
+ return quote;
+}
+export function QuotePrice({id}:{id:string}){
+ const q=useProviderQuote(id);
+ return <span>{q?.price_usd!=null&&Number.isFinite(q.price_usd)?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(q.price_usd):"—"}{q?.status==="stale"&&<small>Ostatnie notowanie</small>}</span>;
+}
 function ProviderQuote({id}:{id:string}){
- const [msg,set]=useState("")
- const [busy,wait]=useState(false)
- if(id==="VWCE")return <small>Brak źródła bieżącej ceny w USD dla VWCE.</small>
- return <><button className="card full" disabled={busy} onClick={async()=>{
-   wait(true)
-   try{
-    const rows=await api("quotes")
-    const row=rows.find((q:{id:string})=>q.id===id)
-    set(row ? row.source+" · "+new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(row.price)+" · pobrano "+new Date(row.at).toLocaleString("pl")+" · pamięć do 5 min" : "Dostawca nie zwrócił ceny tego instrumentu.")
-   }catch(e){set(e instanceof Error?e.message:"Brak połączenia.")}
-   finally{wait(false)}
- }}>{busy?"Pobieranie…":"Sprawdź cenę u dostawcy · API"}</button><small role="status">{msg}</small></>
+ const q=useProviderQuote(id);
+ return <small>{q?.price_usd!=null ? [q.source,q.observed_at,q.status==="stale"?"Ostatnie notowanie":""].filter(Boolean).join(" · "):"Brak potwierdzonego notowania"}</small>;
 }
