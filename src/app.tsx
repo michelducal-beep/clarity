@@ -1,3 +1,4 @@
+import { Live } from "./Live";
 import { Scenario, PairChart, type Trial } from "./Scenario";
 import { Glyph } from "./Clarity";
 import { diversity } from "./diversification.js";
@@ -1507,15 +1508,13 @@ function Settings() {
   );
 }
 function App() {
+  const [live, setLive] = useState(location.hash === "#live");
   useLayoutEffect(() => {
-    const normalize = () => {
-      if (location.hash === "#live") location.replace("#home");
-    };
-    normalize();
-    window.addEventListener("hashchange", normalize);
-    return () => window.removeEventListener("hashchange", normalize);
+    const change = () => setLive(location.hash === "#live");
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
   }, []);
-  return <DemoApp />;
+  return live ? <Live version={<Version />} expired={false} /> : <DemoApp />;
 }
 function DemoApp() {
   const [threads, updateThreads] = useState<Threads>({ active: [], past: [] });
