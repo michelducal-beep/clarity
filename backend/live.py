@@ -317,11 +317,29 @@ async def dashboard_quotes(ids: str = "NVDA,AAPL,BTC"):
     requested = list(dict.fromkeys(ids.split(",")))
     if len(requested) > 50:
         raise HTTPException(422, "Maximum 50 instruments")
-    registry = market.registry()
-    assets = {key: assets[key] if key in assets else registry[key] for key in requested if key in assets or key in registry}
-    assets = {key: a for key, a in assets.items() if a.get("kind") in ("equity", "crypto")}
-    rows = await market.batch([a["id"] for a in assets.values()], {a["id"]:a for a in assets.values()})
-    return {"quotes": {ticker: rows[a["id"]] for ticker,a in assets.items()}}
+    registry = await asyncio.to_thread(market.registry)
+    selected = {}
+    for key in requested:
+        asset = registry.get(key)
+        if key in assets:
+            reference = assets[key]
+            matches = [
+                row for row in registry.values()
+                if row.get("ticker") == reference["ticker"]
+                and row.get("kind") == reference["kind"]
+                and row.get("currency") == "USD"
+                and (row.get("providers", {}).get("coingecko") == "bitcoin"
+                     if key == "BTC" else row.get("mic") == "XNAS")
+            ]
+            asset = registry.get(reference["id"]) or (matches[0] if len(matches) == 1 else reference)
+        if asset and asset.get("kind") in ("equity", "crypto"):
+            selected[key] = asset
+    rows = await market.batch([a["id"] for a in selected.values()], {a["id"]: a for a in selected.values()})
+    return {"quotes": {
+        key: rows.get(selected[key]["id"], {"status": "missing", "price_usd": None})
+        if key in selected else {"status": "missing", "price_usd": None}
+        for key in requested
+    }}
 
 
 @router.get("/profile")
