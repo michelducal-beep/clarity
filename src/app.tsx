@@ -211,139 +211,24 @@ function Conversation({
     setContext("");
     history.current?.close();
   }
-  function ask(question: string) {
+  const [busy, setBusy] = useState(false);
+  async function ask(question: string) {
     const q = question.trim();
-    if (!q) return;
-    const { weights, r, change } = model(p);
-    const top = Object.entries(weights).sort((a, b) => b[1] - a[1])[0];
-    const selected = catalog.findIndex(
-      (a) =>
-        a.id === context ||
-        q
-          .toUpperCase()
-          .split(/[^A-Z]+/)
-          .includes(a.id),
-    );
-    const event =
-      events.find((e) => e.title === q) ??
-      (/nvidia|nvda/i.test(q)
-        ? events[1]
-        : /btc/i.test(q)
-          ? events[2]
-          : events[0]);
-    const linked = exposure(p, event);
-    let body: ReactNode;
-    if (context === "trial" && trial)
-      body = (
-        <>
-          <h2>
-            Symulacja · {trial.id} · {usd(trial.amount * 4)}
-          </h2>
-          {trial.note}
-          <PairChart before={trial.before} after={trial.after} />
-        </>
-      );
-    else if (/wydarz|wpływa|fed|wyniki kwartalne|płynności/i.test(q))
-      body = (
-        <>
-          <h2>{event.title}</h2>
-          {event.summary}
-          <p>
-            Powiązane aktywa stanowią {pct(linked.share)} portfela. To
-            ekspozycja, bez prognozy zmiany ceny.
-          </p>
-          <Bars
-            weights={Object.fromEntries(
-              active(p.w)
-                .filter((i) => linked.links[i])
-                .map((i) => [catalog[i].id, p.w[i]]),
-            )}
-          />
-          <button onClick={() => go("event" + events.indexOf(event))}>
-            Zobacz scenariusze ›
-          </button>
-        </>
-      );
-    else if (/inwestycj|zakup|symul|kupi/i.test(q))
-      body = (
-        <>
-          <h2>Porównaj warianty</h2>Wybierz kwotę i źródło środków. Możesz
-          wrócić z wynikiem i porównać obie struktury.
-          <button
-            onClick={() => {
-              if (selected >= 0) pendingAsset = selected;
-              go("sim");
-            }}
-          >
-            Otwórz Symulator ›
-          </button>
-        </>
-      );
-    else if (selected >= 0)
-      body = (
-        <>
-          <h2>{catalog[selected].name}</h2>Udział w portfelu ·{" "}
-          {pct(p.w[selected])}. Zmiana za ostatnią sesję ·{" "}
-          {signed(market.at(-1)![selected])}.<Spark i={selected} />
-          <button onClick={() => go("profile" + selected)}>
-            Profil aktywa ›
-          </button>
-        </>
-      );
-    else if (/ryzyk|zmienno/i.test(q))
-      body = (
-        <>
-          <h2>Zmienność roczna · {pct(r.vol)}</h2>Wkład poszczególnych pozycji w
-          zmienność
-          <Bars
-            weights={Object.fromEntries(
-              active(p.w).map((i) => [catalog[i].id, Math.abs(r.parts[i])]),
-            )}
-          />
-          <small>Wartości bezwzględne · 504 sesje</small>
-        </>
-      );
-    else if (/histori|wynik|kwartał/i.test(q))
-      body = (
-        <>
-          <h2>Wynik za 63 sesje · {signed(change)}</h2>
-          <Curve data={model(p).nav} />
-        </>
-      );
-    else if (/portfel|dywersy|koncentr|największ/i.test(q))
-      body = (
-        <>
-          <h2>Największa pozycja · {top[0]}</h2>Stanowi <b>{pct(top[1])}</b>{" "}
-          koszyka. Efektywna liczba pozycji wynosi {r.effective.toFixed(2)}. W
-          symulatorze możesz sprawdzić, czy inna alokacja zmniejszy
-          koncentrację.
-          <Donut weights={weights} />
-          <button onClick={() => go("analysis")}>Przejdź do analizy ›</button>
-        </>
-      );
-    else
-      body = (
-        <>
-          W podglądzie mogę obliczyć wynik, ryzyko lub koncentrację. Zapytaj np.
-          „Jak zmienił się wynik w ostatnim kwartale?”
-        </>
-      );
-    update({
-      ...threads,
-      active: [
-        ...turns,
-        {
-          question:
-            q +
-            (context
-              ? " · " + (context === "trial" ? "symulacja" : context)
-              : ""),
-          body,
-        },
-      ].slice(-50),
-    });
+    if (!q || busy) return;
+    setBusy(true);
     setDraft("");
     setContext("");
+    const pending = {question:q,body:<p role="status">Clarity AI analizuje pytanie…</p>};
+    update({...threads,active:[...turns,pending].slice(-50)});
+    let body: ReactNode;
+    try {
+      const book = await api("live/portfolio");
+      const result = await api("live/chat", {question:q,revision:book.revision,previous:turns.slice(-4).map(t=>t.question.slice(0,600))});
+      body = result.answer ? <p style={{whiteSpace:"pre-wrap"}}>{result.answer}</p> : <p>Model AI nie zwrócił poprawnej odpowiedzi. Sprawdź dostępność Ollamy i spróbuj ponownie.</p>;
+    } catch (e) {
+      body = <p role="alert">{e instanceof Error ? e.message : "Brak połączenia z AI."}</p>;
+    } finally { setBusy(false); }
+    update({...threads,active:[...turns,{question:q,body}].slice(-50)});
   }
   return (
     <div className="dialogue">
@@ -363,7 +248,7 @@ function Conversation({
         >
           <Icon d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 6v6l4 2" />
         </button>
-        <button aria-label="Nowa rozmowa" onClick={() => switchTo()}>
+        <button aria-label="Nowa rozmowa" disabled={busy} onClick={() => switchTo()}>
           <Icon d="M12 4v16M4 12h16" />
         </button>
       </div>
@@ -382,7 +267,7 @@ function Conversation({
           </button>
         )}
         {past.map((x, i) => (
-          <button key={i} className="assetSelect" onClick={() => switchTo(i)}>
+          <button key={i} className="assetSelect" disabled={busy} onClick={() => switchTo(i)}>
             {x[0].question}
           </button>
         ))}
@@ -422,7 +307,7 @@ function Conversation({
                 <div>✦　Clarity AI</div>
                 {t.body}
                 <footer>
-                  Model demo · dane syntetyczne · stan z chwili pytania
+                  Analiza AI · odpowiedź wymaga weryfikacji
                 </footer>
               </article>
             </div>
