@@ -43,7 +43,7 @@ export async function api(path, body) {
     body: JSON.stringify(body),
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(125000),
+    signal: AbortSignal.timeout(path.split("?")[0] === "live/chat" ? 420000 : 125000),
   });
   if ([502, 503, 504].includes(res.status))
     window.dispatchEvent(
