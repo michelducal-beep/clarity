@@ -1589,40 +1589,28 @@ function Settings() {
     </>
   );
 }
-import { Live } from "./Live";
 function App() {
-  const [live, set] = useState(location.hash === "#live");
   useLayoutEffect(() => {
-    const change = () => {
-      set(location.hash === "#live");
-      window.scrollTo(0, 0);
+    const normalize = () => {
+      if (location.hash === "#live") location.replace("#home");
     };
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
+    normalize();
+    window.addEventListener("hashchange", normalize);
+    return () => window.removeEventListener("hashchange", normalize);
   }, []);
-  const [session, reset] = useState(0);
-  useLayoutEffect(() => {
-    const expired = () => reset((x) => x + 1);
-    window.addEventListener("clarity-session-ended", expired);
-    return () => window.removeEventListener("clarity-session-ended", expired);
-  }, []);
-  return live ? (
-    <Live key={session} expired={session > 0} version={<Version />} />
-  ) : (
-    <DemoApp />
-  );
+  return <DemoApp />;
 }
 function DemoApp() {
   const [threads, updateThreads] = useState<Threads>({ active: [], past: [] });
   const [trial, remember] = useState<Trial>();
 
-  const [page, route] = useState(location.hash.slice(1) || "home");
+  const [page, route] = useState(location.hash === "#live" ? "home" : location.hash.slice(1) || "home");
   const [error, warn] = useState("");
   const [book, setBook] = useState(selectedBook);
   const [trades, update] = useState<Trade[] | null>(() => {
     try {
       const saved = read(book);
-      if (!location.hostname.endsWith(".vercel.app") || saved.length || localStorage.getItem(bookKey(book)) !== null) return saved;
+      if (saved.length || localStorage.getItem(bookKey(book)) !== null) return saved;
       return [
         {id:"NVDA",kind:"trade",quantity:100,price:130,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
         {id:"AAPL",kind:"trade",quantity:40,price:222.5,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
@@ -1634,7 +1622,7 @@ function DemoApp() {
   });
   useLayoutEffect(() => {
     const change = () => {
-      route(location.hash.slice(1) || "home");
+      route(location.hash === "#live" ? "home" : location.hash.slice(1) || "home");
       warn("");
       window.scrollTo(0, 0);
     };
@@ -1868,8 +1856,7 @@ function DemoApp() {
       )}
       {page !== "ai" && (
         <div className="demo">
-          Demo · ceny syntetyczne{" "}
-          <button onClick={() => go("live")}>Portfel prywatny ›</button>
+          Dane rynkowe · modele ryzyka demo
         </div>
       )}
       {page !== "ai" && p.total > p.modelTotal && (
