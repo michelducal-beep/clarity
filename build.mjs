@@ -100,7 +100,7 @@ const version = commit + "/" + hash.digest("hex").slice(0, 12);
 const html = await readFile("index.html", "utf8");
 await writeFile(
   "dist/index.html",
-  html.replace(
+  html.replaceAll("./app.js", "./app.js?v=" + version).replaceAll("./app.css", "./app.css?v=" + version).replace(
     "</head>",
     '<meta name="clarity-build" content="' + version + '"></head>',
   ),
@@ -108,5 +108,5 @@ await writeFile(
 await writeFile("dist/version.json", JSON.stringify({ version }));
 await writeFile(
   "dist/sw.js",
-  (await readFile("sw.js", "utf8")).replace("BUILD_ID", version),
+  (await readFile("sw.js", "utf8")).replace("BUILD_ID", version).replaceAll('"./app.js"', '"./app.js?v=' + version + '"').replaceAll('"./app.css"', '"./app.css?v=' + version + '"'),
 );
