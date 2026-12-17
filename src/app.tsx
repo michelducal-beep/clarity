@@ -480,8 +480,13 @@ function Home({ p }: { p: Position }) {
   const [low, mid, high] = scenarios(r.daily, 63);
   const order = active(p.w).sort((a, b) => p.w[b] - p.w[a]);
   return (
-    <div className="focus">
+    <div className="focus clarityHomeFlow">
       <style>{`
+        .clarityHomeFlow {position:relative;isolation:isolate;}
+        .clarityHomeFlow::before {content:"";position:absolute;inset:-24px -12px auto;height:460px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 78% 0%,rgba(51,145,211,.48),transparent 60%),linear-gradient(180deg,#164c83 0%,#12365e 25%,#0a2238 55%,transparent 100%);border-radius:0 0 32px 32px;}
+        .clarityHomeFlow .clarityHomeValue,.clarityHomeFlow .clarityHomeMetrics>button {background:linear-gradient(145deg,rgba(18,44,63,.86),rgba(8,26,40,.94))!important;}
+        .clarityHomeFlow .horizon {background-color:transparent;}
+
         .clarityHomeValue,.clarityHomeMetrics {font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums lining-nums;}
         .clarityHomeValue>button {font-size:12px!important;font-weight:450!important;letter-spacing:.005em;line-height:1.35;}
         .clarityHomeValue>button>strong {font-size:clamp(25px,7vw,34px)!important;font-weight:600!important;letter-spacing:-.045em;line-height:1.15;margin:5px 0;}
