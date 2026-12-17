@@ -1343,8 +1343,8 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     if(!ai){void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}}
     return()=>{alive=false};
   },[ai]);
-  const ranked=items.filter(x=>x.ai_impact?x.ai_impact.importance>=60:(x.exposure??0)>0).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
-  const visible=ranked.length?ranked:items.slice(0,10);
+  const ranked=items.filter(x=>x.ai_impact && x.ai_impact.importance>=60).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
+  const visible=ranked;
   const event=visible.find(x=>x.id===selected);
   async function ask(){if(!draft.trim()||busy)return;setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
   if(event && !ai)return <div className="focus">
@@ -1365,7 +1365,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     
   </div>;
   return <div className="focus">
-    {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · oceny AI po przetworzeniu</small>{error&&<p role="status">{error}</p>}{!ranked.length&&<p className="muted">{items.length?"Ostatnie wiadomości — brak potwierdzonego wysokiego wpływu.":"Archiwum wiadomości jest puste."}</p>}
+    {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · oceny AI po przetworzeniu</small>{error&&<p role="status">{error}</p>}{!ranked.length&&<p className="muted">{items.length?"Brak wiadomości o wysokiej istotności dla portfela. Monitoring trwa.":"Archiwum wiadomości jest puste."}</p>}
     {visible.map(x=><button key={x.id} onClick={()=>select(x.id)} style={{display:"grid",gridTemplateColumns:"64px minmax(0,1fr) auto",alignItems:"center",gap:12,width:"100%",padding:"14px 0",textAlign:"left",background:"transparent",border:0,borderBottom:"1px solid #203443",borderRadius:0}}>
       <span style={{width:64,height:64,overflow:"hidden",borderRadius:10,display:"block",position:"relative"}}><NewsCover url={x.image_url} category={x.category}/></span>
       <span style={{minWidth:0,display:"grid",gap:6}}><b style={{fontSize:14,lineHeight:1.35,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{x.ai_impact?.title??x.title}</b>
