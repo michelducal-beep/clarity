@@ -927,45 +927,36 @@ function Book({
   return (
     <>
       <Accounts name={book} select={switchBook} />
-      <div className="card"><small>Wartość aktywów · USD</small><h2>{formatted}</h2><small>{complete?"Notowania dostawców":"Brak pełnych notowań"} · historyczne koszty pozostają w PLN</small></div>
-      <button className="primary" onClick={() => go("search")}>
-        + Dodaj transakcję
-      </button>
-      
-      {held.length ? (
-        active(p.units).map((i) => (
-          <div
-            key={i}
-            className="row asset"
-            style={{ flexWrap: "wrap", overflowWrap: "anywhere" }}
-          >
-            <Mark id={p.instruments[i].id} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <b>{p.instruments[i].id}</b> {catalog[i]?.name}
-              <p>{p.units[i]} szt.</p>
-              <small>Śr. {pln(p.cost[i] / p.units[i])}</small>
-            </div>
-            <div>
-              <b>{money(marketValue(i))}</b>
-              <br />
-              <small><QuotePrice id={p.instruments[i].id}/> / szt.</small>
-              <br />
-              <small>Wynik USD wymaga weryfikacji kosztu zakupu</small>
-            </div>
-            {catalog[i] && (
-              <button
-                aria-label={"Profil " + catalog[i].id}
-                onClick={() => go("profile" + i)}
-              >
-                <Spark i={i} />
-              </button>
-            )}
-            <button onClick={()=>go("search")}>Dodaj operację</button>
-          </div>
-        ))
-      ) : (
-        <p>Brak pozycji. Analiza korzysta z przykładowego portfela.</p>
-      )}
+      <section className="holdingDashboard">
+      <style>{`
+      .holdingDashboard{display:grid;gap:12px;min-width:0}
+      .holdingDashboard .holdingTotal,.holdingDashboard .holdingCard{background:linear-gradient(150deg,#102435,#0a1927);border:1px solid #26394b;border-radius:16px;padding:14px;min-width:0}
+      .holdingDashboard .holdingTotal h2{font-size:30px;letter-spacing:-.04em;margin:8px 0;font-weight:620}
+      .holdingDashboard .holdingTop{display:grid!important;grid-template-columns:38px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left}
+      .holdingDashboard .holdingIdentity,.holdingDashboard .holdingValue{display:block!important;min-width:0;width:100%!important;max-width:none!important}
+      .holdingDashboard .holdingIdentity b,.holdingDashboard .holdingValue b{display:block;font-size:15px;white-space:nowrap;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+      .holdingDashboard .holdingIdentity small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .holdingDashboard .holdingValue{text-align:right}
+      .holdingDashboard small{font-size:11px;color:#9eb2c8;line-height:1.45}
+      .holdingDashboard .holdingValue small{display:block;white-space:nowrap}
+      .holdingDashboard .holdingFacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid #26394b;margin-top:12px;padding-top:12px}
+      .holdingDashboard .holdingFacts div{min-width:0;display:grid;gap:4px}
+      .holdingDashboard .holdingFacts b{font-size:13px;font-weight:600;overflow-wrap:normal}
+      .holdingDashboard .holdingActions{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+      .holdingDashboard .holdingActions button{font-size:12px;color:#9ac8ff;min-height:36px;border:1px solid #29445c;border-radius:9px;padding:6px 10px;background:#142b40}
+      .holdingDashboard .holdingSectionTitle{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+      `}</style>
+      <div className="holdingTotal"><small>Wartość aktywów · USD</small><h2>{formatted}</h2><small>{complete?"Notowania dostawców":"Oczekiwanie na komplet notowań"}</small></div>
+      <button className="primary" onClick={()=>go("search")}>+ Dodaj transakcję</button>
+      <div className="holdingSectionTitle"><b>Twoje pozycje</b><small>{held.length} aktywa</small></div>
+      {held.length ? active(p.units).map(i=>(
+        <article className="holdingCard" key={i}>
+          <div className="holdingTop"><Mark id={p.instruments[i].id}/><div className="holdingIdentity"><b>{p.instruments[i].id}</b><small>{catalog[i]?.name||p.instruments[i].id}</small></div><div className="holdingValue"><b>{money(marketValue(i))}</b><small><QuotePrice id={p.instruments[i].id}/> / szt.</small></div></div>
+          <div className="holdingFacts"><div><small>Posiadane jednostki</small><b>{p.units[i]}</b></div><div><small>Średni koszt · PLN</small><b>{pln(p.cost[i]/p.units[i])}</b></div></div>
+          <div className="holdingActions">{catalog[i]&&<button onClick={()=>go("profile"+i)}>Profil aktywa ›</button>}<button onClick={()=>{pendingAsset=i;go("search")}}>Dodaj operację</button></div>
+        </article>
+      )):<p>Brak pozycji.</p>}
+      </section>
       <History p={p} trades={trades} save={save} />
       <Action
         name="Zapisz kopię na serwerze"
