@@ -1345,11 +1345,9 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     if(!ai){void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}}
     return()=>{alive=false};
   },[ai]);
-  const ranked=items.filter(x=>x.ai_impact && x.ai_impact.importance>=60).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
-  const recent=ranked.filter(x=>Date.now()-Date.parse(x.published)<=86400000);
-  const threeDays=ranked.filter(x=>Date.now()-Date.parse(x.published)<=3*86400000);
+  const ranked=items.filter(x=>x.ai_impact && x.ai_impact.importance>=25).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
   const week=ranked.filter(x=>Date.now()-Date.parse(x.published)<=7*86400000);
-  const visible=(recent.length?recent:threeDays.length?threeDays:week).slice(0,12);
+  const visible=week.slice(0,12);
   const event=visible.find(x=>x.id===selected);
   async function ask(){if(!draft.trim()||busy)return;setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
   if(event && !ai)return <div className="focus">
