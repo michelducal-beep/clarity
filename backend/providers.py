@@ -116,7 +116,7 @@ async def local_completion(model, prompt, payload, schema):
                     "stream": False,
                     **({"think": False} if model.lower().startswith("qwen3") else {}),
                     "format": schema,
-                    "options": {"temperature": 0, "num_predict": 750},
+                    "options": {"temperature": 0, "num_predict": 2400 if "facts" in payload else 750, "num_ctx": 16384},
                     "messages": [
                         {"role": "system", "content": prompt},
                         {
