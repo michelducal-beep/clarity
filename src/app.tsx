@@ -481,6 +481,19 @@ function Home({ p }: { p: Position }) {
   const order = active(p.w).sort((a, b) => p.w[b] - p.w[a]);
   return (
     <div className="focus">
+      <style>{`
+        .clarityHomeValue,.clarityHomeMetrics {font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums lining-nums;}
+        .clarityHomeValue>button {font-size:12px!important;font-weight:450!important;letter-spacing:.005em;line-height:1.35;}
+        .clarityHomeValue>button>strong {font-size:clamp(25px,7vw,34px)!important;font-weight:600!important;letter-spacing:-.045em;line-height:1.15;margin:5px 0;}
+        .clarityHomeValue>button>span {font-size:11px!important;font-weight:550!important;letter-spacing:-.015em;}
+        .clarityHomeValue>button>span small {font-size:9px!important;font-weight:450!important;opacity:.8;}
+        .clarityHomeMetrics>button {font-size:11px!important;font-weight:450!important;line-height:1.35;min-width:0;}
+        .clarityHomeMetrics .metricLabel {font-size:clamp(10px,2.85vw,12px);font-weight:500;letter-spacing:-.025em;color:#c5d5e2;line-height:1.25;}
+        .clarityHomeMetrics>button>strong {font-size:clamp(20px,5.8vw,27px)!important;font-weight:600!important;letter-spacing:-.045em;line-height:1.2;}
+        .clarityHomeMetrics>button small {font-size:10px!important;font-weight:450!important;line-height:1.4;color:#a8bdce;}
+        .clarityHomeMetrics .metricUnit {font-size:10px!important;font-weight:450!important;letter-spacing:0;}
+        .clarityHomeMetrics svg text {font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:550!important;font-variant-numeric:tabular-nums;}
+      `}</style>
       <Horizon
         caption="Twój portfel dziś"
         title={
@@ -491,7 +504,7 @@ function Home({ p }: { p: Position }) {
               : "Wartość bez zmian"
         }
       />
-      <article className="compact">
+      <article className="compact clarityHomeValue">
         <button
           onClick={() => toggle(!hide)}
           aria-label="Ukryj lub pokaż wartość"
@@ -510,19 +523,18 @@ function Home({ p }: { p: Position }) {
         </button>
         {!hide && <Curve data={nav} mini />}
       </article>
-      <div className="three">
+      <div className="three clarityHomeMetrics">
         <button onClick={() => go("analysis")}>
-          Rozproszenie
+          <span className="metricLabel">Rozproszenie</span>
           <Dial value={div} />
           <small>1 − HHI</small>
         </button>
         <button onClick={() => go("analysis")}>
-          Dywersyfikacja<strong>{score ?? "—"}</strong>
-          <meter max={100} value={score ?? 0} aria-label="Dywersyfikacja" />/
-          100
+          <span className="metricLabel">Dywersyfikacja</span><strong>{score ?? "—"}<small className="metricUnit"> /100</small></strong>
+          <meter max={100} value={score ?? 0} aria-label="Dywersyfikacja" />
         </button>
         <button onClick={() => go("sim")}>
-          Symulacja kwartalna
+          <span className="metricLabel">Symulacja kwartalna</span>
           <strong style={{ color: mid < 0 ? "#ff8282" : "#00ebaf" }}>
             {signed(mid)}
           </strong>
