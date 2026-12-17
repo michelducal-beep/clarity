@@ -485,44 +485,25 @@ function Home({ p }: { p: Position }) {
   return (
     <div className="focus">
       <style>{`
-
-        .clarityHomeValue,.clarityHomeMetrics {font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums lining-nums;}
-        .clarityHomeValue>button {font-size:12px!important;font-weight:450!important;letter-spacing:.005em;line-height:1.35;}
-        .clarityHomeValue>button>strong {font-size:clamp(25px,7vw,34px)!important;font-weight:600!important;letter-spacing:-.045em;line-height:1.15;margin:5px 0;}
-        .clarityHomeValue>button>span {font-size:11px!important;font-weight:550!important;letter-spacing:-.015em;}
-        .clarityHomeValue>button>span small {font-size:9px!important;font-weight:450!important;opacity:.8;}
-        .clarityHomeMetrics>button {font-size:11px!important;font-weight:450!important;line-height:1.35;min-width:0;}
-        .clarityHomeMetrics .metricLabel {font-size:clamp(10px,2.85vw,12px);font-weight:500;letter-spacing:-.025em;color:#c5d5e2;line-height:1.25;}
-        .clarityHomeMetrics>button>strong {font-size:clamp(20px,5.8vw,27px)!important;font-weight:600!important;letter-spacing:-.045em;line-height:1.2;}
-        .clarityHomeMetrics>button small {font-size:10px!important;font-weight:450!important;line-height:1.4;color:#a8bdce;}
-        .clarityHomeMetrics .metricUnit {font-size:10px!important;font-weight:450!important;letter-spacing:0;}
-        .clarityHomeValue,.clarityHomeMetrics>button {background:linear-gradient(145deg,#102838 0%,#0a1c29 80%)!important;border:1px solid rgba(133,180,210,.16)!important;box-shadow:inset 0 1px 0 rgba(190,220,240,.035);border-radius:15px!important;}
-        .clarityHomeValue {padding:15px 13px!important;}
-        .clarityHomeMetrics {gap:7px!important;}
-        .clarityHomeMetrics>button {display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:7px;padding:12px 5px 11px!important;min-height:112px;}
-        .clarityHomeMetrics .metricLabel {font-size:clamp(9px,2.7vw,12px);white-space:nowrap;letter-spacing:-.025em;}
-        .clarityHomeMetrics>button>strong {font-weight:550!important;letter-spacing:-.055em;}
-        .clarityHomeValue>button>strong {font-weight:550!important;}
-        .clarityHomeMetrics meter {height:6px!important;width:82%!important;}
-        .clarityHomeMetrics>button:focus-visible,.clarityHomeValue>button:focus-visible {outline:2px solid #70b9e8;outline-offset:3px;}
-        .clarityHomeMetrics svg text {font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:550!important;font-variant-numeric:tabular-nums;}
-        .clarityHomeValue {background:radial-gradient(ellipse at 92% 10%,#24577c44,transparent 58%),linear-gradient(125deg,#102635,#0a1c29 72%)!important;border-color:#29465b!important;}
-        .clarityHomeValue>button>strong {font-weight:600!important;font-size:clamp(26px,7.4vw,36px)!important;letter-spacing:-.055em;}
-        .clarityHomeValue .valueDecimals {font-size:.72em;color:#a8c0d2;font-weight:450;}
-        .clarityHomeMetrics>button {min-height:132px;padding:12px 6px!important;gap:6px;box-shadow:inset 0 1px 0 #c0e8ff12!important;}
-        .clarityHomeMetrics>button:nth-child(1) {background:radial-gradient(ellipse at 18% 0%,#20557b33,transparent 75%),linear-gradient(155deg,#102635,#091c29)!important;}
-        .clarityHomeMetrics>button:nth-child(2) {background:radial-gradient(ellipse at 80% 0%,#32638d33,transparent 72%),linear-gradient(155deg,#102635,#091c29)!important;}
-        .clarityHomeMetrics>button:nth-child(3) {background:radial-gradient(ellipse at 95% 35%,#20557b33,transparent 75%),linear-gradient(155deg,#102635,#091c29)!important;}
-        .clarityHomeMetrics .metricLabel {white-space:normal;min-height:25px;display:grid;place-items:center;font-weight:550;letter-spacing:-.02em;}
-        .clarityHomeMetrics>button>strong,.homeDial>strong {font-weight:600!important;font-size:clamp(21px,6vw,29px)!important;letter-spacing:-.045em;}
-        .homeDial {position:relative;width:94%;max-width:110px;line-height:0;}
-        .homeDial svg {width:100%;height:auto;}
-        .homeDial>strong {position:absolute;bottom:8%;left:0;right:0;text-align:center;line-height:1;}
-        .homeSegments {display:flex;gap:2px;width:90%;height:6px;}
-        .homeSegments>i {flex:1;background:#284354;border-radius:2px;overflow:hidden;}
-        .homeSegments>i>i {display:block;height:100%;background:linear-gradient(90deg,#159e98,#38d5b1);}
-        .homeRange {position:relative;width:84%;height:4px;border-radius:3px;background:linear-gradient(90deg,#a96b79,#536e83,#42bca9);}
-        .homeRange>i {position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#e3f2f8;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #102838;}
+        .focus .clarityHomeValue,.focus .clarityHomeMetrics>button {background:radial-gradient(ellipse at 85% 0%,rgba(58,126,180,.12),transparent 72%),linear-gradient(155deg,#102635,#091925)!important;border:1px solid #263e50!important;border-radius:14px!important;box-shadow:inset 0 1px 0 #ffffff08!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;}
+        .focus .clarityHomeValue {padding:15px 13px!important;min-height:96px;}
+        .focus .clarityHomeValue>button {font-size:12px!important;font-weight:500!important;color:#b9cddd;line-height:1.4;}
+        .focus .clarityHomeValue>button>strong {font-size:clamp(25px,7vw,34px)!important;font-weight:600!important;letter-spacing:-.04em;color:#edf5fb;line-height:1.2;margin:5px 0;}
+        .clarityHomeValue .valueDecimals {font-size:.76em;font-weight:500;color:#b9cddd;}
+        .focus .clarityHomeValue>button>span {font-size:11px!important;font-weight:500!important;}
+        .focus .clarityHomeMetrics {gap:7px!important;}
+        .focus .clarityHomeMetrics>button {display:grid!important;grid-template-rows:28px 36px 22px 26px;align-items:center;justify-items:center;gap:3px!important;padding:9px 5px!important;min-width:0;min-height:136px;}
+        .focus .clarityHomeMetrics .metricLabel {font-size:clamp(10px,2.8vw,12px);font-weight:500;color:#c5d5e2;line-height:1.15;text-align:center;}
+        .focus .clarityHomeMetrics>button>strong {font-size:clamp(21px,6vw,28px)!important;font-weight:600!important;letter-spacing:-.04em;line-height:1;}
+        .focus .clarityHomeMetrics>button small {font-size:10px!important;font-weight:400!important;color:#a6bfce;line-height:1.25;}
+        .homeDial {width:86%;max-width:96px;height:22px;overflow:hidden;}
+        .homeDial svg {width:100%;height:100%;display:block;}
+        .homeSegments {display:flex;gap:2px;width:86%;height:7px;}
+        .homeSegments>i {flex:1;background:#233e50;border-radius:2px;overflow:hidden;}
+        .homeSegments>i>i {display:block;height:100%;background:#38d5b1;}
+        .homeRange {position:relative;width:84%;height:4px;border-radius:3px;background:#36566b;}
+        .homeRange>i {position:absolute;top:50%;width:8px;height:8px;border-radius:50%;background:#dcebf5;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #102635;}
+        .focus .clarityHomeMetrics>button:focus-visible {outline:2px solid #70b9e8;outline-offset:2px;}
       `}</style>
       <Horizon
         caption="Twój portfel dziś"
@@ -556,7 +537,7 @@ function Home({ p }: { p: Position }) {
       <div className="three clarityHomeMetrics">
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Rozproszenie</span>
-          <div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div))} 100`}/></svg><strong>{div}<small> /100</small></strong></div>
+          <strong>{div}<small> /100</small></strong><div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div))} 100`}/></svg></div>
           <small>1 − HHI</small>
         </button>
         <button onClick={() => go("analysis")}>
