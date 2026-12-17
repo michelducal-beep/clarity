@@ -48,6 +48,10 @@ import {
 } from "./Ledger";
 type Position = ReturnType<typeof portfolio>;
 type Props = { p: Position };
+function visiblePositions(p: Position) {
+  return Object.fromEntries(p.instruments.map((a,i)=>[a.id,p.units[i]]).filter(([,units])=>typeof units==="number"&&units>0).slice(0,50));
+}
+
 const pct = (x: number) =>
   Number.isFinite(x) ? (100 * x).toFixed(2).replace(".", ",") + "%" : "—";
 const routes = ["home", "portfolio", "impact", "sim", "ai"];
@@ -223,7 +227,7 @@ function Conversation({
     let body: ReactNode;
     try {
       const book = await api("live/portfolio");
-      const result = await api("live/chat", {question:q,revision:book.revision,previous:turns.slice(-4).map(t=>t.question.slice(0,600))});
+      const result = await api("live/chat", {question:q,revision:book.revision,visible_positions:visiblePositions(p),previous:turns.slice(-4).map(t=>t.question.slice(0,600))});
       body = result.answer ? <p style={{whiteSpace:"pre-wrap"}}>{result.answer}</p> : <p>Model AI nie zwrócił poprawnej odpowiedzi. Sprawdź dostępność Ollamy i spróbuj ponownie.</p>;
     } catch (e) {
       body = <p role="alert">{e instanceof Error ? e.message : "Brak połączenia z AI."}</p>;
@@ -1250,7 +1254,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
   const week=ranked.filter(x=>Date.now()-Date.parse(x.published)<=7*86400000);
   const visible=week.slice(0,12);
   const event=visible.find(x=>x.id===selected);
-  async function ask(){if(!draft.trim()||busy)return;setLastQuestion(draft.trim());setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
+  async function ask(){if(!draft.trim()||busy)return;setLastQuestion(draft.trim());setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,visible_positions:visiblePositions(p),...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
   if(event && !ai)return <div className="focus">
     <button className="card full" onClick={()=>select("")}>‹ Wszystkie wydarzenia</button>
     <div className="eventCover">
