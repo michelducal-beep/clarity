@@ -475,26 +475,31 @@ function Conversation({
     </div>
   );
 }
-function Home({ p }: { p: Position }) {
-  const [hide, toggle] = useState(false);
-  const { r, div } = model(p);
+function useMarketValuation(p: Position) {
+  const ids = [...new Set(["NVDA","AAPL","BTC",...p.instruments.filter((_,i)=>p.units[i]>0).map(x=>x.id)])].sort().join(",");
   const [quotes, setQuotes] = useState<Record<string,{price_usd:number|null;status:string;observed_at?:string}>>({});
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
-      try { const result = await api("live/dashboard-quotes"); if(active) setQuotes(result.quotes || {}); }
+      try { const result = await api("live/dashboard-quotes?ids="+encodeURIComponent(ids)); if(active) setQuotes(result.quotes || {}); }
       catch { if(active) setQuotes({}); }
       finally { if(active) timer=setTimeout(refresh,300000); }
     }
     void refresh();
     return () => {active=false;clearTimeout(timer);};
-  }, []);
+  }, [ids]);
   const held = p.instruments.map((asset,i)=>({id:asset.id,quantity:p.units[i]})).filter(x=>x.quantity>0);
   const complete = held.every(x=>Number.isFinite(quotes[x.id]?.price_usd) && (quotes[x.id]?.price_usd ?? 0)>0);
   const value = complete ? held.reduce((total,x)=>total+x.quantity*(quotes[x.id].price_usd ?? 0),0) : null;
   const stale = held.some(x=>quotes[x.id]?.status==="stale");
   const formatted = value===null ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
+  return {held, complete, stale, formatted, quotes};
+}
+function Home({ p }: { p: Position }) {
+  const [hide, toggle] = useState(false);
+  const { r, div } = model(p);
+  const {held, complete, stale, formatted, quotes} = useMarketValuation(p);
   const score = diversity(p.w).score;
   const [low, mid, high] = scenarios(r.daily, 63);
   const rangePosition = high > low ? Math.max(0, Math.min(100, (mid-low)/(high-low)*100)) : 50;
@@ -604,7 +609,8 @@ function Overview({
   p: Position;
   analysis?: boolean;
 }) {
-  const { r, nav, value, weights, change, div } = model(p);
+  const { r, weights } = model(p);
+  const {formatted,complete,stale,held} = useMarketValuation(p);
   const data = diversity(p.w),
     sector = data.breakdown[0];
   const sectors = {
@@ -652,14 +658,11 @@ function Overview({
       ) : (
         <>
           <div className="total">
-            {p.modelTotal ? "Pozycje demo" : "Wartość portfela"}
-            <small>β {beta(r.daily).toFixed(2)}</small>
-            <strong>{usd(value)}</strong>
-            <b style={{ color: change < 0 ? "#ff7777" : "#00ebaf" }}>
-              {signed(change)} (3M)
-            </b>
+            Wartość aktywów
+            <strong>{formatted}</strong>
+            <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>
           </div>
-          <Curve data={nav} />
+          <small>Historia i struktura modelowa nie są jeszcze zweryfikowane.</small>
         </>
       )}
       <Donut weights={weights} sectors={sectors} />
