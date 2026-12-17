@@ -164,6 +164,16 @@ let pendingQuestion = "";
 window.addEventListener("clarity-analyze-asset", (e) => { pendingQuestion = String((e as CustomEvent<string>).detail); location.hash = "ai"; });
 type TurnView = { question: string; body: ReactNode };
 type Threads = { active: TurnView[]; past: TurnView[][] };
+function ChatAnswer({result}: {result: {answer?: string; status?: string; sources?: Record<string, unknown>}}) {
+  const quotes = result.sources?.notowania as Record<string,{price_usd?:number;source?:string;observed_at?:string;status?:string}> | undefined;
+  const quote = result.status === "verified_data" && quotes ? Object.entries(quotes)[0] : undefined;
+  if (quote && typeof quote[1].price_usd === "number") {
+    const [ticker, data] = quote;
+    const at = data.observed_at ? new Date(data.observed_at) : null;
+    return <section className="clarityQuoteReply"><div className="clarityQuoteTop"><span>{ticker} · USD</span><span className="clarityQuoteState">{data.status==="success"?"Notowanie rynkowe":"Ostatnie notowanie"}</span></div><strong>{new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(data.price_usd!)}</strong><div className="clarityQuoteMeta"><span>{data.source??"Źródło nieznane"}</span><span>{at&&!isNaN(at.getTime())?at.toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Czas niedostępny"}</span></div></section>;
+  }
+  return <div className="clarityAnswerText">{(result.answer||"Model nie zwrócił poprawnej odpowiedzi.").split(/\n+/).filter(Boolean).map((line,i)=><p key={i}>{line}</p>)}<small>{result.status==="missing"?"Brak danych rynkowych":"Interpretacja AI · wymaga weryfikacji"}</small></div>;
+}
 function Conversation({
   p,
   threads,
@@ -228,7 +238,7 @@ function Conversation({
     try {
       const book = await api("live/portfolio");
       const result = await api("live/chat", {question:q,revision:book.revision,visible_positions:visiblePositions(p),previous:turns.slice(-4).map(t=>t.question.slice(0,600))});
-      body = result.answer ? <p style={{whiteSpace:"pre-wrap"}}>{result.answer}</p> : <p>Model AI nie zwrócił poprawnej odpowiedzi. Sprawdź dostępność Ollamy i spróbuj ponownie.</p>;
+      body = <ChatAnswer result={result}/>;
     } catch (e) {
       body = <p role="alert">{e instanceof Error ? e.message : "Brak połączenia z AI."}</p>;
     } finally { setBusy(false); }
@@ -238,6 +248,17 @@ function Conversation({
     <div className="dialogue">
             <style>{`
               .dialogue { position:relative; isolation:isolate; }
+              .dialogue .reply{padding:12px 0!important;line-height:1.65}
+              .dialogue .reply>div:first-child{font-size:13px;font-weight:600;letter-spacing:.01em;margin-bottom:12px}
+              .clarityQuoteReply{display:grid;gap:12px;padding:17px;border:1px solid #263e52;border-radius:16px;background:linear-gradient(145deg,#102637,#0a1927);min-width:0}
+              .clarityQuoteTop,.clarityQuoteMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#a8bed0}
+              .clarityQuoteTop>span:first-child{font-weight:650;color:#d9e8f5}
+              .clarityQuoteState{font-size:11px;color:#9bbbd5}
+              .clarityQuoteReply>strong{font-size:32px;line-height:1.15;letter-spacing:-.045em;font-weight:620;font-variant-numeric:tabular-nums;color:#f2f7fc}
+              .clarityQuoteMeta{border-top:1px solid #263e52;padding-top:10px}
+              .clarityAnswerText{font-size:14px;line-height:1.7;color:#e0eaf3;overflow-wrap:anywhere}
+              .clarityAnswerText p{margin:0 0 12px;white-space:pre-wrap}
+              .clarityAnswerText small{display:block;color:#9aafc1;font-size:11px;margin-top:12px}
               .dialogue .stream { background:transparent; }
               .dialogue > .clarityAmbient { position:absolute; inset:0 -12px; overflow:hidden; pointer-events:none; z-index:-1; mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 85%,transparent); }
               .dialogue .stream:has(.clarityWelcome) { justify-content:flex-start; align-content:start; }
@@ -310,9 +331,7 @@ function Conversation({
               <article className="reply focus">
                 <div>✦　Clarity AI</div>
                 {t.body}
-                <footer>
-                  Analiza AI · odpowiedź wymaga weryfikacji
-                </footer>
+
               </article>
             </div>
           ))
