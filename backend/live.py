@@ -27,6 +27,7 @@ import nightly
 import factory
 import comparisons
 import listings
+import knowledge
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -529,6 +530,7 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
     if not items:
         weights = news_weights({}, registry, True)
         items = await asyncio.to_thread(live_context.recent_items, weights, registry)
+        facts["news_basis"] = "sample_market_news_not_portfolio_exposure"
         facts["wiadomosci_archiwalne"] = [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
     tools = {}
     if req.holding:
@@ -578,19 +580,37 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
         chosen = list(dict.fromkeys(k for k in assets if k in allowed and k in available))[:5]
         if name == "quotes" and chosen:
             return await dashboard_quotes(",".join(chosen))
-        if name == "history" and chosen and ids:
+        if name == "history" and chosen:
             return dict(await asyncio.gather(*(collect_history(k) for k in chosen)))
         if name == "fundamentals" and chosen:
             rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
             return {k: {field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing")} for k,row in zip(chosen,rows)}
         if name == "portfolio_risk":
             weights = facts.get("portfel_interfejsu", {}).get("weights") if req.visible_positions else p["weights"]
-            if not weights or len(weights)>12 or not set(weights)<=set(available):
+            if not weights or len(weights)>50 or not set(weights)<=set(available):
                 return {"status": "insufficient_evidence"}
             result = await live_features.analyze(weights, available)
             return {k: result.get(k) for k in ("status", "metrics", "as_of", "observations", "methodology", "sources", "missing")}
         if name == "macro":
-            return await live_features.providers.fred()
+            archived = await asyncio.to_thread(regimes.panel, False)
+            try:
+                current_rate = await live_features.providers.fred()
+            except (TimeoutError, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
+                current_rate = {"status": "unavailable"}
+            return {"archive": archived, "fed": current_rate}
+        if name == "asset_intelligence" and chosen:
+            return await asyncio.to_thread(factory.context, chosen, datetime.now(UTC))
+        if name == "relationships" and chosen:
+            return {k: await asyncio.to_thread(knowledge.dna, k) for k in chosen}
+        if name in ("benchmark", "lookthrough"):
+            weights = facts.get("portfel_interfejsu", {}).get("weights") if req.visible_positions else p["weights"]
+            if not weights:
+                return {"status": "insufficient_evidence"}
+            if name == "benchmark":
+                result = await comparisons.compare(weights, available, "SPY")
+                return result.model_dump(mode="json") if isinstance(result, BaseModel) else result
+            result = await asyncio.to_thread(knowledge.lookthrough, knowledge.Basket(weights=weights))
+            return result
         if name == "news":
             return facts.get("wiadomosci_archiwalne") or [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
         return {"status": "unsupported_or_missing_assets"}
