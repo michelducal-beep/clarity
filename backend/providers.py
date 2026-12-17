@@ -115,10 +115,9 @@ async def local_completion(model, prompt, payload, schema):
                 json={
                     "model": model,
                     "stream": False,
-                    "keep_alive": "2m",
                     **({"think": False} if model.lower().startswith("qwen3") else {}),
                     **({"format": schema} if schema is not None else {}),
-                    "options": {"temperature": 0, "num_predict": 1800 if "facts" in payload else 500, "num_ctx": 8192},
+                    "options": {"temperature": 0, "num_predict": 1100 if "facts" in payload else 500, "num_ctx": 8192},
                     "messages": [
                         {"role": "system", "content": prompt},
                         {
@@ -132,16 +131,6 @@ async def local_completion(model, prompt, payload, schema):
             body = response.json()
             if body.get("done_reason") == "length":
                 logging.getLogger(__name__).warning("Ollama reached generation token limit")
-                if schema is None:
-                    content = body["message"]["content"].strip()
-                    # Preserve only completed sentences and explicitly mark incomplete generation.
-                    import re
-                    ends = list(re.finditer(r"[.!?](?=\s|$)", content))
-                    if ends:
-                        content = content[:ends[-1].end()]
-                    else:
-                        raise ValueError("Incomplete model response")
-                    return content + "\n\n[Analiza niepełna: model osiągnął limit generowania.]"
             content = body["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Empty model response")
