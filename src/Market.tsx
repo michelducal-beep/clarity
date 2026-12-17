@@ -150,6 +150,7 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  `}</style>
  <h3 className="deepHeading">Poznaj ryzyko i potencjał</h3>
  {[
+ {title:"Analizuj aktywo z AI",note:"Poznaj potencjał, zagrożenia i znaczenie dla Twojego portfela.",path:"M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z M19 3v4 M17 5h4",open:()=>window.dispatchEvent(new CustomEvent("clarity-analyze-asset",{detail:"Przeanalizuj "+a.name+" ("+a.id+") w kontekście mojego portfela. "+(quote?.price_usd!=null?"Ostatnia dostępna cena: "+quote.price_usd+" USD, źródło: "+(quote.source||"nieznane")+", czas: "+(quote.observed_at||"nieznany")+". ":"Brak potwierdzonej ceny. ")+(own?"Posiadam "+p.units[i]+" jednostek. ":"")+"Oceń potencjał, ryzyka, wydarzenia i dywersyfikację. Oddziel fakty od hipotez, nie wymyślaj danych ani prognoz."}))},
  {title:"Wydarzenia i analogie",note:"Sprawdź, jak podobne sytuacje wpływały na rynek.",path:"M3 5h18v14H3z M7 9h10 M7 13h6 M7 16h8",open:()=>location.hash="impact"},
  {title:"Stres rynkowy i sentyment",note:"Zrozum zmienność i sygnały presji rynkowej.",path:"M3 17a9 9 0 0 1 18 0 M12 17l5-6 M5 17h2 M17 17h2",open:()=>location.hash="stress"},
  {title:"Wpływ na Twój portfel",note:"Zbadaj zmianę alokacji, ryzyka i dywersyfikacji.",path:"M4 20V12h4v8 M10 20V7h4v13 M16 20V3h4v17",open:()=>{window.dispatchEvent(new CustomEvent("pickasset",{detail:i}));location.hash="sim"}}
