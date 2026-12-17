@@ -33,7 +33,7 @@ class InvestorProfile(BaseModel, extra="forbid"):
 
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    question: str = Field(min_length=1, max_length=600)
+    question: str = Field(min_length=1, max_length=6000)
     revision: str = Field(min_length=1, max_length=80)
     investor_profile: InvestorProfile | None = None
     previous: list[Annotated[str, Field(max_length=600)]] = Field(
@@ -477,6 +477,15 @@ def analyst_playbook(question):
 
 
 async def answer(question, facts, tool_runner=None, available_assets=()):
+    # Explicit JSON scenarios only; never let the LLM invent valuation inputs.
+    if question.question.startswith(("DCF:", "DDM:")):
+        from finrobot_valuation import evaluate
+        method, raw_inputs = question.question.split(":", 1)
+        try:
+            scenario = evaluate(method.lower(), json.loads(raw_inputs))
+        except (ValueError, TypeError, ArithmeticError):
+            return dict(answer="Nieprawidłowe lub niekompletne założenia wyceny.", sources={}, status="partial_data")
+        facts["valuation_scenario"] = scenario
     if question.investor_profile:
         facts["investor_profile"] = question.investor_profile.model_dump()
     if _lock.locked():
