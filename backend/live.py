@@ -723,7 +723,17 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         if name == "stress":
             return {k: await historical_stress(k) for k in chosen if k in registry}
         if name == "news":
-            return facts.get("wiadomosci_archiwalne") or [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
+            weights = analysis_weights()
+            if not weights:
+                return {"status": "insufficient_evidence", "reason": "no_portfolio_weights"}
+            try:
+                async with asyncio.timeout(18):
+                    fresh = await live_context.headlines(weights, available)
+                if fresh.get("items"):
+                    items[:] = fresh["items"]
+            except (TimeoutError, HTTPException, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
+                pass
+            return [{k: row.get(k) for k in ("title", "source", "published", "symbols", "url", "uid", "id")} for row in items[:8]] or {"status": "insufficient_evidence", "reason": "no_headlines"}
         return {"status": "unsupported_or_missing_assets"}
     reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
     if (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
