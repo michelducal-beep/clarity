@@ -285,6 +285,23 @@ def canonical_risk(facts):
     return ""
 
 
+def domain_context(facts):
+    """Small explicit evidence packets for economic interpretation."""
+    out = {}
+    for key, row in facts.items():
+        if key.startswith("tool_macro_") and isinstance(row, dict):
+            series = row.get("series") or {}
+            out["macro"] = {"status": row.get("status"), "coverage": row.get("coverage"),
+                "inflation_yoy_fraction": row.get("cpi_yoy_fraction"),
+                "curve_pp": row.get("curve_10y_2y_pp"),
+                "series": {k: {f:v.get(f) for f in ("value","unit","observed","status","source")} for k,v in series.items()}}
+        elif key.startswith("tool_news_") and isinstance(row, list):
+            out["news"] = [{k: str(v.get(k) or "")[:250] for k in ("title","source","published","symbols")} for v in row[:5] if isinstance(v,dict)]
+        elif key.startswith(("tool_research_", "tool_event_research_")):
+            out[key] = compact({key: row})[key]
+    return out
+
+
 def canonical_context(facts):
     """Preserve scalar risk evidence with explicit units outside generic compression."""
     out = {}
@@ -411,9 +428,9 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 if re.search(r"portfel|dywersyfik|korelac|alokac|ryzyk|portfolio|risk", query):
                     mandatory.extend([ToolRequest(tool="portfolio_risk"), ToolRequest(tool="benchmark")])
                 if re.search(r"fed|inflac|makro|stop|gospodar|macro|portfel", query):
-                    mandatory.append(ToolRequest(tool="macro"))
+                    mandatory.insert(0, ToolRequest(tool="macro"))
                 if re.search(r"news|wiadomo|wydarze|dlaczego|wpływ|potencjał|analiz|wycen", query):
-                    mandatory.append(ToolRequest(tool="news"))
+                    mandatory.insert(1, ToolRequest(tool="news"))
                 targets = [a for a in assets if a.upper() in re.findall(r"[A-Z0-9][A-Z0-9.-]*", question.question.upper())]
                 if not targets:
                     targets = list(facts.get("portfel_interfejsu", {}).get("weights") or facts.get("wagi") or assets)
@@ -480,6 +497,9 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                     except (TimeoutError, ValueError, TypeError, providers.IntegrationUnavailable):
                         break
             evidence = compact(facts)
+            domains = domain_context(facts)
+            if domains:
+                evidence["economic_domains"] = domains
             canonical = canonical_context(facts)
             if canonical:
                 evidence["canonical_metrics"] = canonical
@@ -491,7 +511,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             coverage = "\n\nZakres danych ograniczony: " + ", ".join(unavailable) if unavailable else ""
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
-                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Maksymalnie 300 słów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
+                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Wyjaśnij konkretne kanały transmisji: stopy realne i dyskonto przyszłych przepływów, popyt i marże, koszt finansowania, dolar i płynność. Dla każdej wiadomości użytej w analizie podaj źródło, datę, mechanizm i warunek obalający tezę. Dla badań historycznych podaj próbę, horyzont i ograniczenia, jeśli dostępne. Nie zastępuj brakujących badań historią ceny. Maksymalnie 300 słów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
                 dict(
                     question=question.question,
                     facts=evidence,
