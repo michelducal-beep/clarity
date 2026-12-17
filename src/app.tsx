@@ -1618,7 +1618,13 @@ function DemoApp() {
   const [book, setBook] = useState(selectedBook);
   const [trades, update] = useState<Trade[] | null>(() => {
     try {
-      return read(book);
+      const saved = read(book);
+      if (!location.hostname.endsWith(".vercel.app") || saved.length || localStorage.getItem(bookKey(book)) !== null) return saved;
+      return [
+        {id:"NVDA",kind:"trade",quantity:100,price:130,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
+        {id:"AAPL",kind:"trade",quantity:40,price:222.5,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
+        {id:"BTC",kind:"trade",quantity:0.1,price:95000,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"}
+      ];
     } catch {
       return null;
     }
