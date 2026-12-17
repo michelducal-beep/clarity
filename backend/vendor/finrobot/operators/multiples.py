@@ -1,6 +1,7 @@
+# Modified for Clarity: relative imports only; upstream FinRobot, Apache-2.0.
 import math
 from statistics import median, mean
-from finrobot.engine.models.financial import CompanyFinancials, FinancialData, PeerComps
+from ..models.financial import CompanyFinancials, FinancialData, PeerComps
 
 
 # Sanity bounds for peer multiples — a garbage filter, not a "meaningfulness"
