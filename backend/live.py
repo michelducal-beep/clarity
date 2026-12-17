@@ -502,16 +502,30 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
             positions = {k: {"units": units, "value_usd": units * quotes[k]["price_usd"] if k in quotes and quotes[k].get("price_usd") is not None else None} for k, units in req.visible_positions.items()}
             complete = all(v["value_usd"] is not None for v in positions.values())
             total = sum(v["value_usd"] for v in positions.values()) if complete else None
-            facts["portfel_interfejsu"] = dict(basis="pozycje przekazane przez interfejs, niezweryfikowany rejestr transakcji", positions=positions, total_usd=total)
-        if requested:
-            target = next((x for x in requested if x in ids), None)
-            if target and not re.search(r"ile.*koszt|aktualn.*cen|jaka.*cen", req.question.lower()):
-                try:
-                    history = await dashboard_history(target, 365)
-                    points = history["points"]
-                    facts["historia_aktywa"] = dict(asset=target, source=history["source"], first=points[0], last=points[-1], observations=len(points), return_fraction=points[-1]["price"]/points[0]["price"]-1)
-                except HTTPException:
-                    pass
+            weights = {k: v["value_usd"]/total for k,v in positions.items()} if total else {}
+            facts["portfel_interfejsu"] = dict(basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total, weights=weights, capital_hhi=sum(w*w for w in weights.values()) if weights else None, stale=any(quotes.get(k, {}).get("status") != "success" for k in positions))
+            if not p["holdings"]:
+                facts.pop("portfel", None)
+        async def collect_history(target):
+            try:
+                history = await dashboard_history(target, 365)
+                points = history["points"]
+                prices = [v["price"] for v in points]
+                peak = prices[0]
+                drawdown = 0.0
+                for price in prices:
+                    peak = max(peak, price)
+                    drawdown = min(drawdown, price/peak-1)
+                return target, dict(source=history["source"], stale=history["stale"], first=points[0], last=points[-1], observations=len(points), return_fraction=prices[-1]/prices[0]-1, max_drawdown=drawdown)
+            except HTTPException:
+                return target, {"status": "missing"}
+        if not re.search(r"ile.*koszt|aktualn.*cen|jaka.*cen", req.question.lower()):
+            facts["historia_aktywow"] = dict(await asyncio.gather(*(collect_history(k) for k in ids[:5])))
+        if re.search(r"makro|inflac|fed|stop|gospodar|portfel|potencjał|ryzyk", req.question.lower()):
+            try:
+                facts["makro"] = await asyncio.wait_for(live_features.providers.fred(), timeout=8)
+            except (TimeoutError, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
+                pass
     if not items:
         weights = news_weights({}, registry, True)
         items = await asyncio.to_thread(live_context.recent_items, weights, registry)
