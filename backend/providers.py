@@ -119,7 +119,7 @@ async def local_completion(model, prompt, payload, schema):
                     "stream": False,
                     **({"think": reasoning} if model.lower().startswith("qwen3") else {}),
                     **({"format": schema} if schema is not None else {}),
-                    "options": {"temperature": 0.6 if reasoning else 0, "top_p": 0.95 if reasoning else 0.8, "top_k": 20, "num_predict": 3000 if reasoning else (1800 if "facts" in payload else 500), "num_ctx": 8192},
+                    "options": {"temperature": 0.6 if reasoning else 0, "top_p": 0.95 if reasoning else 0.8, "top_k": 20, "num_predict": 4096 if reasoning else (3072 if "facts" in payload else 900), "num_ctx": 8192},
                     "messages": [
                         {"role": "system", "content": prompt},
                         {
@@ -133,12 +133,21 @@ async def local_completion(model, prompt, payload, schema):
             body = response.json()
             if body.get("done_reason") == "length":
                 logging.getLogger(__name__).warning("Ollama reached generation token limit")
-                if schema is None:
-                    raise IntegrationUnavailable("Ollama: odpowiedź niekompletna (limit generowania)")
+                if schema is not None:
+                    raise IntegrationUnavailable("Ollama: niekompletna odpowiedź strukturalna")
             logging.getLogger(__name__).info("Ollama completion: reasoning=%s prompt_tokens=%s generated_tokens=%s duration_ns=%s stop=%s", reasoning, body.get("prompt_eval_count"), body.get("eval_count"), body.get("total_duration"), body.get("done_reason"))
             content = body["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Empty model response")
+            if body.get("done_reason") == "length":
+                # Preserve only completed sentences; never present a clipped report as complete.
+                import re
+                if content.lstrip().startswith(("{", "```")):
+                    raise IntegrationUnavailable("Ollama: niekompletna odpowiedź strukturalna")
+                ends = list(re.finditer(r"[.!?](?=\\s|$)", content))
+                if not ends:
+                    raise IntegrationUnavailable("Ollama: brak pełnego zdania")
+                content = content[:ends[-1].end()] + "\\n\\n[Analiza częściowa: osiągnięto limit generowania.]"
             record("Ollama")
             return content
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
