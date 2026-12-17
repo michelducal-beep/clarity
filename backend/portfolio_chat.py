@@ -281,7 +281,7 @@ def canonical_risk(facts):
             if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
                 lines.append(f"- {label}: {format(value, fmt)}")
         if lines:
-            return "### Wyniki silnika ryzyka\nStan: " + str(row.get("as_of") or "nieznany") + "; obserwacje: " + str(row.get("observations") or "brak") + ".\n" + "\n".join(lines)
+            return "### Wyniki silnika ryzyka\nStan: " + str(row.get("as_of") or "nieznany") + "; liczba sesji historycznych (nie aktywów): " + str(row.get("observations") or "brak") + ".\n" + "\n".join(lines)
     return ""
 
 
@@ -381,7 +381,7 @@ Zwróć JSON: issues (lista wykrytych problemów), corrected_answer (pełna popr
 
 async def review_answer(question, raw, evidence):
     try:
-        async with asyncio.timeout(35):
+        async with asyncio.timeout(45):
             review = Review.model_validate_json(await providers.local_completion(
                 providers.config("OLLAMA_MODEL"), REVIEW_PROMPT,
                 {"question": question, "facts": evidence, "draft": raw[:8000]},
@@ -511,7 +511,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             coverage = "\n\nZakres danych ograniczony: " + ", ".join(unavailable) if unavailable else ""
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
-                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Wyjaśnij konkretne kanały transmisji: stopy realne i dyskonto przyszłych przepływów, popyt i marże, koszt finansowania, dolar i płynność. Dla każdej wiadomości użytej w analizie podaj źródło, datę, mechanizm i warunek obalający tezę. Dla badań historycznych podaj próbę, horyzont i ograniczenia, jeśli dostępne. Nie zastępuj brakujących badań historią ceny. Maksymalnie 300 słów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
+                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Wyjaśnij konkretne kanały transmisji: stopy realne i dyskonto przyszłych przepływów, popyt i marże, koszt finansowania, dolar i płynność. Dla każdej wiadomości użytej w analizie podaj źródło, datę, mechanizm i warunek obalający tezę. Dla badań historycznych podaj próbę, horyzont i ograniczenia, jeśli dostępne. Nie zastępuj brakujących badań historią ceny. Maksymalnie 220 słów. Nie twórz tabel ani sekcji z powtórzeniem wskaźników. Nie przepisuj canonical_metrics. Liczba obserwacji oznacza sesje historyczne, nie liczbę aktywów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
                 dict(
                     question=question.question,
                     facts=evidence,
@@ -522,7 +522,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 None,
             )
             review_note = "Kontrola AI pominięta: ograniczony budżet czasu."
-            if not raw.lstrip().startswith(("{", "```json")) and deadline.when() - asyncio.get_running_loop().time() > 37:
+            if not raw.lstrip().startswith(("{", "```json")) and deadline.when() - asyncio.get_running_loop().time() > 47:
                 raw, review_note = await review_answer(question.question, raw, evidence)
         # The backend attaches supplied evidence, not model-claimed citations.
         # Retain strict validation for legacy structured responses.
