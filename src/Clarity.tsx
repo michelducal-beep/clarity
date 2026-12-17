@@ -4,7 +4,7 @@ import "./clarity-ui.css";
 const destinations = [
   ["Start", "M2 11L12 2L22 11M5 9V21H10V14H14V21H19V9"],
   ["Portfel", "M3 7H21V21H3ZM8 7V4H16V7M3 12H21M11 12V14H13V12"],
-  ["Wydarzenia", "M1 12H6L10 3L14 21L18 10L20 12H23"],
+  ["Wpływ", "M1 12H6L10 3L14 21L18 10L20 12H23"],
   ["Symulator", "M8 3H16M10 3V10L3 21H21L14 10V3M7 15H17"],
   [
     "Clarity AI",
