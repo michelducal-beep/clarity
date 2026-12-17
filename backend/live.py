@@ -485,8 +485,8 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
     facts = await asyncio.to_thread(portfolio_chat.context, p, items)
     # Browser holdings are explicitly labelled, never written to the private ledger.
     registry = await asyncio.to_thread(market.registry)
-    aliases = {"NVIDIA": "NVDA", "APPLE": "AAPL", "BITCOIN": "BTC"}
-    words = re.findall(r"[A-Z0-9][A-Z0-9.-]*", req.question.upper())
+    aliases = {"NVIDIA": "NVDA", "NVIDIE": "NVDA", "NVIDIĘ": "NVDA", "NVIDII": "NVDA", "APPLE": "AAPL", "BITCOIN": "BTC", "BITCOINA": "BTC"}
+    words = re.findall(r"[\w.-]+", req.question.upper())
     requested = list(dict.fromkeys([aliases.get(w, w) for w in words]))
     supported = {"NVDA", "AAPL", "BTC"} | set(registry)
     ids = list(dict.fromkeys([x for x in requested if x in supported] + [x for x in req.visible_positions if x in supported]))[:50]
@@ -512,26 +512,6 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
             facts["portfel_interfejsu"] = dict(basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total, weights=weights, capital_hhi=sum(w*w for w in weights.values()) if weights else None, stale=any(quotes.get(k, {}).get("status") != "success" for k in positions))
             if not p["holdings"]:
                 facts.pop("portfel", None)
-        async def collect_history(target):
-            try:
-                history = await dashboard_history(target, 365)
-                points = history["points"]
-                prices = [v["price"] for v in points]
-                peak = prices[0]
-                drawdown = 0.0
-                for price in prices:
-                    peak = max(peak, price)
-                    drawdown = min(drawdown, price/peak-1)
-                return target, dict(source=history["source"], stale=history["stale"], first=points[0], last=points[-1], observations=len(points), return_fraction=prices[-1]/prices[0]-1, max_drawdown=drawdown)
-            except HTTPException:
-                return target, {"status": "missing"}
-        if not re.search(r"ile.*koszt|aktualn.*cen|jaka.*cen", req.question.lower()):
-            facts["historia_aktywow"] = dict(await asyncio.gather(*(collect_history(k) for k in ids[:5])))
-        if re.search(r"makro|inflac|fed|stop|gospodar|portfel|potencjał|ryzyk", req.question.lower()):
-            try:
-                facts["makro"] = await asyncio.wait_for(live_features.providers.fred(), timeout=8)
-            except (TimeoutError, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
-                pass
     async def collect_history(target):
         try:
             history = await dashboard_history(target, 365)
@@ -547,7 +527,7 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
             return target, dict(source=history["source"], stale=history["stale"], first=points[0], last=points[-1], observations=len(points), return_fraction=prices[-1]/prices[0]-1, max_drawdown=drawdown)
         except (HTTPException, ValueError, KeyError, TypeError):
             return target, {"status": "missing"}
-    if not items:
+    if not items and (ids or p["weights"]):
         weights = news_weights({}, registry, True)
         items = await asyncio.to_thread(live_context.recent_items, weights, registry)
         facts["news_basis"] = "sample_market_news_not_portfolio_exposure"
