@@ -33,3 +33,17 @@ def test_numeric_screen():
 def test_macro_packet():
     facts = {"tool_macro_1": {"status":"partial", "series":{"DFF":{"status":"success","value":4.5,"unit":"percent","source":"FRED","observed":"2026-12-16"}}}}
     assert chat.domain_context(facts)["macro"]["series"]["DFF"]["value"] == 4.5
+
+
+def test_analyst_playbook_portfolio():
+    policy = chat.analyst_playbook("Kompleksowa analiza portfela")
+    assert "Thesis tracker" in policy
+    assert "Earnings analysis" in policy
+    assert "Sector overview" in policy
+    assert "beat/miss" in policy
+
+def test_analyst_playbook_unrelated():
+    assert chat.analyst_playbook("Jaka jest wartość?") == ""
+
+def test_finrobot_policy_loads():
+    assert "Clarity adaptation" in chat.finrobot_policy()
