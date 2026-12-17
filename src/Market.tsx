@@ -56,6 +56,22 @@ export function Mix({w}:{w:number[]}){
  </span><span className="row"><small>Efektywne pozycje <b>{r.effective.toFixed(2)}</b></small><small>Zmienność roczna <b>{pct(r.vol).slice(1)}</b></small></span></button>
 }
 
+function AssetHistory({id}:{id:string}){
+ const [days,setDays]=useState(365),[points,setPoints]=useState<{at:string;price:number}[]>([]),[source,setSource]=useState(""),[status,setStatus]=useState("loading");
+ useEffect(()=>{let alive=true;setPoints([]);setStatus("loading");
+ const url="/api/market-quotes?history="+encodeURIComponent(id)+"&days="+days;
+ fetch(url,{signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(r=>{if(alive){setPoints(r.points||[]);setSource(r.source||"");setStatus("ready");}}).catch(()=>{if(alive)setStatus("missing");});
+ return()=>{alive=false;};},[id,days]);
+ const prices=points.map(x=>x.price),first=prices[0],last=prices.at(-1),change=first&&last?last/first-1:0;
+ const pts=prices.length>1?curve(prices,340,125):[];
+ const gradient=useId().replace(/:/g,"");
+ return <section style={{padding:"14px 0",borderBottom:"1px solid #263748"}}>
+ <div className="row"><small>Historia ceny · USD</small>{pts.length>0&&<b className={change>=0?"green":"red"}>{pct(change)}</b>}</div>
+ {pts.length>0?<svg viewBox="0 0 340 155" role="img" aria-label="Historyczny wykres ceny" style={{width:"100%",display:"block",margin:"12px 0"}}><defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#428fff" stopOpacity=".25"/><stop offset="1" stopColor="#428fff" stopOpacity="0"/></linearGradient></defs>{[25,65,105].map(y=><path key={y} d={"M0 "+y+"H340"} stroke="#263748" strokeDasharray="3 5"/>)}<path d={"M0 140 L"+pts.join(" ")+" L340 140Z"} fill={"url(#"+gradient+")"}/><polyline points={pts.join(" ")} fill="none" stroke="#75b5ff" strokeWidth="2"/><text x="0" y="153" fill="#91a5bd" fontSize="10">{points[0].at.slice(0,10)}</text><text x="340" y="153" textAnchor="end" fill="#91a5bd" fontSize="10">{points.at(-1)?.at.slice(0,10)}</text></svg>:<div style={{minHeight:110,display:"grid",placeItems:"center",color:"#91a5bd"}}>{status==="loading"?"Pobieranie historii…":"Historia notowań niedostępna"}</div>}
+ <div className="period">{[30,90,180,365].map((n,i)=><button key={n} aria-pressed={days===n} onClick={()=>setDays(n)}>{["1M","3M","6M","1R"][i]}</button>)}</div>
+ {pts.length>0&&<small>{source} · dane historyczne</small>}
+ </section>;
+}
 export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  const ref=useRef<HTMLDialogElement>(null)
  const a=catalog[i], own=p.units[i]>0
@@ -72,8 +88,10 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  <small>{a.id} · {a.exchange} · USD</small>
  <h1><QuotePrice id={a.id}/></h1>
  <ProviderQuote id={a.id}/>
+ <AssetHistory id={a.id}/>
+ {own&&<section style={{border:"1px solid #263748",borderRadius:14,padding:14,margin:"14px 0",background:"#0b1c2b"}}><small>Twoja pozycja</small><h2>{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</h2><div className="row"><small>Posiadane jednostki</small><b>{p.units[i]}</b></div></section>}
  <div className="row"><small>Zmienność roczna · model demo</small><b>{pct(risk.vol).slice(1)}</b></div>
- <div className="row"><small>Udział w instrumentach</small><b>{own?pct(p.values[i]/p.total).slice(1):"0%"}</b></div>
+ <div className="row"><small>Udział w instrumentach</small><b>{own?"Wymaga pełnej wyceny":"0%"}</b></div>
  <details><summary>Korelacje · model demo</summary>{catalog.map((x,j)=>i!==j&&<div className="row" key={x.id}>{x.id}<b>{rel[j].toFixed(2)}</b></div>)}</details>
  <p>{a.id==="BTC"?"Podaż i głębokość rynku":a.id==="AAPL"||a.id==="NVDA"?"Wyniki finansowe i mnożniki":"Aktywa netto i opłaty"} · brak danych w tej serii.</p>
  <button className="full" onClick={()=>location.hash="event"+event}>Powiązane wydarzenie i analogie →</button>
