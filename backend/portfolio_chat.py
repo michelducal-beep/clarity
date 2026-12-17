@@ -141,7 +141,7 @@ def compact(facts):
     for key, value in facts.items():
         row = json.loads(json.dumps(trim(value), default=str))
         length = len(json.dumps(row, ensure_ascii=False))
-        if size + length <= 24000:
+        if size + length <= 14000:
             result[key] = row
             size += length
         else:
@@ -177,7 +177,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
     if _lock.locked():
         raise HTTPException(429, "Local model busy")
     try:
-        async with _lock, asyncio.timeout(300):
+        async with _lock, asyncio.timeout(240):
             if tool_runner and (available_assets or any(k != "portfel" for k in facts)):
                 query = question.question.lower()
                 assets = list(available_assets)
@@ -197,7 +197,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                         for name in ("fundamentals", "history", "asset_intelligence"):
                             mandatory.append(ToolRequest(tool=name, assets=targets[i:i+5]))
                 if re.search(r"portfel|dywersyfik|alokac|optymal|portfolio", query):
-                    mandatory[:0] = [ToolRequest(tool="lookthrough"), ToolRequest(tool="optimization")]
+                    mandatory.extend([ToolRequest(tool="lookthrough"), ToolRequest(tool="optimization")])
                 if re.search(r"wydarze|wpływ|news|wiadomo|fed|inflac|kryzys", query):
                     mandatory[:0] = [ToolRequest(tool="event_research"), ToolRequest(tool="research"), ToolRequest(tool="research_validation")]
                 if re.search(r"scenarius|przysz|monte carlo|prognoz|symul", query):
@@ -228,8 +228,11 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                             await asyncio.gather(*(save(call) for call in pending))
                     except TimeoutError:
                         facts["research_limit"] = "Time budget reached; some tools did not finish."
+                        for call in pending:
+                            if not any(k.startswith(f"tool_{call.tool}_") for k in facts):
+                                facts[f"tool_{call.tool}_{len(facts)}"] = {"status": "unavailable", "reason": "time_budget"}
                 await batch(mandatory)
-                for stage in range(1):
+                for stage in range(0 if mandatory else 1):
                     try:
                         async with asyncio.timeout(20):
                             plan = Plan.model_validate_json(await providers.local_completion(
