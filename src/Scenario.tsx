@@ -1,7 +1,7 @@
 import {Info} from "./Explain";
 import { useState, useMemo, useRef } from "react";
 import { Mark, registry } from "./Identity";
-import { Spark, usd, Compare, RiskCheck, type Position } from "./Market";
+import { QuotePrice, usd, Compare, RiskCheck, type Position } from "./Market";
 import { catalog, stats, allocate, market, scenarios } from "./risk.js";
 import { diversity } from "./diversification.js";
 import { Future } from "./Quant";
@@ -339,9 +339,9 @@ export function Scenario({
               {id} · {asset.name}
             </span>
             <small>
-              {usd(asset.price)}
+              <QuotePrice id={asset.id}/>
               <br />
-              {pc(market.at(-1)![index])}
+              
             </small>
             ⌄
           </button>
@@ -361,7 +361,7 @@ export function Scenario({
               value={query}
               onChange={(e) => search(e.target.value)}
             />
-            <small>W symulatorze · ceny demo</small>
+            <small>Notowania USD · analiza ryzyka modelowa</small>
             {catalog.map(
               (x, i) =>
                 (x.name + " " + x.id).toLowerCase().includes(q) && (
@@ -378,11 +378,11 @@ export function Scenario({
                       {x.name}
                       <small>{x.id}</small>
                     </span>
-                    <Spark i={i} />
+                    
                     <small>
-                      {usd(x.price)}
+                      <QuotePrice id={x.id}/>
                       <br />
-                      {pc(market.at(-1)![i])}
+                      
                     </small>
                   </button>
                 ),
