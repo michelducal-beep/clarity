@@ -231,6 +231,31 @@ def fallback(facts):
     return dict(answer="\n".join(lines), sources=sources, status="partial_data" if sources else "provider_unavailable")
 
 
+def canonical_risk(facts):
+    """Render portfolio-level metrics directly; never ask the model to transcribe them."""
+    for key, row in facts.items():
+        if not key.startswith("tool_portfolio_risk_") or not isinstance(row, dict) or row.get("status") != "success":
+            continue
+        m = row.get("metrics") or {}
+        lines = []
+        for field, label, fmt in (
+            ("volatility", "Zmienność roczna", ".2%"),
+            ("var_95", "VaR95 dzienny", ".2%"),
+            ("es", "ES95 dzienny", ".2%"),
+            ("drawdown", "Maksymalne obsunięcie", ".2%"),
+            ("capital_hhi", "Koncentracja HHI", ".4f"),
+            ("effective_holdings", "Efektywna liczba pozycji", ".2f"),
+            ("diversification_score", "Dywersyfikacja (0–100)", ".2f"),
+            ("effective_bets", "Efektywna liczba czynników statystycznych", ".2f"),
+        ):
+            value = m.get(field)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                lines.append(f"- {label}: {format(value, fmt)}")
+        if lines:
+            return "### Wyniki silnika ryzyka\nStan: " + str(row.get("as_of") or "nieznany") + "; obserwacje: " + str(row.get("observations") or "brak") + ".\n" + "\n".join(lines)
+    return ""
+
+
 def parse_answer(raw, evidence):
     # Local models sometimes wrap otherwise valid JSON in a Markdown fence.
     raw = raw.strip()
@@ -279,9 +304,10 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                         for name in ("fundamentals", "history", "asset_intelligence"):
                             mandatory.append(ToolRequest(tool=name, assets=targets[i:i+5]))
                 if re.search(r"portfel|dywersyfik|alokac|optymal|portfolio", query):
-                    mandatory.extend([ToolRequest(tool="lookthrough"), ToolRequest(tool="optimization")])
+                    mandatory.insert(2, ToolRequest(tool="optimization"))
+                    mandatory.append(ToolRequest(tool="lookthrough"))
                 if re.search(r"wydarze|wpływ|news|wiadomo|fed|inflac|kryzys", query):
-                    mandatory[:0] = [ToolRequest(tool="event_research"), ToolRequest(tool="research"), ToolRequest(tool="research_validation")]
+                    mandatory.extend([ToolRequest(tool="event_research"), ToolRequest(tool="research"), ToolRequest(tool="research_validation")])
                 if re.search(r"scenarius|przysz|monte carlo|prognoz|symul", query):
                     mandatory[:0] = [ToolRequest(tool="future"), ToolRequest(tool="investment_simulation")]
                 if re.search(r"stres|kryzys|powiąza", query):
@@ -333,13 +359,15 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                     except (TimeoutError, ValueError, TypeError, providers.IntegrationUnavailable):
                         break
             evidence = compact(facts)
+            risk_table = canonical_risk(facts)
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
-                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem.",
+                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Maksymalnie 450 słów.",
                 dict(
                     question=question.question,
                     facts=evidence,
-                    analytical_context=reasoning_context(facts),
+                    analytical_context=reasoning_context(evidence),
+                    canonical_risk=risk_table,
                     previous=[line[:600] for line in question.previous],
                 ),
                 None,
@@ -360,7 +388,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 ("omitted_context_budget", "unavailable", "missing", "insufficient_evidence")
             ][:16]
         return dict(
-            answer=answer_text,
+            answer=(risk_table + "\n\n" if risk_table else "") + answer_text,
             sources={k: facts[k] for k in source_keys},
             status="unverified_interpretation",
         )
