@@ -262,6 +262,12 @@ function Conversation({
               .clarityAnswerText{font-size:15px;line-height:1.75;color:#e0eaf3;overflow-wrap:anywhere;background:transparent;border:0;padding:0;letter-spacing:0}
               .clarityAnswerText p{margin:0 0 14px;white-space:pre-wrap}.clarityAnswerText h3{font-size:16px;font-weight:650;line-height:1.45;margin:20px 0 8px;color:#f0f5fa}.clarityAnswerText strong{font-weight:650;color:#f0f5fa}.clarityAnswerBullet{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;margin:6px 0;padding-left:4px}
               .clarityAnswerText small{display:block;color:#9aafc1;font-size:11px;margin-top:12px}
+              .dialogue .stream .reply .clarityAnswerText,.dialogue .stream .reply .clarityAnswerText p,.dialogue .stream .reply .clarityAnswerBullet{font-size:17px!important;line-height:1.7!important;font-weight:400;letter-spacing:0!important}
+              .dialogue .stream .reply .clarityAnswerText h3{font-size:19px!important;line-height:1.45!important}
+              .dialogue .stream .reply .clarityAnswerText small{font-size:12px!important;line-height:1.5!important}
+              .dialogue .stream .bubble{font-size:16px!important;line-height:1.55!important}
+              .dialogue .stream .reply>div:first-child{font-size:15px!important}
+
               .dialogue .stream { background:transparent; }
               .dialogue > .clarityAmbient { position:absolute; inset:0 -12px; overflow:hidden; pointer-events:none; z-index:-1; mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 85%,transparent); }
               .dialogue .stream:has(.clarityWelcome) { justify-content:flex-start; align-content:start; }
