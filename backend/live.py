@@ -476,6 +476,15 @@ async def archived_news(book: Book = "main"):
 
 @router.post("/chat")
 async def chat(req: AnalyticalQuestion, book: Book = "main"):
+    # Bound the entire request, including market-data preparation and revision checks.
+    try:
+        async with asyncio.timeout(360):
+            return await _chat(req, book)
+    except TimeoutError:
+        return dict(answer="Przekroczono limit czasu przygotowania analizy. Nie udało się potwierdzić danych lub zakończyć obliczeń. Spróbuj ponownie z węższym pytaniem.", sources={}, status="provider_unavailable", tools={})
+
+
+async def _chat(req: AnalyticalQuestion, book: Book):
     p = await dashboard(book)
     if req.revision != p["revision"]:
         raise HTTPException(409, "Portfolio changed")
@@ -705,7 +714,7 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
             return facts.get("wiadomosci_archiwalne") or [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
         return {"status": "unsupported_or_missing_assets"}
     reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
-    if (await dashboard(book))["revision"] != req.revision:
+    if (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
     return dict(reply, tools=tools)
 
