@@ -285,6 +285,28 @@ def canonical_risk(facts):
     return ""
 
 
+def evidence_checks(facts):
+    """Check deterministic risk identities, without treating model prose as verified."""
+    issues = []
+    for key, row in facts.items():
+        if not key.startswith("tool_portfolio_risk_") or not isinstance(row, dict) or row.get("status") != "success":
+            continue
+        m = row.get("metrics") or {}
+        def number(name):
+            x = m.get(name)
+            return x if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
+        hhi, holdings = number("capital_hhi"), number("effective_holdings")
+        var, es = number("var_95"), number("es")
+        div = number("diversification_score")
+        if hhi is not None and holdings is not None and (hhi <= 0 or not math.isclose(hhi * holdings, 1, rel_tol=0.01)):
+            issues.append(key + ": niespójność HHI i efektywnej liczby pozycji")
+        if var is not None and es is not None and es + 1e-8 < var:
+            issues.append(key + ": ES poniżej VaR")
+        if div is not None and not 0 <= div <= 100:
+            issues.append(key + ": dywersyfikacja poza skalą")
+    return issues
+
+
 def parse_answer(raw, evidence):
     # Local models sometimes wrap otherwise valid JSON in a Markdown fence.
     raw = raw.strip()
@@ -390,6 +412,9 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                     except (TimeoutError, ValueError, TypeError, providers.IntegrationUnavailable):
                         break
             evidence = compact(facts)
+            issues = evidence_checks(facts)
+            if issues:
+                return dict(answer="Wstrzymano interpretację AI z powodu niespójności danych: " + "; ".join(issues), sources={}, status="partial_data")
             risk_table = canonical_risk(facts)
             unavailable = [k for k,v in evidence.items() if isinstance(v,dict) and (v.get("status") in ("unavailable","missing","insufficient_evidence","omitted_context_budget") or v.get("context_reduced"))]
             coverage = "\n\nZakres danych ograniczony: " + ", ".join(unavailable) if unavailable else ""
