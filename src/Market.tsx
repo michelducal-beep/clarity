@@ -123,13 +123,9 @@ export function RiskCheck({w,id}:{w:number[],id:string}){
 }
 
 export type MarketQuote = {price_usd:number|null;status:string;source?:string;observed_at?:string};
-const previewPrices:Record<string,number>={NVDA:130,AAPL:222.5,BTC:95000};
 export async function loadMarketQuotes(ids:string):Promise<Record<string,MarketQuote>> {
- const preview=location.hostname.endsWith(".vercel.app");
- let rows:Record<string,MarketQuote>={};
- try {const result=await api("live/dashboard-quotes?ids="+encodeURIComponent(ids));rows=result.quotes||{};} catch(e){if(!preview)throw e;}
- if(preview) for(const id of ids.split(",")) if(!(Number(rows[id]?.price_usd)>0)&&previewPrices[id]) rows[id]={price_usd:previewPrices[id],status:"demo",source:"Cena przykładowa"};
- return rows;
+ const result=await api("live/dashboard-quotes?ids="+encodeURIComponent(ids));
+ return result.quotes||{};
 }
 export function useProviderQuote(id:string) {
  const [quote,setQuote]=useState<MarketQuote|null>(null);
