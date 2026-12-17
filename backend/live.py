@@ -487,6 +487,17 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
     if ids:
         quotes = (await dashboard_quotes(",".join(ids)))["quotes"]
         facts["notowania"] = {k: {f: row.get(f) for f in ("price_usd", "source", "observed_at", "status")} for k, row in quotes.items()}
+        targets = [x for x in requested if x in quotes]
+        if len(targets) == 1 and re.search(r"ile.*koszt|aktualn.*cen|jaka.*cen|kurs", req.question.lower()) and not re.search(r"potencjał|ryzyk|prognoz|dlaczego|histori", req.question.lower()):
+            ticker = targets[0]
+            row = quotes[ticker]
+            price = row.get("price_usd")
+            if price is None:
+                answer = f"Brak potwierdzonego notowania {ticker}. Dostawca nie zwrócił ceny."
+            else:
+                label = "Ostatnie dostępne notowanie" if row.get("status") != "success" else "Cena rynkowa"
+                answer = f"{label} {ticker}: ${price:,.2f} USD.\nŹródło: {row.get('source') or 'nieznane'}.\nCzas notowania: {row.get('observed_at') or 'nieznany'}."
+            return dict(answer=answer, sources={"notowania": {ticker: facts["notowania"][ticker]}}, status="verified_data" if price is not None else "missing", tools={})
         if req.visible_positions:
             positions = {k: {"units": units, "value_usd": units * quotes[k]["price_usd"] if k in quotes and quotes[k].get("price_usd") is not None else None} for k, units in req.visible_positions.items()}
             complete = all(v["value_usd"] is not None for v in positions.values())
