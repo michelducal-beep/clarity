@@ -307,6 +307,31 @@ def evidence_checks(facts):
     return issues
 
 
+def numeric_warnings(answer, evidence):
+    """Conservative screening of explicit percentages against supplied numbers."""
+    numbers = []
+    def visit(value):
+        if isinstance(value, dict):
+            for item in value.values():
+                visit(item)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                visit(item)
+        elif isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            numbers.append(float(value))
+    visit(evidence)
+    visit(analytical_evidence(evidence))
+    warnings = []
+    for match in re.finditer(r"(?<![\w.,])[-−+]?\d+(?:[.,]\d+)?\s*%", answer):
+        token = match.group()
+        value = float(token.replace("%", "").replace(",", ".").replace("−", "-").strip())
+        # Both percentage-point and fractional representations occur in tools.
+        if not any(abs(value - candidate) <= 0.051 for n in numbers for candidate in (n, n*100)):
+            if token not in warnings:
+                warnings.append(token)
+    return warnings[:12]
+
+
 class Review(BaseModel, extra="forbid"):
     issues: list[Annotated[str, Field(max_length=300)]] = Field(default_factory=list, max_length=6)
     corrected_answer: str = Field(min_length=1, max_length=8000)
@@ -476,6 +501,9 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 if not isinstance(value, dict) or value.get("status") not in
                 ("omitted_context_budget", "unavailable", "missing", "insufficient_evidence")
             ][:16]
+        suspicious = numeric_warnings(answer_text, evidence)
+        if suspicious:
+            review_note += " Procenty bez dopasowania do przekazanych danych (wymagają sprawdzenia): " + ", ".join(suspicious) + "."
         return dict(
             answer=(risk_table + "\n\n" if risk_table else "") + answer_text + coverage + ("\n\n" + review_note if review_note else ""),
             sources={k: facts[k] for k in source_keys},
