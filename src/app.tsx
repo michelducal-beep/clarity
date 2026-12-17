@@ -5,6 +5,7 @@ import { Action as Shortcut, Bars, Story as LiveStory } from "./Identity";
 import { Dock, Horizon, Curve, Structure as Donut } from "./Clarity";
 import {
   RiskCheck,
+  QuotePrice,
   Asset,
   Mark,
   Mix,
@@ -41,7 +42,6 @@ import {
   type Trade,
   Accounts,
   Entry,
-  Results,
   History,
   selectedBook,
 } from "./Ledger";
@@ -747,6 +747,9 @@ function Book({
   const [external, pick] = useState("");
   const [found, show] = useState<{ id: string; name: string }[]>([]);
   const [notice, notify] = useState("");
+  const {quotes,complete,formatted,held} = useMarketValuation(p);
+  const marketValue = (i:number) => {const q=quotes[p.instruments[i].id];return q?.price_usd!=null&&Number.isFinite(q.price_usd)&&q.price_usd>0?p.units[i]*q.price_usd:null;};
+  const money = (n:number|null) => n===null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
   const a = catalog[idx];
   const q = query.trim().toLowerCase();
   const matches = catalog.filter(
@@ -911,7 +914,7 @@ function Book({
               {a.id} · {a.exchange} · {a.currency}
             </h2>
             <small>
-              {a.isin} · cena demo {pln(a.price)} · masz {p.units[idx]} szt.
+              {a.isin} · notowanie <QuotePrice id={a.id}/> · masz {p.units[idx]} szt.
             </small>
             <Entry key={a.id} id={a.id} trades={trades} save={save} />
           </>
@@ -921,13 +924,13 @@ function Book({
   return (
     <>
       <Accounts name={book} select={switchBook} />
-      <Results p={p} />
+      <div className="card"><small>Wartość aktywów · USD</small><h2>{formatted}</h2><small>{complete?"Notowania dostawców":"Brak pełnych notowań"} · historyczne koszty pozostają w PLN</small></div>
       <button className="primary" onClick={() => go("search")}>
         + Dodaj transakcję
       </button>
-      {p.total > 0 && <Strip w={p.values.map((v: number) => v / p.total)} />}
-      {p.total ? (
-        active(p.values).map((i) => (
+      
+      {held.length ? (
+        active(p.units).map((i) => (
           <div
             key={i}
             className="row asset"
@@ -940,13 +943,11 @@ function Book({
               <small>Śr. {pln(p.cost[i] / p.units[i])}</small>
             </div>
             <div>
-              <b>{usd(p.values[i])}</b>
+              <b>{money(marketValue(i))}</b>
               <br />
-              <small>{pct(p.values[i] / p.total)}</small>
+              <small><QuotePrice id={p.instruments[i].id}/> / szt.</small>
               <br />
-              <small className={p.values[i] >= p.cost[i] ? "green" : "red"}>
-                {usd(p.values[i] - p.cost[i])}
-              </small>
+              <small>Wynik USD wymaga weryfikacji kosztu zakupu</small>
             </div>
             {catalog[i] && (
               <button
@@ -956,36 +957,7 @@ function Book({
                 <Spark i={i} />
               </button>
             )}
-            {i >= catalog.length ? (
-              <small>
-                {p.instruments[i].source === "mark"
-                  ? "Wycena ręczna"
-                  : "Cena transakcji"}{" "}
-                · {pln(p.instruments[i].price)} ·{" "}
-                {new Date(p.instruments[i].at).toLocaleString("pl")}
-                <button className="full" onClick={() => go("search")}>
-                  Operacje i wyceny
-                </button>
-              </small>
-            ) : (
-              <button
-                onClick={() =>
-                  save([
-                    ...trades,
-                    {
-                      id: p.instruments[i].id,
-                      quantity: -p.units[i],
-                      kind: "trade",
-                      currency: "PLN",
-                      price: p.instruments[i].price,
-                      at: new Date().toISOString(),
-                    },
-                  ])
-                }
-              >
-                Zamknij
-              </button>
-            )}
+            <button onClick={()=>go("search")}>Dodaj operację</button>
           </div>
         ))
       ) : (
