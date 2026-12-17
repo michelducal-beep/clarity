@@ -566,7 +566,35 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
                 }
     if tools and (await dashboard(book))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
-    reply = await portfolio_chat.answer(req, facts)
+    available = dict(registry)
+    for ticker, kind, mapping in (
+        ("NVDA", "equity", {"eod": "NVDA.US", "twelve": "NVDA", "sec": "1045810"}),
+        ("AAPL", "equity", {"eod": "AAPL.US", "twelve": "AAPL", "sec": "320193"}),
+        ("BTC", "crypto", {"coingecko": "bitcoin"}),
+    ):
+        available[ticker] = dict(id=ticker, ticker=ticker, kind=kind, currency="USD", mic="XNAS" if kind=="equity" else None, providers=mapping)
+    allowed = set(ids) | set(req.visible_positions) | set(p["weights"])
+    async def run_tool(name, assets):
+        chosen = list(dict.fromkeys(k for k in assets if k in allowed and k in available))[:5]
+        if name == "quotes" and chosen:
+            return await dashboard_quotes(",".join(chosen))
+        if name == "history" and chosen and ids:
+            return dict(await asyncio.gather(*(collect_history(k) for k in chosen)))
+        if name == "fundamentals" and chosen:
+            rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
+            return {k: {field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing")} for k,row in zip(chosen,rows)}
+        if name == "portfolio_risk":
+            weights = facts.get("portfel_interfejsu", {}).get("weights") if req.visible_positions else p["weights"]
+            if not weights or len(weights)>12 or not set(weights)<=set(available):
+                return {"status": "insufficient_evidence"}
+            result = await live_features.analyze(weights, available)
+            return {k: result.get(k) for k in ("status", "metrics", "as_of", "observations", "methodology", "sources", "missing")}
+        if name == "macro":
+            return await live_features.providers.fred()
+        if name == "news":
+            return facts.get("wiadomosci_archiwalne") or [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
+        return {"status": "unsupported_or_missing_assets"}
+    reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
     return dict(reply, tools=tools)
 
 
