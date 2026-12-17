@@ -615,12 +615,24 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             result = await live_features.analyze(weights, available)
             return {k: result.get(k) for k in ("status", "metrics", "as_of", "observations", "methodology", "sources", "missing", "sensitivity", "replay", "quality", "individual", "sentiment_groups")}
         if name == "macro":
-            archived = await asyncio.to_thread(regimes.panel, False)
+            panel = await asyncio.to_thread(regimes.panel, False)
+            priority = ("DFF", "CPIAUCSL", "DGS10", "DGS2", "UNRATE", "VIXCLS", "NFCI", "BAMLH0A0HYM2", "DFII10", "DTWEXBGS")
+            missing = [code for code in priority if panel["series"][code]["status"] != "success"]
+            sem = asyncio.Semaphore(3)
+            async def refresh_one(code):
+                try:
+                    async with sem, asyncio.timeout(7):
+                        await regimes.update(code)
+                except (TimeoutError, ValueError, live_features.providers.IntegrationUnavailable):
+                    pass
             try:
-                current_rate = await live_features.providers.fred()
-            except (TimeoutError, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
-                current_rate = {"status": "unavailable"}
-            return {"archive": archived, "fed": current_rate}
+                async with asyncio.timeout(19):
+                    await asyncio.gather(*(refresh_one(code) for code in missing))
+            except TimeoutError:
+                pass
+            panel = await asyncio.to_thread(regimes.panel, False)
+            return {**{k: panel[k] for k in ("status", "as_of", "coverage", "curve_10y_2y_pp", "cpi_yoy_fraction", "vintage")},
+                    "series": {code: {k: row.get(k) for k in ("status", "value", "unit", "observed", "source", "available_at")} for code, row in panel["series"].items()}}
         if name == "asset_intelligence" and chosen:
             return await asyncio.to_thread(factory.context, chosen, datetime.now(UTC))
         if name == "relationships" and chosen:
