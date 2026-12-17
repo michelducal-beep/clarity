@@ -4,13 +4,12 @@ import asyncio
 import json
 import logging
 import math
-import math
 import re
 from datetime import datetime, timezone, date
 
 from fastapi import HTTPException
 from typing import Annotated, Literal
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, ValidationError
 
 import live_features
 import providers
@@ -232,6 +231,28 @@ def fallback(facts):
     return dict(answer="\n".join(lines), sources=sources, status="partial_data" if sources else "provider_unavailable")
 
 
+def parse_answer(raw, evidence):
+    # Local models sometimes wrap otherwise valid JSON in a Markdown fence.
+    raw = raw.strip()
+    if raw.startswith("```") and raw.endswith("```"):
+        raw = raw.split("\n", 1)[-1][:-3].strip()
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("answer_not_object")
+    answer = data.get("answer")
+    sources = data.get("sources")
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("answer_missing")
+    if isinstance(sources, str):
+        sources = [sources]
+    if not isinstance(sources, list) or not sources:
+        raise ValueError("sources_missing")
+    if any(not isinstance(key, str) or key not in evidence for key in sources):
+        raise ValueError("unknown_source")
+    # Ignore harmless extra fields and duplicate citations, not unknown citations.
+    return Answer(answer=answer.strip(), sources=list(dict.fromkeys(sources))[:16])
+
+
 async def answer(question, facts, tool_runner=None, available_assets=()):
     if question.investor_profile:
         facts["investor_profile"] = question.investor_profile.model_dump()
@@ -311,18 +332,19 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                             break
                     except (TimeoutError, ValueError, TypeError, providers.IntegrationUnavailable):
                         break
+            evidence = compact(facts)
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
                 PROMPT,
                 dict(
                     question=question.question,
-                    facts=compact(facts),
+                    facts=evidence,
                     analytical_context=reasoning_context(facts),
                     previous=[line[:600] for line in question.previous],
                 ),
-                Answer.model_json_schema(),
+                {"type": "object", "properties": {"answer": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string", "enum": list(evidence)}}}, "required": ["answer", "sources"]},
             )
-        result = Answer.model_validate_json(raw)
+        result = parse_answer(raw, evidence)
         if not result.answer.strip() or any(key not in facts for key in result.sources):
             raise ValueError()
         return dict(
@@ -332,6 +354,12 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
         )
     except (ValueError, TypeError, TimeoutError, providers.IntegrationUnavailable) as exc:
         reason = str(exc) if isinstance(exc, providers.IntegrationUnavailable) else type(exc).__name__
+        if isinstance(exc, ValidationError):
+            reason += ": " + ", ".join(".".join(map(str, e["loc"])) + "/" + e["type"] for e in exc.errors(include_input=False)[:5])
+        elif isinstance(exc, json.JSONDecodeError):
+            reason += f" at {exc.pos}"
+        elif str(exc) in ("answer_not_object", "answer_missing", "sources_missing", "unknown_source"):
+            reason += ": " + str(exc)
         logging.getLogger(__name__).warning("Clarity chat failed: %s", reason)
         reply = fallback(facts)
         reply["answer"] += "\n\nDiagnostyka AI: " + reason
