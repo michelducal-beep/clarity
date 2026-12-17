@@ -124,7 +124,7 @@ export function RiskCheck({w,id}:{w:number[],id:string}){
 
 export type MarketQuote = {price_usd:number|null;status:string;source?:string;observed_at?:string};
 export async function loadMarketQuotes(ids:string):Promise<Record<string,MarketQuote>> {
- const result=await api("live/dashboard-quotes?ids="+encodeURIComponent(ids));
+ const result=location.hostname.endsWith(".vercel.app") ? await fetch("/api/market-quotes?ids="+encodeURIComponent(ids),{signal:AbortSignal.timeout(25000)}).then(r=>{if(!r.ok)throw Error("Notowania niedostępne");return r.json();}) : await api("live/dashboard-quotes?ids="+encodeURIComponent(ids));
  return result.quotes||{};
 }
 export function useProviderQuote(id:string) {
