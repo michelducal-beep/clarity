@@ -249,7 +249,7 @@ function Conversation({
     <div className="dialogue">
             <style>{`
               .dialogue { position:relative; isolation:isolate; }
-              .dialogue .stream .bubble{display:block!important;box-sizing:border-box;width:fit-content!important;max-width:85%!important;margin:16px 0 14px auto!important;padding:12px 16px!important;border-radius:20px 20px 5px 20px!important;background:#152b3c!important;border:1px solid #263d50!important;box-shadow:none!important;color:#e8f0f7!important;font-size:14px!important;font-weight:400!important;line-height:1.55!important;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left!important}
+              .dialogue .stream .bubble{display:block!important;box-sizing:border-box;width:fit-content!important;max-width:85%!important;margin:16px 0 14px auto!important;padding:12px 16px!important;border-radius:20px 20px 5px 20px!important;background:#152b3c!important;border:1px solid #263d50!important;box-shadow:none!important;color:#e8f0f7!important;font-size:16px!important;font-weight:400!important;line-height:1.55!important;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left!important}
               .dialogue .stream .bubble::before,.dialogue .stream .bubble::after{content:none!important;display:none!important}
               .dialogue .reply{padding:12px 0!important;line-height:1.65}
               .dialogue .reply>div:first-child{font-size:13px;font-weight:600;letter-spacing:.01em;margin-bottom:12px}
@@ -259,9 +259,9 @@ function Conversation({
               .clarityQuoteState{font-size:11px;color:#9bbbd5}
               .clarityQuoteReply>strong{font-size:32px;line-height:1.15;letter-spacing:-.045em;font-weight:620;font-variant-numeric:tabular-nums;color:#f2f7fc}
               .clarityQuoteMeta{border-top:1px solid #263e52;padding-top:10px}
-              .clarityAnswerText{font-size:15px;line-height:1.75;color:#e0eaf3;overflow-wrap:anywhere;background:transparent;border:0;padding:0;letter-spacing:0}
-              .clarityAnswerText p{margin:0 0 14px;white-space:pre-wrap}.clarityAnswerText h3{font-size:16px;font-weight:650;line-height:1.45;margin:20px 0 8px;color:#f0f5fa}.clarityAnswerText strong{font-weight:650;color:#f0f5fa}.clarityAnswerBullet{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;margin:6px 0;padding-left:4px}
-              .clarityAnswerText small{display:block;color:#9aafc1;font-size:11px;margin-top:12px}
+              .dialogue .reply .clarityAnswerText{font-size:17px!important;line-height:1.65!important;color:#e0eaf3;overflow-wrap:anywhere;background:transparent;border:0;padding:0;letter-spacing:0}
+              .dialogue .reply .clarityAnswerText p{font-size:inherit!important;line-height:inherit!important;margin:0 0 14px;white-space:pre-wrap}.clarityAnswerText h3{font-size:19px;font-weight:650;line-height:1.45;margin:20px 0 8px;color:#f0f5fa}.clarityAnswerText strong{font-weight:650;color:#f0f5fa}.clarityAnswerBullet{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;margin:6px 0;padding-left:4px}
+              .clarityAnswerText small{display:block;color:#9aafc1;font-size:12px;margin-top:12px}
               .dialogue .stream .reply .clarityAnswerText,.dialogue .stream .reply .clarityAnswerText p,.dialogue .stream .reply .clarityAnswerBullet{font-size:17px!important;line-height:1.7!important;font-weight:400;letter-spacing:0!important}
               .dialogue .stream .reply .clarityAnswerText h3{font-size:19px!important;line-height:1.45!important}
               .dialogue .stream .reply .clarityAnswerText small{font-size:12px!important;line-height:1.5!important}
