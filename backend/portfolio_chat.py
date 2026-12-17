@@ -443,6 +443,24 @@ def parse_answer(raw, evidence):
     return Answer(answer=answer.strip(), sources=list(dict.fromkeys(sources))[:16])
 
 
+def finrobot_policy():
+    """Adapt upstream V2 instructions to existing Clarity tool contracts."""
+    from pathlib import Path
+    upstream = (Path(__file__).resolve().parent / "vendor" / "finrobot" / "instructions.md").read_text(encoding="utf-8")
+    # Only transfer role and integrity rules; upstream tool names are not registered here.
+    role = upstream.split("## Modes", 1)[0].replace("You are FinRobot", "You are Clarity AI")
+    integrity = upstream.split("## Data integrity", 1)[1].split("## Language", 1)[0]
+    return role + "\n" + integrity + """
+Clarity adaptation: portfolio and crypto analysis are in scope. Use only supplied
+facts and registered Clarity tools. For every material conclusion identify the
+asset, evidence key, observation date if available, economic mechanism and
+uncertainty. Distinguish reported earnings from valuation, historical correlation
+from causation, and scenarios from forecasts. Never infer missing measurements.
+For deep portfolio requests cover risk, fundamentals, macro, news, historical
+research and allocation; explicitly identify unavailable domains. Respond in Polish.
+"""
+
+
 async def answer(question, facts, tool_runner=None, available_assets=()):
     if question.investor_profile:
         facts["investor_profile"] = question.investor_profile.model_dump()
@@ -546,7 +564,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             reports = {}  # Single synthesis baseline; avoid spending the answer budget on repeated model calls.
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
-                PROMPT + "\nJako główny analityk oceń raporty specjalistów względem facts; raporty są hipotezami, nie nowymi dowodami. Zwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Wyjaśnij konkretne kanały transmisji: stopy realne i dyskonto przyszłych przepływów, popyt i marże, koszt finansowania, dolar i płynność. Dla każdej wiadomości użytej w analizie podaj źródło, datę, mechanizm i warunek obalający tezę. Dla badań historycznych podaj próbę, horyzont i ograniczenia, jeśli dostępne. Nie zastępuj brakujących badań historią ceny. Maksymalnie 220 słów. Nie twórz tabel ani sekcji z powtórzeniem wskaźników. Nie przepisuj canonical_metrics. Liczba obserwacji oznacza sesje historyczne, nie liczbę aktywów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
+                finrobot_policy() + "\n" + PROMPT + "\nJako główny analityk oceń raporty specjalistów względem facts; raporty są hipotezami, nie nowymi dowodami. Zwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Wyjaśnij konkretne kanały transmisji: stopy realne i dyskonto przyszłych przepływów, popyt i marże, koszt finansowania, dolar i płynność. Dla każdej wiadomości użytej w analizie podaj źródło, datę, mechanizm i warunek obalający tezę. Dla badań historycznych podaj próbę, horyzont i ograniczenia, jeśli dostępne. Nie zastępuj brakujących badań historią ceny. Maksymalnie 220 słów. Nie twórz tabel ani sekcji z powtórzeniem wskaźników. Nie przepisuj canonical_metrics. Liczba obserwacji oznacza sesje historyczne, nie liczbę aktywów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
                 dict(
                     question=question.question,
                     facts=evidence,
