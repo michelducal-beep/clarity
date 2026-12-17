@@ -207,7 +207,7 @@ async def scheduled(minutes, cap):
         if monitor_news(enabled):
             try:
                 registry = market.registry()
-                context_weights = news_weights(weights, registry, status == "empty")
+                context_weights = news_weights(weights, registry, False)
                 news = await live_context.headlines(context_weights, registry)
                 news_status = news.get("status", "unknown")
                 if weights:
