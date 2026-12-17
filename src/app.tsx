@@ -382,15 +382,10 @@ function Conversation({
       <div ref={scroll} className="stream" role="log">
             <style>{`
               .dialogue .stream { position:relative; isolation:isolate; }
-              .dialogue .stream .clarityAmbient { position:absolute; inset:0; height:100%; overflow:hidden; pointer-events:none; z-index:-1; opacity:.65; mask-image:linear-gradient(#000 0%,#000 70%,transparent 100%); }
-              .dialogue .stream .clarityOrbit { transform-origin:180px 100px; animation:clarityOrbit 38s linear infinite; }
-              .dialogue .stream .clarityGlow { animation:clarityGlow 9s ease-in-out infinite alternate; }
-              @keyframes clarityOrbit { to { transform:rotate(360deg); } }
-              @keyframes clarityGlow { from { opacity:.28; } to { opacity:.62; } }
-              @media(prefers-reduced-motion:reduce){ .dialogue .stream .clarityOrbit,.dialogue .stream .clarityGlow { animation:none; } }
+              .dialogue .stream .clarityAmbient { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:-1; }
               .dialogue .stream:has(.clarityWelcome) { justify-content:flex-start; align-content:start; }
             `}</style>
-            <div className="clarityAmbient" aria-hidden="true"><svg viewBox="0 0 360 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="clarityAmbientGlow"><stop offset="0" stopColor="#287eb6" stopOpacity=".35"/><stop offset="1" stopColor="#287eb6" stopOpacity="0"/></radialGradient></defs><ellipse className="clarityGlow" cx="180" cy="90" rx="165" ry="115" fill="url(#clarityAmbientGlow)"/><g className="clarityOrbit" fill="none" stroke="#76bce8" strokeOpacity=".13"><ellipse cx="180" cy="100" rx="142" ry="65" transform="rotate(-24 180 100)"/><ellipse cx="180" cy="100" rx="116" ry="83" transform="rotate(32 180 100)"/><circle cx="180" cy="100" r="95" strokeDasharray="2 12"/><circle cx="311" cy="57" r="2" fill="#9cdcff" stroke="none"/><circle cx="65" cy="146" r="2" fill="#9cdcff" stroke="none"/></g></svg></div>
+            <div className="clarityAmbient" aria-hidden="true"><svg viewBox="0 0 360 720" width="100%" height="100%" preserveAspectRatio="xMidYMax slice"><defs><radialGradient id="clarityAmbientGlow" cx="85%" cy="76%" r="65%"><stop offset="0" stopColor="#154c72" stopOpacity=".48"/><stop offset="1" stopColor="#154c72" stopOpacity="0"/></radialGradient><linearGradient id="clarityFiber" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#21628e" stopOpacity="0"/><stop offset=".55" stopColor="#489acb" stopOpacity=".22"/><stop offset="1" stopColor="#7bc7ed" stopOpacity=".06"/></linearGradient></defs><rect width="360" height="720" fill="url(#clarityAmbientGlow)"/><g fill="none" stroke="url(#clarityFiber)" strokeWidth=".8">{Array.from({length:24},(_,i)=><path key={i} d={`M ${-130+i*8} 760 C ${40+i*7} ${580-i*3}, ${370+i*4} ${690-i*12}, ${420+i*3} ${170+i*9}`}/>)}</g><g fill="#8bc9e9" opacity=".18"><circle cx="302" cy="480" r="1.8"/><circle cx="245" cy="590" r="1.4"/><circle cx="336" cy="350" r="1.5"/><circle cx="182" cy="650" r="1.2"/></g></svg></div>
 
         {!turns.length ? (
           <div className="welcome clarityWelcome" style={{position:"relative",margin:"0 auto auto",paddingTop:28,justifyContent:"flex-start",minHeight:0}}>
