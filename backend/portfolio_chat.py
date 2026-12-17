@@ -285,6 +285,21 @@ def canonical_risk(facts):
     return ""
 
 
+def canonical_context(facts):
+    """Preserve scalar risk evidence with explicit units outside generic compression."""
+    out = {}
+    fields = {"volatility":"annual_fraction", "var_95":"daily_loss_fraction",
+              "es":"daily_loss_fraction", "drawdown":"fraction",
+              "capital_hhi":"index", "effective_holdings":"count",
+              "diversification_score":"score_0_100", "effective_bets":"count"}
+    for key, row in facts.items():
+        if key.startswith("tool_portfolio_risk_") and isinstance(row, dict) and row.get("status") == "success":
+            m = row.get("metrics") or {}
+            out[key] = {k: {"value": m[k], "unit": unit} for k, unit in fields.items()
+                        if isinstance(m.get(k), (int,float)) and math.isfinite(m[k])}
+    return out
+
+
 def evidence_checks(facts):
     """Check deterministic risk identities, without treating model prose as verified."""
     issues = []
@@ -465,6 +480,9 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                     except (TimeoutError, ValueError, TypeError, providers.IntegrationUnavailable):
                         break
             evidence = compact(facts)
+            canonical = canonical_context(facts)
+            if canonical:
+                evidence["canonical_metrics"] = canonical
             issues = evidence_checks(facts)
             if issues:
                 return dict(answer="Wstrzymano interpretację AI z powodu niespójności danych: " + "; ".join(issues), sources={}, status="partial_data")
@@ -473,7 +491,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             coverage = "\n\nZakres danych ograniczony: " + ", ".join(unavailable) if unavailable else ""
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
-                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Maksymalnie 300 słów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
+                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Maksymalnie 300 słów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
                 dict(
                     question=question.question,
                     facts=evidence,
@@ -506,7 +524,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             review_note += " Procenty bez dopasowania do przekazanych danych (wymagają sprawdzenia): " + ", ".join(suspicious) + "."
         return dict(
             answer=(risk_table + "\n\n" if risk_table else "") + answer_text + coverage + ("\n\n" + review_note if review_note else ""),
-            sources={k: facts[k] for k in source_keys},
+            sources={k: facts[k] for k in source_keys if k in facts},
             status="unverified_interpretation",
         )
     except (ValueError, TypeError, TimeoutError, providers.IntegrationUnavailable) as exc:
