@@ -306,6 +306,18 @@ async def quote(asset_id: str):
     return await market.get_quote(listing(asset_id))
 
 
+@router.get("/dashboard-quotes")
+async def dashboard_quotes():
+    # Explicit identities for the legacy dashboard's supported instruments.
+    assets = {
+        "NVDA": dict(id="TD:XNAS:NVDA", ticker="NVDA", kind="equity", currency="USD", mic="XNAS", providers={"twelve":"NVDA","eod":"NVDA.US"}),
+        "AAPL": dict(id="TD:XNAS:AAPL", ticker="AAPL", kind="equity", currency="USD", mic="XNAS", providers={"twelve":"AAPL","eod":"AAPL.US"}),
+        "BTC": dict(id="CG:bitcoin", ticker="BTC", kind="crypto", currency="USD", providers={"coingecko":"bitcoin"}),
+    }
+    rows = await market.batch([a["id"] for a in assets.values()], {a["id"]:a for a in assets.values()})
+    return {"quotes": {ticker: rows[a["id"]] for ticker,a in assets.items()}}
+
+
 @router.get("/profile")
 async def profile(asset_id: str):
     return await live_profiles.profile(listing(asset_id))
