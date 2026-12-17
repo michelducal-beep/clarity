@@ -195,16 +195,45 @@ def compact(facts):
         if isinstance(value, str):
             return value[:800]
         return value
+    # Reserve space for every evidence record; a large risk result must not
+    # consume the entire context before fundamentals and macro are considered.
     result = {}
-    size = 0
-    for key, value in sorted(facts.items(), key=lambda item: (0 if item[0] in ("portfel", "portfel_interfejsu", "wagi", "notowania") or item[0].startswith(("tool_portfolio_risk", "tool_benchmark", "tool_macro", "tool_news", "tool_optimization")) else 1)):
-        row = json.loads(json.dumps(trim(value), default=str))
-        length = len(json.dumps(row, ensure_ascii=False))
-        if size + length <= 10000:
-            result[key] = row
-            size += length
-        else:
-            result[key] = {"status":"omitted_context_budget"}
+    rows = [(key, json.loads(json.dumps(trim(value), default=str))) for key, value in facts.items()]
+    budget = 10000
+    def length(value):
+        return len(json.dumps(value, ensure_ascii=False))
+    def reduce(value, limit):
+        if length(value) <= limit:
+            return value
+        if isinstance(value, dict):
+            out = {"context_reduced": True}
+            priority = ("status", "reason", "as_of", "source", "observations", "weights", "metrics")
+            keys = sorted(value, key=lambda k: priority.index(k) if k in priority else len(priority))
+            for i, key in enumerate(keys):
+                remaining = limit - length(out) - len(key) - 8
+                if remaining < 40:
+                    break
+                part = reduce(value[key], max(40, remaining // max(1, min(4, len(keys)-i))))
+                if length({**out, key: part}) <= limit:
+                    out[key] = part
+            return out
+        if isinstance(value, list):
+            out = []
+            for item in value:
+                remaining = limit - length(out) - 4
+                if remaining < 40:
+                    break
+                part = reduce(item, max(40, remaining // min(3, len(value))))
+                if length(out + [part]) <= limit:
+                    out.append(part)
+            return out
+        if isinstance(value, str):
+            return value[:max(0, limit//2-4)]
+        return value
+    for i, (key, row) in enumerate(rows):
+        allowance = max(60, (budget - length(result)) // max(1, len(rows)-i) - len(key)-8)
+        result[key] = reduce(row, allowance)
+
     return result
 
 
@@ -360,6 +389,8 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                         break
             evidence = compact(facts)
             risk_table = canonical_risk(facts)
+            unavailable = [k for k,v in evidence.items() if isinstance(v,dict) and (v.get("status") in ("unavailable","missing","insufficient_evidence","omitted_context_budget") or v.get("context_reduced"))]
+            coverage = "\n\nZakres danych ograniczony: " + ", ".join(unavailable) if unavailable else ""
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
                 PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Maksymalnie 450 słów.",
@@ -388,7 +419,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 ("omitted_context_budget", "unavailable", "missing", "insufficient_evidence")
             ][:16]
         return dict(
-            answer=(risk_table + "\n\n" if risk_table else "") + answer_text,
+            answer=(risk_table + "\n\n" if risk_table else "") + answer_text + coverage,
             sources={k: facts[k] for k in source_keys},
             status="unverified_interpretation",
         )
