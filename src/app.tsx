@@ -345,6 +345,13 @@ function Conversation({
   }
   return (
     <div className="dialogue">
+            <style>{`
+              .dialogue { position:relative; isolation:isolate; }
+              .dialogue .stream { background:transparent; }
+              .dialogue > .clarityAmbient { position:absolute; inset:0 -12px; overflow:hidden; pointer-events:none; z-index:-1; mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 85%,transparent); }
+              .dialogue .stream:has(.clarityWelcome) { justify-content:flex-start; align-content:start; }
+            `}</style>
+            <div className="clarityAmbient" aria-hidden="true"><svg viewBox="0 0 360 720" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="clarityAmbientGlow" cx="85%" cy="76%" r="65%"><stop offset="0" stopColor="#154c72" stopOpacity=".48"/><stop offset="1" stopColor="#154c72" stopOpacity="0"/></radialGradient><linearGradient id="clarityFiber" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#21628e" stopOpacity="0"/><stop offset=".55" stopColor="#489acb" stopOpacity=".22"/><stop offset="1" stopColor="#7bc7ed" stopOpacity=".06"/></linearGradient></defs><rect width="360" height="720" fill="url(#clarityAmbientGlow)"/><g fill="none" stroke="url(#clarityFiber)" strokeWidth=".8">{Array.from({length:24},(_,i)=><path key={i} d={`M ${-130+i*8} 760 C ${40+i*7} ${580-i*3}, ${370+i*4} ${690-i*12}, ${420+i*3} ${170+i*9}`}/>)}</g><g fill="#8bc9e9" opacity=".18"><circle cx="302" cy="480" r="1.8"/><circle cx="245" cy="590" r="1.4"/><circle cx="336" cy="350" r="1.5"/><circle cx="182" cy="650" r="1.2"/></g></svg></div>
       <div className="chatHead">
         <i className="brandmark" />
         <b>Clarity AI</b>
@@ -380,12 +387,7 @@ function Conversation({
         {!past.length && !turns.length && <p>Tu pojawią się Twoje rozmowy.</p>}
       </dialog>
       <div ref={scroll} className="stream" role="log">
-            <style>{`
-              .dialogue .stream { position:relative; isolation:isolate; }
-              .dialogue .stream .clarityAmbient { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:-1; }
-              .dialogue .stream:has(.clarityWelcome) { justify-content:flex-start; align-content:start; }
-            `}</style>
-            <div className="clarityAmbient" aria-hidden="true"><svg viewBox="0 0 360 720" width="100%" height="100%" preserveAspectRatio="xMidYMax slice"><defs><radialGradient id="clarityAmbientGlow" cx="85%" cy="76%" r="65%"><stop offset="0" stopColor="#154c72" stopOpacity=".48"/><stop offset="1" stopColor="#154c72" stopOpacity="0"/></radialGradient><linearGradient id="clarityFiber" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#21628e" stopOpacity="0"/><stop offset=".55" stopColor="#489acb" stopOpacity=".22"/><stop offset="1" stopColor="#7bc7ed" stopOpacity=".06"/></linearGradient></defs><rect width="360" height="720" fill="url(#clarityAmbientGlow)"/><g fill="none" stroke="url(#clarityFiber)" strokeWidth=".8">{Array.from({length:24},(_,i)=><path key={i} d={`M ${-130+i*8} 760 C ${40+i*7} ${580-i*3}, ${370+i*4} ${690-i*12}, ${420+i*3} ${170+i*9}`}/>)}</g><g fill="#8bc9e9" opacity=".18"><circle cx="302" cy="480" r="1.8"/><circle cx="245" cy="590" r="1.4"/><circle cx="336" cy="350" r="1.5"/><circle cx="182" cy="650" r="1.2"/></g></svg></div>
+
 
         {!turns.length ? (
           <div className="welcome clarityWelcome" style={{position:"relative",margin:"0 auto auto",paddingTop:28,justifyContent:"flex-start",minHeight:0}}>
