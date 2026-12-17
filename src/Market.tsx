@@ -59,13 +59,14 @@ export function Mix({w}:{w:number[]}){
 export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  const ref=useRef<HTMLDialogElement>(null)
  const a=catalog[i], own=p.units[i]>0
+ const quote=useProviderQuote(a.id)
  const single=p.w.map((_:number,j:number)=>+(i===j))
  const risk=stats(single),rel=stats(p.w).corr[i]
  const event=[1,0,0,2,1,1][i]
  return <>
  <button className="ticker" onClick={()=>ref.current?.showModal()}>
  <Mark id={a.id}/><span><b>{a.id}</b><small>{a.name}</small></span>
- <span><b><QuotePrice id={a.id}/></b></span></button>
+ <span><b><QuotePrice id={a.id}/></b>{own&&<small>{p.units[i]} szt. · {quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</small>}</span></button>
  <dialog ref={ref} aria-label={"Profil "+a.id} onClick={e=>{if(e.target===ref.current)ref.current.close()}}><div className="sheet">
  <div className="row"><Mark id={a.id}/><strong>{a.name}</strong><button aria-label="Zamknij profil" onClick={()=>ref.current?.close()}>✕</button></div>
  <small>{a.id} · {a.exchange} · USD</small>
@@ -121,14 +122,22 @@ export function RiskCheck({w,id}:{w:number[],id:string}){
  <small role="status">{report}</small></div>
 }
 
-type MarketQuote = {price_usd:number|null;status:string;source?:string;observed_at?:string};
+export type MarketQuote = {price_usd:number|null;status:string;source?:string;observed_at?:string};
+const previewPrices:Record<string,number>={NVDA:130,AAPL:222.5,BTC:95000};
+export async function loadMarketQuotes(ids:string):Promise<Record<string,MarketQuote>> {
+ const preview=location.hostname.endsWith(".vercel.app");
+ let rows:Record<string,MarketQuote>={};
+ try {const result=await api("live/dashboard-quotes?ids="+encodeURIComponent(ids));rows=result.quotes||{};} catch(e){if(!preview)throw e;}
+ if(preview) for(const id of ids.split(",")) if(!(Number(rows[id]?.price_usd)>0)&&previewPrices[id]) rows[id]={price_usd:previewPrices[id],status:"demo",source:"Cena przykładowa"};
+ return rows;
+}
 export function useProviderQuote(id:string) {
  const [quote,setQuote]=useState<MarketQuote|null>(null);
  useEffect(()=>{
   let alive=true; let timer:ReturnType<typeof setTimeout>;
   setQuote(null);
   async function load(){
-   try {const result=await api("live/dashboard-quotes?ids="+encodeURIComponent(id));if(alive)setQuote(result.quotes?.[id]??null);}
+   try {const rows=await loadMarketQuotes(id);if(alive)setQuote(rows[id]??null);}
    catch {if(alive)setQuote(null);}
    finally {if(alive)timer=setTimeout(load,300000);}
   }
@@ -138,7 +147,7 @@ export function useProviderQuote(id:string) {
 }
 export function QuotePrice({id}:{id:string}){
  const q=useProviderQuote(id);
- return <span>{q?.price_usd!=null&&Number.isFinite(q.price_usd)?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(q.price_usd):"—"}{q?.status==="stale"&&<small>Ostatnie notowanie</small>}</span>;
+ return <span>{q?.price_usd!=null&&Number.isFinite(q.price_usd)?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(q.price_usd):"—"}{q?.status==="stale"&&<small>Ostatnie notowanie</small>}{q?.status==="demo"&&<small>Demo</small>}</span>;
 }
 function ProviderQuote({id}:{id:string}){
  const q=useProviderQuote(id);
