@@ -116,7 +116,7 @@ async def local_completion(model, prompt, payload, schema):
                     "model": model,
                     "stream": False,
                     **({"think": False} if model.lower().startswith("qwen3") else {}),
-                    "format": schema,
+                    **({"format": schema} if schema is not None else {}),
                     "options": {"temperature": 0, "num_predict": 1100 if "facts" in payload else 500, "num_ctx": 8192},
                     "messages": [
                         {"role": "system", "content": prompt},
@@ -128,7 +128,10 @@ async def local_completion(model, prompt, payload, schema):
                 },
             )
             response.raise_for_status()
-            content = response.json()["message"]["content"]
+            body = response.json()
+            if body.get("done_reason") == "length":
+                logging.getLogger(__name__).warning("Ollama reached generation token limit")
+            content = body["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Empty model response")
             record("Ollama")
