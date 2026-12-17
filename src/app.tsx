@@ -483,7 +483,7 @@ function useMarketValuation(p: Position) {
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
       try { const result = await api("live/dashboard-quotes?ids="+encodeURIComponent(ids)); if(active) setQuotes(result.quotes || {}); }
-      catch { if(active) setQuotes(hostedPreview ? Object.fromEntries(catalog.filter(x=>["NVDA","AAPL","BTC"].includes(x.id)).map(x=>[x.id,{price_usd:x.price/4,status:"demo",source:"Przykład"}])) : {}); }
+      catch { if(active) setQuotes({}); }
       finally { if(active) timer=setTimeout(refresh,300000); }
     }
     void refresh();
@@ -492,7 +492,7 @@ function useMarketValuation(p: Position) {
   const held = p.instruments.map((asset,i)=>({id:asset.id,quantity:p.units[i]})).filter(x=>x.quantity>0);
   const complete = held.every(x=>Number.isFinite(quotes[x.id]?.price_usd) && (quotes[x.id]?.price_usd ?? 0)>0);
   const value = complete ? held.reduce((total,x)=>total+x.quantity*(quotes[x.id].price_usd ?? 0),0) : null;
-  const stale = held.some(x=>["stale","demo"].includes(quotes[x.id]?.status));
+  const stale = held.some(x=>quotes[x.id]?.status==="stale");
   const formatted = value===null ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
   return {held, complete, stale, formatted, quotes};
 }
@@ -541,7 +541,7 @@ function Home({ p }: { p: Position }) {
         >
           Wartość aktywów
           <strong>{hide ? "••••••" : <>{formatted === "—" ? formatted : formatted.slice(0,-3)}<span className="valueDecimals">{formatted === "—" ? "" : formatted.slice(-3)}</span></>}</strong>
-          {!hide && <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? hostedPreview ? "Ceny przykładowe · podgląd" : "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>}
+          {!hide && <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>}
         </button>
         {!hide && complete && held.length>0 && <small>{held.map(x=>quotes[x.id]?.observed_at).filter(Boolean).sort()[0]?.slice(0,16).replace("T"," ")} UTC</small>}
       </article>
@@ -660,7 +660,7 @@ function Overview({
           <div className="total">
             Wartość aktywów
             <strong>{formatted}</strong>
-            <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? hostedPreview ? "Ceny przykładowe · podgląd" : "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>
+            <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>
           </div>
           <small>Historia i struktura modelowa nie są jeszcze zweryfikowane.</small>
         </>
@@ -1609,12 +1609,6 @@ function App() {
     <DemoApp />
   );
 }
-const hostedPreview = location.hostname.endsWith(".vercel.app");
-const previewTrades: Trade[] = [
- {id:"NVDA",kind:"trade",quantity:100,price:130,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
- {id:"AAPL",kind:"trade",quantity:40,price:222.5,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
- {id:"BTC",kind:"trade",quantity:0.1,price:95000,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"}
-];
 function DemoApp() {
   const [threads, updateThreads] = useState<Threads>({ active: [], past: [] });
   const [trial, remember] = useState<Trial>();
@@ -1624,8 +1618,7 @@ function DemoApp() {
   const [book, setBook] = useState(selectedBook);
   const [trades, update] = useState<Trade[] | null>(() => {
     try {
-      const saved = read(book);
-      return hostedPreview && !saved.length && localStorage.getItem(bookKey(book))===null ? previewTrades : saved;
+      return read(book);
     } catch {
       return null;
     }
@@ -1866,7 +1859,7 @@ function DemoApp() {
       )}
       {page !== "ai" && (
         <div className="demo">
-          {hostedPreview ? "Podgląd testowy · ceny przykładowe przy braku API" : "Modele demonstracyjne · notowania z API"}{" "}
+          Demo · ceny syntetyczne{" "}
           <button onClick={() => go("live")}>Portfel prywatny ›</button>
         </div>
       )}
