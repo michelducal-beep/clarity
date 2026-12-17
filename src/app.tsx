@@ -751,6 +751,13 @@ function Book({
   const [found, show] = useState<{ id: string; name: string }[]>([]);
   const [notice, notify] = useState("");
   const {quotes,complete,formatted,held} = useMarketValuation(p);
+  const averageUSD=(i:number)=>{
+    const rows=trades.filter(t=>t.id===p.instruments[i].id);
+    if(!rows.length||rows.some(t=>t.kind!=="trade"||t.currency!=="USD"||!Number.isFinite(t.price)||!Number.isFinite(t.quantity)))return null;
+    let units=0,cost=0;
+    for(const t of rows){if(t.quantity>0){units+=t.quantity;cost+=t.quantity*(t.price??0)+(t.fee??0);}else if(units>0&&units+t.quantity>=-1e-8){cost+=t.quantity*cost/units;units+=t.quantity;}else return null;}
+    return units>0&&Math.abs(units-p.units[i])<1e-8?cost/units:null;
+  };
   const marketValue = (i:number) => {const q=quotes[p.instruments[i].id];return q?.price_usd!=null&&Number.isFinite(q.price_usd)&&q.price_usd>0?p.units[i]*q.price_usd:null;};
   const money = (n:number|null) => n===null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
   const a = catalog[idx];
@@ -952,12 +959,13 @@ function Book({
       {held.length ? active(p.units).map(i=>(
         <article className="holdingCard" key={i}>
           <div className="holdingTop"><Mark id={p.instruments[i].id}/><div className="holdingIdentity"><b>{p.instruments[i].id}</b><small>{catalog[i]?.name||p.instruments[i].id}</small></div><div className="holdingValue"><b>{money(marketValue(i))}</b><small><QuotePrice id={p.instruments[i].id}/> / szt.</small></div></div>
-          <div className="holdingFacts"><div><small>Posiadane jednostki</small><b>{p.units[i]}</b></div><div><small>Średni koszt · PLN</small><b>{pln(p.cost[i]/p.units[i])}</b></div></div>
+          <div className="holdingFacts"><div><small>Posiadane jednostki</small><b>{p.units[i]}</b></div><div><small>Średni koszt · USD</small><b>{money(averageUSD(i))}</b></div></div>
           <div className="holdingActions">{catalog[i]&&<button onClick={()=>go("profile"+i)}>Profil aktywa ›</button>}<button onClick={()=>{pendingAsset=i;go("search")}}>Dodaj operację</button></div>
         </article>
       )):<p>Brak pozycji.</p>}
       </section>
       <History p={p} trades={trades} save={save} />
+      <details style={{background:"#102233",border:"1px solid #26394b",borderRadius:14,padding:14,margin:"12px 0"}}><summary>Kopie zapasowe portfela</summary>
       <Action
         name="Zapisz kopię na serwerze"
         run={async () => {
@@ -977,6 +985,7 @@ function Book({
           return "";
         }}
       />
+      </details>
     </>
   );
 }
