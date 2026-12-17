@@ -1337,6 +1337,8 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
   const [draft,setDraft]=useState("");
   const [answer,setAnswer]=useState("");
   const [busy,setBusy]=useState(false);
+  const [chatOpen,setChatOpen]=useState(false);
+  useEffect(()=>{if(!chatOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setChatOpen(false)};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close)},[chatOpen]);
   useEffect(()=>{
     let alive=true;
     async function load(){try{const r=await api("live/news");if(alive){setItems(Array.isArray(r.items)?r.items.map((x:import("./Live").Item)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]})):[]);setError("")}}catch{if(alive)setError("Oczekiwanie na połączenie z serwerem wiadomości.")}}
@@ -1344,7 +1346,10 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     return()=>{alive=false};
   },[ai]);
   const ranked=items.filter(x=>x.ai_impact && x.ai_impact.importance>=60).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
-  const visible=ranked;
+  const recent=ranked.filter(x=>Date.now()-Date.parse(x.published)<=86400000);
+  const threeDays=ranked.filter(x=>Date.now()-Date.parse(x.published)<=3*86400000);
+  const week=ranked.filter(x=>Date.now()-Date.parse(x.published)<=7*86400000);
+  const visible=(recent.length?recent:threeDays.length?threeDays:week).slice(0,12);
   const event=visible.find(x=>x.id===selected);
   async function ask(){if(!draft.trim()||busy)return;setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
   if(event && !ai)return <div className="focus">
@@ -1365,16 +1370,18 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     
   </div>;
   return <div className="focus">
-    {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · oceny AI po przetworzeniu</small>{error&&<p role="status">{error}</p>}{!ranked.length&&<p className="muted">{items.length?"Brak wiadomości o wysokiej istotności dla portfela. Monitoring trwa.":"Archiwum wiadomości jest puste."}</p>}
+    {!ai&&<><h2>Najważniejsze wydarzenia</h2><small>Automatyczna selekcja · {recent.length?"24 godziny":threeDays.length?"ostatnie 3 dni":"ostatnie 7 dni"}</small>{error&&<p role="status">{error}</p>}{!visible.length&&<p className="muted">{items.length?"Brak wiadomości o wysokiej istotności dla portfela. Monitoring trwa.":"Archiwum wiadomości jest puste."}</p>}
     {visible.map(x=><button key={x.id} onClick={()=>select(x.id)} style={{display:"grid",gridTemplateColumns:"64px minmax(0,1fr) auto",alignItems:"center",gap:12,width:"100%",padding:"14px 0",textAlign:"left",background:"transparent",border:0,borderBottom:"1px solid #203443",borderRadius:0}}>
       <span style={{width:64,height:64,overflow:"hidden",borderRadius:10,display:"block",position:"relative"}}><NewsCover url={x.image_url} category={x.category}/></span>
       <span style={{minWidth:0,display:"grid",gap:6}}><b style={{fontSize:14,lineHeight:1.35,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{x.ai_impact?.title??x.title}</b>
-      <small style={{opacity:.75}}>{x.source} · {x.stale?"Archiwum":new Date(x.published).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"})}</small>
+      <small style={{opacity:.75}}>{x.source} · {new Date(x.published).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small>
       {x.ai_impact&&<span style={{display:"flex",gap:3}}>{Array.from({length:10},(_,i)=><span key={i} style={{flex:1,height:4,borderRadius:3,background:i<x.ai_impact!.importance/10?"#329de9":"#233a4a"}}/>)}</span>}
       <small>{x.ai_impact?({positive:"Korzystny",negative:"Niekorzystny",mixed:"Mieszany",uncertain:"Nieustalony"} as Record<string,string>)[x.ai_impact.direction]:"Oczekuje na ocenę"}</small></span>
       <span style={{fontSize:11,color:"#9ec9ec",border:"1px solid #28465b",borderRadius:12,padding:"4px 7px"}}>{x.ai_impact?x.ai_impact.importance+"/100":"—"}</span>
     </button>)} </>}
-    <article className="card"><h2>✦ Clarity AI</h2><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article>
+    {!ai&&<button className="primary" aria-label="Otwórz Clarity AI" aria-expanded={chatOpen} onClick={()=>setChatOpen(true)} style={{position:"fixed",right:16,bottom:"calc(86px + env(safe-area-inset-bottom))",width:48,height:48,borderRadius:24,zIndex:30,padding:0,fontSize:23,boxShadow:"0 4px 20px #0005"}}>✦</button>}
+    {ai?<>    <article className="card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2>✦ Clarity AI</h2>{!ai&&<button aria-label="Zamknij chat" onClick={()=>setChatOpen(false)}>×</button>}</div><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article></>:chatOpen&&<div role="dialog" aria-modal="true" aria-label="Clarity AI" style={{position:"fixed",inset:0,zIndex:100,display:"flex",justifyContent:"flex-end",alignItems:"flex-end",background:"#0008"}} onClick={()=>setChatOpen(false)}><div onClick={e=>e.stopPropagation()} style={{width:"min(100%,420px)",maxHeight:"85dvh",overflowY:"auto",padding:"12px 12px calc(12px + env(safe-area-inset-bottom))",background:"#091b29",borderRadius:"18px 18px 0 0",boxShadow:"0 0 32px #0006"}}>    <article className="card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2>✦ Clarity AI</h2>{!ai&&<button aria-label="Zamknij chat" onClick={()=>setChatOpen(false)}>×</button>}</div><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article></div></div>}
+
   </div>
 }
 function ImportData() {
