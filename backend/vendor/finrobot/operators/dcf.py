@@ -1,14 +1,15 @@
+# Modified for Clarity: relative imports only; upstream FinRobot, Apache-2.0.
 from enum import StrEnum
 from typing import Any
 
-from finrobot.engine.models.financial import (
+from ..models.financial import (
     DCFInputs,
     DCFResult,
     MarketImpliedCheck,
     MarketImpliedNature,
 )
-from finrobot.engine.models.valuation_thresholds import MIN_GORDON_SPREAD
-from finrobot.engine.compute.operators.wacc import calculate_wacc
+from ..models.valuation_thresholds import MIN_GORDON_SPREAD
+from .wacc import calculate_wacc
 
 
 class ReverseSolveReason(StrEnum):
