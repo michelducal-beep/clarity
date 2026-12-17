@@ -582,6 +582,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
         # Retain strict validation for legacy structured responses.
         if raw.lstrip().startswith(("{", "```json")):
             result = parse_answer(raw, evidence)
+            review_note = ""  # Structured legacy response has its own source validation.
             answer_text = result.answer
             source_keys = result.sources
         else:
@@ -610,6 +611,8 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
         elif str(exc) in ("answer_not_object", "answer_missing", "sources_missing", "unknown_source"):
             reason += ": " + str(exc)
         logging.getLogger(__name__).warning("Clarity chat failed: %s", reason)
+        if str(exc) == "unknown_source":
+            return dict(answer=None, sources={}, status="partial_data")
         reply = fallback(facts)
         reply["answer"] += "\n\nDiagnostyka AI: " + reason
         return reply
