@@ -183,28 +183,52 @@ def reasoning_context(facts):
 
 
 def compact(facts):
-    def trim(value, depth=0):
+    """Allocate evidence space across domains rather than dropping late tools."""
+    def trim(value, depth=0, width=12):
         if depth > 7:
             return None
         if isinstance(value, dict):
-            return {k: trim(v, depth+1) for k,v in value.items() if k not in ("dates","portfolio_index","benchmark_index","rolling_correlation","recent_index","trace","evidence","paths")}
+            return {k: trim(v, depth+1, width) for k,v in value.items()
+                    if k not in ("dates","portfolio_index","benchmark_index","rolling_correlation","recent_index","trace","paths","charts","replay","sensitivity","individual","sentiment_groups")}
         if isinstance(value, (list, tuple)):
-            return [trim(v, depth+1) for v in value[:12]]
+            return [trim(v, depth+1, width) for v in value[:width]]
         if isinstance(value, float) and not math.isfinite(value):
             return None
         if isinstance(value, str):
-            return value[:800]
+            return value[:500 if width >= 8 else 220]
         return value
+    def encoded(value):
+        return json.dumps(value, ensure_ascii=False, default=str, allow_nan=False)
     result = {}
-    size = 0
-    for key, value in sorted(facts.items(), key=lambda item: (0 if item[0] in ("portfel", "portfel_interfejsu", "wagi", "notowania") or item[0].startswith(("tool_portfolio_risk", "tool_benchmark", "tool_macro", "tool_news", "tool_optimization")) else 1)):
-        row = json.loads(json.dumps(trim(value), default=str))
-        length = len(json.dumps(row, ensure_ascii=False))
-        if size + length <= 10000:
+    groups = {}
+    for key, value in facts.items():
+        domain = key.rsplit("_", 1)[0] if key.startswith("tool_") else "context"
+        groups.setdefault(domain, []).append((key, value))
+    budget = 12000
+    share = max(350, budget // max(1, len(groups)))
+    for domain, rows in groups.items():
+        allowance = share
+        for key, value in rows:
+            limit = max(180, allowance // max(1, len(rows)))
+            if isinstance(value, dict) and domain == "tool_portfolio_risk":
+                value = {k:v for k,v in value.items() if k in ("status","as_of","observations","assets","weights","metrics","sources","methodology")}
+                if isinstance(value.get("metrics"), dict):
+                    value["metrics"] = {k:v for k,v in value["metrics"].items() if k in ("volatility","var_95","es","drawdown","capital_hhi","effective_holdings","effective_bets","diversification_score","risk_hhi","correlation","stress_correlations","exposures","beta_vs_spy")}
+            for width in (12, 6, 3):
+                row = json.loads(encoded(trim(value, width=width)))
+                if len(encoded(row)) <= limit:
+                    break
+            else:
+                if isinstance(row, dict):
+                    reduced = {}
+                    for k,v in row.items():
+                        if len(encoded({**reduced,k:v})) <= limit:
+                            reduced[k] = v
+                    row = {**reduced, "context_reduced": True} if reduced else {"status":"omitted_context_budget"}
+                else:
+                    row = {"status":"omitted_context_budget"}
             result[key] = row
-            size += length
-        else:
-            result[key] = {"status":"omitted_context_budget"}
+            allowance -= len(encoded(row))
     return result
 
 
@@ -284,7 +308,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
     if _lock.locked():
         raise HTTPException(429, "Local model busy")
     try:
-        async with _lock, asyncio.timeout(240):
+        async with _lock, asyncio.timeout(300):
             if tool_runner and (available_assets or any(k != "portfel" for k in facts)):
                 query = question.question.lower()
                 assets = list(available_assets)
@@ -316,7 +340,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 semaphore = asyncio.Semaphore(4)
                 async def execute(call):
                     try:
-                        async with semaphore, asyncio.timeout(18):
+                        async with semaphore, asyncio.timeout(30):
                             return await tool_runner(call.tool, call.assets)
                     except (TimeoutError, ValueError, KeyError, TypeError, HTTPException, ArithmeticError, IndexError, providers.IntegrationUnavailable):
                         return {"status": "unavailable"}
@@ -328,17 +352,18 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                         if key not in seen and len(seen) < 40:
                             seen.add(key)
                             pending.append(call)
-                    async def save(call):
-                        result = await execute(call)
-                        facts[f"tool_{call.tool}_{len(facts)}"] = result
+                    async def save(call, key):
+                        try:
+                            facts[key] = await execute(call)
+                        except asyncio.CancelledError:
+                            facts[key] = {"status": "unavailable", "reason": "time_budget", "assets": call.assets}
+                            raise
                     try:
-                        async with asyncio.timeout(45):
-                            await asyncio.gather(*(save(call) for call in pending))
+                        async with asyncio.timeout(80):
+                            await asyncio.gather(*(save(call, f"tool_{call.tool}_{len(facts)+i}") for i, call in enumerate(pending)))
                     except TimeoutError:
                         facts["research_limit"] = "Time budget reached; some tools did not finish."
-                        for call in pending:
-                            if not any(k.startswith(f"tool_{call.tool}_") for k in facts):
-                                facts[f"tool_{call.tool}_{len(facts)}"] = {"status": "unavailable", "reason": "time_budget"}
+                        
                 await batch(mandatory)
                 for stage in range(0 if mandatory else 1):
                     try:
@@ -362,7 +387,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             risk_table = canonical_risk(facts)
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
-                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Maksymalnie 450 słów.",
+                PROMPT + "\nZwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Maksymalnie 300 słów. Użyj krótkich sekcji: wniosek i ryzyko, optymalizacja, fundamenty, makro i wiadomości, ograniczenia. Jeżeli sekcja nie ma danych, powiedz konkretnie czego brakuje. Nie kończ w połowie zdania.",
                 dict(
                     question=question.question,
                     facts=evidence,
