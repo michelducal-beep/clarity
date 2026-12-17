@@ -1,3 +1,4 @@
+# Modified for Clarity: relative imports only; upstream FinRobot, Apache-2.0.
 """Dividend Discount Model — for banks, utilities, and dividend-paying stocks.
 
 Banks don't have traditional "free cash flow" because their earnings come from
@@ -19,8 +20,8 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from finrobot.engine.models.financial import DDMInputs, DDMResult
-from finrobot.engine.models.valuation_thresholds import MIN_GORDON_SPREAD
+from ..models.financial import DDMInputs, DDMResult
+from ..models.valuation_thresholds import MIN_GORDON_SPREAD
 
 
 class DDMSensitivity(TypedDict):
