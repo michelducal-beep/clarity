@@ -6,6 +6,7 @@ import { Dock, Horizon, Curve, Structure as Donut } from "./Clarity";
 import {
   RiskCheck,
   QuotePrice,
+  loadMarketQuotes,
   Asset,
   Mark,
   Mix,
@@ -482,7 +483,7 @@ function useMarketValuation(p: Position) {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
-      try { const result = await api("live/dashboard-quotes?ids="+encodeURIComponent(ids)); if(active) setQuotes(result.quotes || {}); }
+      try { const rows = await loadMarketQuotes(ids); if(active) setQuotes(rows); }
       catch { if(active) setQuotes({}); }
       finally { if(active) timer=setTimeout(refresh,300000); }
     }
@@ -493,13 +494,14 @@ function useMarketValuation(p: Position) {
   const complete = held.every(x=>Number.isFinite(quotes[x.id]?.price_usd) && (quotes[x.id]?.price_usd ?? 0)>0);
   const value = complete ? held.reduce((total,x)=>total+x.quantity*(quotes[x.id].price_usd ?? 0),0) : null;
   const stale = held.some(x=>quotes[x.id]?.status==="stale");
+  const demo = held.some(x=>quotes[x.id]?.status==="demo");
   const formatted = value===null ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
-  return {held, complete, stale, formatted, quotes};
+  return {held, complete, stale, demo, formatted, quotes};
 }
 function Home({ p }: { p: Position }) {
   const [hide, toggle] = useState(false);
   const { r, div } = model(p);
-  const {held, complete, stale, formatted, quotes} = useMarketValuation(p);
+  const {held, complete, stale, demo, formatted, quotes} = useMarketValuation(p);
   const score = diversity(p.w).score;
   const [low, mid, high] = scenarios(r.daily, 63);
   const rangePosition = high > low ? Math.max(0, Math.min(100, (mid-low)/(high-low)*100)) : 50;
@@ -541,9 +543,9 @@ function Home({ p }: { p: Position }) {
         >
           Wartość aktywów
           <strong>{hide ? "••••••" : <>{formatted === "—" ? formatted : formatted.slice(0,-3)}<span className="valueDecimals">{formatted === "—" ? "" : formatted.slice(-3)}</span></>}</strong>
-          {!hide && <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>}
+          {!hide && <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : demo ? "Wycena przykładowa · USD" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>}
         </button>
-        {!hide && complete && held.length>0 && <small>{held.map(x=>quotes[x.id]?.observed_at).filter(Boolean).sort()[0]?.slice(0,16).replace("T"," ")} UTC</small>}
+        {!hide && complete && !demo && held.length>0 && <small>{held.map(x=>quotes[x.id]?.observed_at).filter(Boolean).sort()[0]?.slice(0,16).replace("T"," ")} UTC</small>}
       </article>
       <div className="three clarityHomeMetrics">
         <button onClick={() => go("analysis")}>
