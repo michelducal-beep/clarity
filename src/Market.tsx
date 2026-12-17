@@ -60,7 +60,7 @@ function AssetHistory({id,quote}:{id:string;quote:MarketQuote|null}){
  const [days,setDays]=useState(365),[points,setPoints]=useState<{at:string;price:number}[]>([]),[source,setSource]=useState(""),[status,setStatus]=useState("loading");
  useEffect(()=>{let alive=true;setPoints([]);setStatus("loading");
  const url="/api/market-quotes?history="+encodeURIComponent(id)+"&days="+days;
- fetch(url,{signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(r=>{if(alive){setPoints(r.points||[]);setSource(r.source||"");setStatus("ready");}}).catch(()=>{if(alive)setStatus("missing");});
+ (location.hostname.endsWith(".vercel.app") ? fetch(url,{signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error();return r.json();}) : api("live/dashboard-history?id="+encodeURIComponent(id)+"&days="+days)).then(r=>{if(alive){setPoints(r.points||[]);setSource((r.source||"")+(r.stale?" · zapisane dane":""));setStatus("ready");}}).catch(()=>{if(alive)setStatus("missing");});
  return()=>{alive=false;};},[id,days]);
  const series=points.filter(x=>Number.isFinite(Date.parse(x.at))&&Number.isFinite(x.price)&&x.price>0).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
  if(series.length&&quote?.price_usd!=null&&quote.observed_at&&Date.parse(quote.observed_at)>Date.parse(series.at(-1)!.at))series.push({at:quote.observed_at,price:quote.price_usd});
@@ -96,7 +96,9 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  .assetProfile .assetIdentity{flex:1;display:grid;gap:3px}
  .assetProfile .assetIdentity strong{font-size:17px;font-weight:650}
  .assetProfile small{font-size:12px;line-height:1.4;color:#9eb2c8}
- .assetProfile .assetClose{width:36px;height:36px;min-height:36px;border-radius:50%;background:#172a3d;border:1px solid #293d51;color:#d9e7f6}
+ .assetProfile .assetHeader .assetClose{position:static!important;display:grid!important;place-items:center!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;margin:0!important;border-radius:50%!important;background:#172a3d!important;border:1px solid #293d51!important;color:#d9e7f6!important;transform:none!important;box-shadow:none!important}
+ .assetProfile .assetClose::before,.assetProfile .assetClose::after{content:none!important;display:none!important}
+ .assetProfile .assetClose svg{display:block!important;width:20px!important;height:20px!important;margin:0!important;transform:none!important;flex:none!important}
  .assetProfile .assetPrice{font-size:36px;line-height:1.15;letter-spacing:-.045em;font-weight:620;font-variant-numeric:tabular-nums;margin:4px 0 6px}
  .assetProfile .assetPosition{border:1px solid #253b50;border-radius:16px;padding:14px;margin:14px 0;background:linear-gradient(150deg,#11273b,#0b1928)}
  .assetProfile .assetPosition h2{font-size:26px;font-weight:620;letter-spacing:-.035em;margin:5px 0 12px;font-variant-numeric:tabular-nums}
@@ -109,7 +111,7 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  .assetProfile .assetFooter{position:sticky;bottom:0;background:#091522;padding:10px 0 max(6px,env(safe-area-inset-bottom));z-index:2}
  .assetProfile .assetFooter .primary{min-height:46px!important;font-size:14px!important;margin:0!important}
  `}</style>
- <header className="assetHeader"><Mark id={a.id}/><div className="assetIdentity"><strong>{a.name}</strong><small>{a.id} · {a.exchange} · USD</small></div><button className="assetClose" aria-label="Zamknij profil" onClick={()=>ref.current?.close()}>✕</button></header>
+ <header className="assetHeader"><Mark id={a.id}/><div className="assetIdentity"><strong>{a.name}</strong><small>{a.id} · {a.exchange} · USD</small></div><button className="assetClose" aria-label="Zamknij profil" onClick={()=>ref.current?.close()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></header>
  <small>Cena rynkowa</small>
  <h1 className="assetPrice">{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(quote.price_usd):"—"}</h1>
  <small>{quote?.source||"Brak notowania"}{quote?.observed_at?" · "+new Date(quote.observed_at).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}{quote?.status==="stale"?" · ostatnie notowanie":""}</small>
