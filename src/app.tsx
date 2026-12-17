@@ -172,7 +172,8 @@ function ChatAnswer({result}: {result: {answer?: string; status?: string; source
     const at = data.observed_at ? new Date(data.observed_at) : null;
     return <section className="clarityQuoteReply"><div className="clarityQuoteTop"><span>{ticker} · USD</span><span className="clarityQuoteState">{data.status==="success"?"Notowanie rynkowe":"Ostatnie notowanie"}</span></div><strong>{new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(data.price_usd!)}</strong><div className="clarityQuoteMeta"><span>{data.source??"Źródło nieznane"}</span><span>{at&&!isNaN(at.getTime())?at.toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Czas niedostępny"}</span></div></section>;
   }
-  return <div className="clarityAnswerText">{(result.answer||"Model nie zwrócił poprawnej odpowiedzi.").split(/\n+/).filter(Boolean).map((line,i)=><p key={i}>{line}</p>)}<small>{result.status==="missing"?"Brak danych rynkowych":"Interpretacja AI · wymaga weryfikacji"}</small></div>;
+  const inline = (line:string) => line.split(/(\*\*[^*]+\*\*)/g).map((part,i)=>part.startsWith("**")&&part.endsWith("**")?<strong key={i}>{part.slice(2,-2)}</strong>:part);
+  return <div className="clarityAnswerText">{(result.answer||"Model nie zwrócił poprawnej odpowiedzi.").split(/\n+/).filter(line=>line.trim()).map((line,i)=>{const heading=line.match(/^#{1,4}\s+(.+)$/);const bullet=line.match(/^\s*[-*•]\s+(.+)$/);return heading?<h3 key={i}>{inline(heading[1])}</h3>:bullet?<div className="clarityAnswerBullet" key={i}><span aria-hidden="true">•</span><span>{inline(bullet[1])}</span></div>:<p key={i}>{inline(line)}</p>})}<small>{result.status==="missing"?"Brak danych rynkowych":"Interpretacja AI · wymaga weryfikacji"}</small></div>;
 }
 function Conversation({
   p,
@@ -258,8 +259,8 @@ function Conversation({
               .clarityQuoteState{font-size:11px;color:#9bbbd5}
               .clarityQuoteReply>strong{font-size:32px;line-height:1.15;letter-spacing:-.045em;font-weight:620;font-variant-numeric:tabular-nums;color:#f2f7fc}
               .clarityQuoteMeta{border-top:1px solid #263e52;padding-top:10px}
-              .clarityAnswerText{font-size:14px;line-height:1.7;color:#e0eaf3;overflow-wrap:anywhere}
-              .clarityAnswerText p{margin:0 0 12px;white-space:pre-wrap}
+              .clarityAnswerText{font-size:15px;line-height:1.75;color:#e0eaf3;overflow-wrap:anywhere;background:transparent;border:0;padding:0;letter-spacing:0}
+              .clarityAnswerText p{margin:0 0 14px;white-space:pre-wrap}.clarityAnswerText h3{font-size:16px;font-weight:650;line-height:1.45;margin:20px 0 8px;color:#f0f5fa}.clarityAnswerText strong{font-weight:650;color:#f0f5fa}.clarityAnswerBullet{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;margin:6px 0;padding-left:4px}
               .clarityAnswerText small{display:block;color:#9aafc1;font-size:11px;margin-top:12px}
               .dialogue .stream { background:transparent; }
               .dialogue > .clarityAmbient { position:absolute; inset:0 -12px; overflow:hidden; pointer-events:none; z-index:-1; mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 85%,transparent); }
