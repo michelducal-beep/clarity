@@ -483,8 +483,9 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                     try:
                         async with semaphore, asyncio.timeout(25):
                             return await tool_runner(call.tool, call.assets)
-                    except (TimeoutError, ValueError, KeyError, TypeError, HTTPException, ArithmeticError, IndexError, providers.IntegrationUnavailable):
-                        return {"status": "unavailable"}
+                    except (TimeoutError, ValueError, KeyError, TypeError, HTTPException, ArithmeticError, IndexError, providers.IntegrationUnavailable) as exc:
+                        logging.getLogger(__name__).warning("Chat tool %s failed: %s", call.tool, type(exc).__name__)
+                        return {"status": "unavailable", "reason": type(exc).__name__}
                 async def batch(calls):
                     pending = []
                     for call in calls:
@@ -507,7 +508,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 if re.search(r"kompleks|całościow|szczegółow", query) and re.search(r"portfel|portfolio", query):
                     mandatory.extend(ToolRequest(tool=name) for name in ("research", "event_research", "research_validation", "future"))
                 await batch(mandatory)
-                for stage in range(1):
+                for stage in range(0 if mandatory else 1):
                     try:
                         async with asyncio.timeout(25):
                             plan = Plan.model_validate_json(await providers.local_completion(
@@ -526,6 +527,10 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                     except (TimeoutError, ValueError, TypeError, providers.IntegrationUnavailable):
                         break
             evidence = compact(facts)
+            for key, row in facts.items():
+                if key.startswith("tool_portfolio_risk_") and isinstance(row, dict):
+                    metrics = row.get("metrics") or {}
+                    evidence[key] = compact({key: {**{k: row.get(k) for k in ("status", "as_of", "observations", "individual")}, "metrics": {k: metrics[k] for k in ("correlation", "correlations", "portfolio_correlation", "downside_correlation", "stress_correlations", "beta_vs_spy", "contributions", "capital_hhi", "effective_holdings", "volatility", "es", "var_95") if k in metrics}}})[key]
             domains = domain_context(facts)
             if domains:
                 evidence["economic_domains"] = domains
@@ -538,7 +543,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             risk_table = canonical_risk(facts)
             unavailable = [k for k,v in evidence.items() if isinstance(v,dict) and (v.get("status") in ("unavailable","missing","insufficient_evidence","omitted_context_budget") or v.get("context_reduced"))]
             coverage = "\n\nZakres danych ograniczony: " + ", ".join(unavailable) if unavailable else ""
-            reports = await specialist_reports(question.question, facts, deadline.when())
+            reports = {}  # Single synthesis baseline; avoid spending the answer budget on repeated model calls.
             raw = await providers.local_completion(
                 providers.config("OLLAMA_MODEL"),
                 PROMPT + "\nJako główny analityk oceń raporty specjalistów względem facts; raporty są hipotezami, nie nowymi dowodami. Zwróć wyłącznie naturalną odpowiedź tekstową po polsku, bez JSON. Nie opisuj formatu technicznego. Najpierw najważniejszy wniosek, potem dowody i ograniczenia. Zakończ pełnym zdaniem. Jeżeli otrzymujesz canonical_risk, backend sam wyświetli te wskaźniki. Nie powtarzaj ich wartości liczbowych w analizie; interpretuj ich znaczenie, zależności i ograniczenia. Zacznij od wniosku i najważniejszych możliwości poprawy, następnie omów fundamenty i makro tylko gdy dostępne. Nie nazywaj historii cen fundamentami. Wynik dywersyfikacji jest punktacją, nie procentem. Nie przypisuj korelacji ani zmienności aktywu bez jawnego identyfikatora w danych. Ujemny zwrot nie dowodzi stabilności ani nieprzydatności dywersyfikacyjnej. Wyjaśnij konkretne kanały transmisji: stopy realne i dyskonto przyszłych przepływów, popyt i marże, koszt finansowania, dolar i płynność. Dla każdej wiadomości użytej w analizie podaj źródło, datę, mechanizm i warunek obalający tezę. Dla badań historycznych podaj próbę, horyzont i ograniczenia, jeśli dostępne. Nie zastępuj brakujących badań historią ceny. Maksymalnie 220 słów. Nie twórz tabel ani sekcji z powtórzeniem wskaźników. Nie przepisuj canonical_metrics. Liczba obserwacji oznacza sesje historyczne, nie liczbę aktywów. Dla kompleksowej analizy uwzględnij ryzyko, fundamenty, makro, wiadomości, badania i optymalizację. W każdej dziedzinie bez danych nazwij brak zamiast zgadywać. Oddziel obserwacje od hipotez. Nie podawaj liczb innych niż dostarczone w facts lub computed_comparisons.",
@@ -570,7 +575,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 if not isinstance(value, dict) or value.get("status") not in
                 ("omitted_context_budget", "unavailable", "missing", "insufficient_evidence")
             ][:16]
-        suspicious = numeric_warnings(answer_text, evidence)
+        suspicious = numeric_warnings(answer_text, facts)
         if suspicious:
             review_note += " Procenty bez dopasowania do przekazanych danych (wymagają sprawdzenia): " + ", ".join(suspicious) + "."
         return dict(
