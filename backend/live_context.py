@@ -218,7 +218,7 @@ def recent_items(weights, registry, rows=None):
     recent.sort(key=lambda r: r["published"], reverse=True)
     index, edges = _index(registry), store.records("edges", limit=1000)
     items = []
-    for row in recent[:30]:
+    for row in recent[:100]:
         item = _exposure(row, weights, registry, index, edges)
         age = (instant() - datetime.fromisoformat(row["published"])).total_seconds()
         item["stale"] = (rows is not None and row["id"] not in rows) or age > 86400
@@ -291,7 +291,7 @@ def news_priority(item, weights, registry):
 async def prepare_impacts(items, weights, registry):
     candidates = sorted(
         (i for i in items if news_priority(i, weights, registry) > 0
-         and (instant() - datetime.fromisoformat(i["published"])).total_seconds() <= 86400),
+         and (instant() - datetime.fromisoformat(i["published"])).total_seconds() <= 7 * 86400),
         key=lambda i: (news_priority(i, weights, registry), i["published"]),
         reverse=True,
     )
