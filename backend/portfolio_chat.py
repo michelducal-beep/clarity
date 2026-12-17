@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import math
+import math
 import re
 from datetime import datetime, timezone, date
 
@@ -190,15 +191,17 @@ def compact(facts):
             return {k: trim(v, depth+1) for k,v in value.items() if k not in ("dates","portfolio_index","benchmark_index","rolling_correlation","recent_index","trace","evidence","paths")}
         if isinstance(value, (list, tuple)):
             return [trim(v, depth+1) for v in value[:12]]
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
         if isinstance(value, str):
-            return value[:1200]
+            return value[:800]
         return value
     result = {}
     size = 0
-    for key, value in facts.items():
+    for key, value in sorted(facts.items(), key=lambda item: (0 if item[0] in ("portfel", "portfel_interfejsu", "wagi", "notowania") or item[0].startswith(("tool_portfolio_risk", "tool_benchmark", "tool_macro", "tool_news", "tool_optimization")) else 1)):
         row = json.loads(json.dumps(trim(value), default=str))
         length = len(json.dumps(row, ensure_ascii=False))
-        if size + length <= 14000:
+        if size + length <= 10000:
             result[key] = row
             size += length
         else:
@@ -223,7 +226,8 @@ def fallback(facts):
             for metric,label in (("volatility","Zmienność roczna"),("drawdown","Obsunięcie"),("capital_hhi","HHI"),("diversification_score","Dywersyfikacja")):
                 number = metrics.get(metric)
                 if isinstance(number,(int,float)):
-                    lines.append(f"{label}: {number:.4f} (ułamek dla zmienności i obsunięcia).")
+                    formatted = f"{number:.2%}" if metric in ("volatility", "drawdown") else (f"{number:.2f}/100" if metric == "diversification_score" else f"{number:.4f}")
+                    lines.append(f"{label}: {formatted}.")
             sources[key] = value
     return dict(answer="\n".join(lines), sources=sources, status="partial_data" if sources else "provider_unavailable")
 
@@ -326,6 +330,9 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
             sources={k: facts[k] for k in result.sources},
             status="unverified_interpretation",
         )
-    except (ValueError, TypeError, TimeoutError, providers.IntegrationUnavailable):
-        logging.getLogger(__name__).warning("Clarity chat failed: %s", type(__import__("sys").exc_info()[1]).__name__)
-        return fallback(facts)
+    except (ValueError, TypeError, TimeoutError, providers.IntegrationUnavailable) as exc:
+        reason = str(exc) if isinstance(exc, providers.IntegrationUnavailable) else type(exc).__name__
+        logging.getLogger(__name__).warning("Clarity chat failed: %s", reason)
+        reply = fallback(facts)
+        reply["answer"] += "\n\nDiagnostyka AI: " + reason
+        return reply
