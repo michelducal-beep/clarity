@@ -342,6 +342,30 @@ async def dashboard_quotes(ids: str = "NVDA,AAPL,BTC"):
     }}
 
 
+@router.get("/dashboard-history")
+async def dashboard_history(id: str, days: int = 365):
+    if days not in (30, 90, 180, 365):
+        raise HTTPException(422, "Invalid period")
+    aliases = {"BTC": ("CoinGecko", "bitcoin"), "NVDA": ("EODHD", "NVDA.US"), "AAPL": ("EODHD", "AAPL.US")}
+    try:
+        if id in aliases:
+            source, symbol = aliases[id]
+        else:
+            source, symbol = live_features.mapping(listing(id))
+        today = datetime.now(UTC).date()
+        record, stale = await live_features.history(source, symbol, today)
+        start = (today - timedelta(days=days)).isoformat()
+        points = [
+            {"at": day + "T00:00:00Z", "price": bar["price"] if source == "CoinGecko" else bar.get("close", bar["price"])}
+            for day, bar in sorted(record["bars"].items()) if day >= start
+        ]
+        if len(points) < 2:
+            raise ValueError("Insufficient history")
+        return {"points": points, "source": source, "stale": stale}
+    except (ValueError, KeyError, TypeError, live_features.providers.IntegrationUnavailable):
+        raise HTTPException(503, "History unavailable")
+
+
 @router.get("/profile")
 async def profile(asset_id: str):
     return await live_profiles.profile(listing(asset_id))
