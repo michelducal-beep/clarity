@@ -248,13 +248,8 @@ function Conversation({
     <div className="dialogue">
             <style>{`
               .dialogue { position:relative; isolation:isolate; }
-              .dialogue .inputBase button.claritySend{display:grid!important;place-items:center!important;width:40px!important;height:40px!important;min-height:40px!important;flex:0 0 40px;padding:0!important;border:1px solid #6ab5e4!important;border-radius:50%!important;background:#d9edfc!important;color:#102b40!important;box-shadow:none!important;transition:background .15s,opacity .15s}
-              .dialogue .inputBase button.claritySend svg{width:21px;height:21px;display:block;margin:0}
-              .dialogue .inputBase button.claritySend:disabled{background:#20394b!important;color:#7592a7!important;border-color:#30495d!important;opacity:1}
-              .dialogue .inputBase button.claritySend:focus-visible{outline:2px solid #8bc9ef;outline-offset:3px}
-              .dialogue .inputBase button.claritySend[aria-busy="true"] svg{animation:claritySendSpin 1s linear infinite}
-              @keyframes claritySendSpin{to{transform:rotate(360deg)}}
-              @media(prefers-reduced-motion:reduce){.dialogue .inputBase button.claritySend svg{animation:none!important}}
+              .dialogue .stream .bubble{display:block!important;box-sizing:border-box;width:fit-content!important;max-width:85%!important;margin:16px 0 14px auto!important;padding:12px 16px!important;border-radius:20px 20px 5px 20px!important;background:#152b3c!important;border:1px solid #263d50!important;box-shadow:none!important;color:#e8f0f7!important;font-size:14px!important;font-weight:400!important;line-height:1.55!important;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left!important}
+              .dialogue .stream .bubble::before,.dialogue .stream .bubble::after{content:none!important;display:none!important}
               .dialogue .reply{padding:12px 0!important;line-height:1.65}
               .dialogue .reply>div:first-child{font-size:13px;font-weight:600;letter-spacing:.01em;margin-bottom:12px}
               .clarityQuoteReply{display:grid;gap:12px;padding:17px;border:1px solid #263e52;border-radius:16px;background:linear-gradient(145deg,#102637,#0a1927);min-width:0}
@@ -382,8 +377,8 @@ function Conversation({
                 <option key={x.id}>{x.id}</option>
               ))}
             </select>
-            <button type="submit" className="claritySend" aria-label={busy?"Generowanie odpowiedzi":"Wyślij wiadomość"} disabled={busy||!draft.trim()} aria-busy={busy}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{busy?<circle cx="12" cy="12" r="7" strokeDasharray="22 22"/>:<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>}</svg>
+            <button aria-label="Wyślij" disabled={!draft.trim()}>
+              ↑
             </button>
           </div>
         </form>
