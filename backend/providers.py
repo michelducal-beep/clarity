@@ -1,5 +1,6 @@
 from urllib.parse import urlsplit
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -107,7 +108,7 @@ async def local_ai(text):
 
 
 async def local_completion(model, prompt, payload, schema):
-    async with httpx.AsyncClient(timeout=110, trust_env=False) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(175, connect=5), trust_env=False) as client:
         try:
             response = await client.post(
                 model_url() + "/api/chat",
@@ -116,12 +117,12 @@ async def local_completion(model, prompt, payload, schema):
                     "stream": False,
                     **({"think": False} if model.lower().startswith("qwen3") else {}),
                     "format": schema,
-                    "options": {"temperature": 0, "num_predict": 2400 if "facts" in payload else 750, "num_ctx": 16384},
+                    "options": {"temperature": 0, "num_predict": 1100 if "facts" in payload else 500, "num_ctx": 8192},
                     "messages": [
                         {"role": "system", "content": prompt},
                         {
                             "role": "user",
-                            "content": json.dumps(payload, allow_nan=False),
+                            "content": json.dumps(payload, allow_nan=False, ensure_ascii=False, separators=(",", ":")),
                         },
                     ],
                 },
@@ -132,9 +133,13 @@ async def local_completion(model, prompt, payload, schema):
                 raise ValueError("Empty model response")
             record("Ollama")
             return content
-        except (httpx.HTTPError, KeyError, TypeError, ValueError):
-            record("Ollama", "Błąd lokalnego modelu")
-            raise IntegrationUnavailable("Ollama unavailable") from None
+        except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+            reason = type(exc).__name__
+            if isinstance(exc, httpx.HTTPStatusError):
+                reason += f" HTTP {exc.response.status_code}"
+            logging.getLogger(__name__).warning("Ollama completion failed: %s", reason)
+            record("Ollama", "Błąd lokalnego modelu: " + reason)
+            raise IntegrationUnavailable("Ollama: " + reason) from None
 
 
 async def ecb():
