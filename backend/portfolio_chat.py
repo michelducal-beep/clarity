@@ -1,6 +1,7 @@
 """Private, read-only contextual answers. Never forward a ledger to a cloud model."""
 
 import asyncio
+import json
 from datetime import datetime, timezone, date
 
 from fastapi import HTTPException
@@ -119,7 +120,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
         raise HTTPException(429, "Local model busy")
     try:
         async with _lock, asyncio.timeout(240):
-            if tool_runner:
+            if tool_runner and (available_assets or any(k != "portfel" for k in facts)):
                 import re
                 query = question.question.lower()
                 assets = list(available_assets)
@@ -173,7 +174,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                                 providers.config("OLLAMA_MODEL"), TOOL_GUIDE,
                                 dict(question=question.question, previous=question.previous,
                                      available_assets=assets, existing_facts=list(facts),
-                                     evidence=facts, completed=[list(k) for k in sorted(seen)]),
+                                     evidence=json.loads(json.dumps(facts, default=str)), completed=[list(k) for k in sorted(seen)]),
                                 Plan.model_json_schema(),
                             ))
                         if not plan.calls:
@@ -189,7 +190,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
                 PROMPT,
                 dict(
                     question=question.question,
-                    facts=facts,
+                    facts=json.loads(json.dumps(facts, default=str)),
                     previous=[line[:600] for line in question.previous],
                 ),
                 Answer.model_json_schema(),
