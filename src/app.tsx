@@ -477,7 +477,24 @@ function Conversation({
 }
 function Home({ p }: { p: Position }) {
   const [hide, toggle] = useState(false);
-  const { r, change, nav, value, div } = model(p);
+  const { r, div } = model(p);
+  const [quotes, setQuotes] = useState<Record<string,{price_usd:number|null;status:string;observed_at?:string}>>({});
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try { const result = await api("live/dashboard-quotes"); if(active) setQuotes(result.quotes || {}); }
+      catch { if(active) setQuotes({}); }
+      finally { if(active) timer=setTimeout(refresh,300000); }
+    }
+    void refresh();
+    return () => {active=false;clearTimeout(timer);};
+  }, []);
+  const held = p.instruments.map((asset,i)=>({id:asset.id,quantity:p.units[i]})).filter(x=>x.quantity>0);
+  const complete = held.every(x=>Number.isFinite(quotes[x.id]?.price_usd) && (quotes[x.id]?.price_usd ?? 0)>0);
+  const value = complete ? held.reduce((total,x)=>total+x.quantity*(quotes[x.id].price_usd ?? 0),0) : null;
+  const stale = held.some(x=>quotes[x.id]?.status==="stale");
+  const formatted = value===null ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
   const score = diversity(p.w).score;
   const [low, mid, high] = scenarios(r.daily, 63);
   const rangePosition = high > low ? Math.max(0, Math.min(100, (mid-low)/(high-low)*100)) : 50;
@@ -510,45 +527,31 @@ function Home({ p }: { p: Position }) {
       `}</style>
       <Horizon
         caption="Twój portfel dziś"
-        title={
-          change > 0
-            ? "Wzrost wartości w ostatnim kwartale"
-            : change < 0
-              ? "Spadek wartości w ostatnim kwartale"
-              : "Wartość bez zmian"
-        }
+        title="Wycena rynkowa Twoich pozycji"
       />
       <article className="compact clarityHomeValue">
         <button
           onClick={() => toggle(!hide)}
           aria-label="Ukryj lub pokaż wartość"
         >
-          {p.modelTotal ? "Pozycje demo" : "Wartość portfela"}
-          <strong>{hide ? "••••••" : <>{usd(value).slice(0,-3)}<span className="valueDecimals">{usd(value).slice(-3)}</span></>}</strong>
-          {!hide && (
-            <span>
-              {[r.daily.at(-1)!, change].map((x, i) => (
-                <span key={i} style={{ color: x < 0 ? "#ff787d" : "#38d5b1" }}>
-                  {signed(x)} <small>({i ? "3M" : "1D"}) </small>
-                </span>
-              ))}
-            </span>
-          )}
+          Wartość aktywów
+          <strong>{hide ? "••••••" : <>{formatted === "—" ? formatted : formatted.slice(0,-3)}<span className="valueDecimals">{formatted === "—" ? "" : formatted.slice(-3)}</span></>}</strong>
+          {!hide && <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>}
         </button>
-        {!hide && <Curve data={nav} mini />}
+        {!hide && complete && held.length>0 && <small>{held.map(x=>quotes[x.id]?.observed_at).filter(Boolean).sort()[0]?.slice(0,16).replace("T"," ")} UTC</small>}
       </article>
       <div className="three clarityHomeMetrics">
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Rozproszenie</span>
           <strong>{div}<small> /100</small></strong><div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div))} 100`}/></svg></div>
-          <small>1 − HHI</small>
+          <small>1 − HHI · demo</small>
         </button>
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Dywersyfikacja</span><strong>{score ?? "—"}<small className="metricUnit"> /100</small></strong>
-          <span className="homeSegments" role="meter" aria-label="Dywersyfikacja" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score ?? undefined}>{Array.from({length:10},(_,i)=><i key={i}><i style={{width:`${Math.max(0,Math.min(100,((score??0)-i*10)*10))}%`}}/></i>)}</span><small>Ocena portfela</small>
+          <span className="homeSegments" role="meter" aria-label="Dywersyfikacja" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score ?? undefined}>{Array.from({length:10},(_,i)=><i key={i}><i style={{width:`${Math.max(0,Math.min(100,((score??0)-i*10)*10))}%`}}/></i>)}</span><small>Model demo</small>
         </button>
         <button onClick={() => go("sim")}>
-          <span className="metricLabel">Symulacja kwartalna</span>
+          <span className="metricLabel">Symulacja kwartalna · demo</span>
           <strong style={{ color: mid < 0 ? "#ff8282" : "#38d5b1" }}>
             {signed(mid)}
           </strong>
