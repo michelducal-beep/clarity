@@ -28,6 +28,8 @@ import factory
 import comparisons
 import listings
 import knowledge
+import findings
+import quant_lab
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -484,7 +486,7 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
     words = re.findall(r"[A-Z0-9][A-Z0-9.-]*", req.question.upper())
     requested = list(dict.fromkeys([aliases.get(w, w) for w in words]))
     supported = {"NVDA", "AAPL", "BTC"} | set(registry)
-    ids = list(dict.fromkeys([x for x in requested if x in supported] + [x for x in req.visible_positions if x in supported]))[:12]
+    ids = list(dict.fromkeys([x for x in requested if x in supported] + [x for x in req.visible_positions if x in supported]))[:50]
     if ids:
         quotes = (await dashboard_quotes(",".join(ids)))["quotes"]
         facts["notowania"] = {k: {f: row.get(f) for f in ("price_usd", "source", "observed_at", "status")} for k, row in quotes.items()}
@@ -527,11 +529,36 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
                 facts["makro"] = await asyncio.wait_for(live_features.providers.fred(), timeout=8)
             except (TimeoutError, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
                 pass
+    async def collect_history(target):
+        try:
+            history = await dashboard_history(target, 365)
+            points = history["points"]
+            prices = [v["price"] for v in points]
+            if not prices or min(prices) <= 0:
+                return target, {"status": "missing"}
+            peak = prices[0]
+            drawdown = 0.0
+            for price in prices:
+                peak = max(peak, price)
+                drawdown = min(drawdown, price/peak-1)
+            return target, dict(source=history["source"], stale=history["stale"], first=points[0], last=points[-1], observations=len(points), return_fraction=prices[-1]/prices[0]-1, max_drawdown=drawdown)
+        except (HTTPException, ValueError, KeyError, TypeError):
+            return target, {"status": "missing"}
     if not items:
         weights = news_weights({}, registry, True)
         items = await asyncio.to_thread(live_context.recent_items, weights, registry)
         facts["news_basis"] = "sample_market_news_not_portfolio_exposure"
         facts["wiadomosci_archiwalne"] = [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
+    if req.visible_positions:
+        for key in list(facts):
+            if key in ("portfel", "wagi", "historia") or key.startswith("wydarzenie"):
+                facts.pop(key, None)
+        if not facts.get("portfel_interfejsu", {}).get("weights"):
+            facts["portfolio_quality"] = "insufficient_evidence"
+        else:
+            items = await asyncio.to_thread(live_context.recent_items, facts["portfel_interfejsu"]["weights"], registry)
+            facts.pop("wiadomosci_archiwalne", None)
+            facts.pop("news_basis", None)
     tools = {}
     if req.holding:
         if p["status"] != "success" or req.holding not in p["weights"]:
@@ -576,6 +603,10 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
     ):
         available[ticker] = dict(id=ticker, ticker=ticker, kind=kind, currency="USD", mic="XNAS" if kind=="equity" else None, providers=mapping)
     allowed = set(ids) | set(req.visible_positions) | set(p["weights"])
+    def analysis_weights():
+        return (facts.get("portfel_interfejsu", {}).get("weights") if req.visible_positions
+                else p["weights"] if p["status"] == "success" else {}) or {}
+
     async def run_tool(name, assets):
         chosen = list(dict.fromkeys(k for k in assets if k in allowed and k in available))[:5]
         if name == "quotes" and chosen:
@@ -586,11 +617,11 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
             rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
             return {k: {field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing")} for k,row in zip(chosen,rows)}
         if name == "portfolio_risk":
-            weights = facts.get("portfel_interfejsu", {}).get("weights") if req.visible_positions else p["weights"]
+            weights = analysis_weights()
             if not weights or len(weights)>50 or not set(weights)<=set(available):
                 return {"status": "insufficient_evidence"}
             result = await live_features.analyze(weights, available)
-            return {k: result.get(k) for k in ("status", "metrics", "as_of", "observations", "methodology", "sources", "missing")}
+            return {k: result.get(k) for k in ("status", "metrics", "as_of", "observations", "methodology", "sources", "missing", "sensitivity", "replay", "quality", "individual", "sentiment_groups")}
         if name == "macro":
             archived = await asyncio.to_thread(regimes.panel, False)
             try:
@@ -603,7 +634,7 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
         if name == "relationships" and chosen:
             return {k: await asyncio.to_thread(knowledge.dna, k) for k in chosen}
         if name in ("benchmark", "lookthrough"):
-            weights = facts.get("portfel_interfejsu", {}).get("weights") if req.visible_positions else p["weights"]
+            weights = analysis_weights()
             if not weights:
                 return {"status": "insufficient_evidence"}
             if name == "benchmark":
@@ -611,10 +642,51 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
                 return result.model_dump(mode="json") if isinstance(result, BaseModel) else result
             result = await asyncio.to_thread(knowledge.lookthrough, knowledge.Basket(weights=weights))
             return result
+        if name == "research":
+            return await asyncio.to_thread(findings.retrieve, datetime.now(UTC), chosen or list(analysis_weights()), limit=10)
+        if name == "event_research":
+            weights = analysis_weights()
+            selected = [row for row in items if row.get("uid") or row.get("id")][:3]
+            results = []
+            for row in selected:
+                try:
+                    ctx = await asyncio.to_thread(live_context._context, row.get("uid") or row.get("id"), weights, registry)
+                    results.append({k: ctx.get(k) for k in ("event", "historical_data", "observed_reactions", "findings", "scenario_context", "limitations")})
+                except (HTTPException, ValueError, KeyError, TypeError):
+                    continue
+            return results or {"status": "insufficient_evidence"}
+        if name == "optimization":
+            weights = analysis_weights()
+            if len(weights) < 2:
+                return {"status": "insufficient_evidence"}
+            result = await live_features.analyze(weights, available)
+            return {k: result.get(k) for k in ("status", "as_of", "observations", "metrics", "sensitivity", "methodology", "quality")}
+        if name == "future":
+            weights = analysis_weights()
+            total = facts.get("portfel_interfejsu", {}).get("total_usd") if req.visible_positions else p.get("total_usd")
+            if not weights or not total or len(weights) > 50:
+                return {"status": "insufficient_evidence"}
+            ids = sorted(weights)
+            today = datetime.now(UTC).date()
+            records = await asyncio.gather(*(live_features.history(*live_features.mapping(available[k]), today) for k in ids))
+            if any(fallback or (today-date.fromisoformat(max(record["bars"]))).days > (2 if record["source"] == "CoinGecko" else 5) for record, fallback in records):
+                return {"status": "stale"}
+            series = {k: {d: v["price"] for d,v in record["bars"].items()} for k,(record,_) in zip(ids,records)}
+            panel = live_features.aligned_returns(series, str(today-timedelta(days=1)))
+            if len(panel["dates"]) < 60 or panel["quality"]["largest_gap"] > 10:
+                return {"status": "insufficient_evidence"}
+            w = [weights[k] for k in panel["assets"]]
+            plan = quant_lab.Plan(weights=w, target=w, returns=panel["returns"], initial=total, months=3, inflation=0, fee=0)
+            result = await asyncio.to_thread(quant_lab.project, plan)
+            return dict(result, status="success", as_of=panel["dates"][-1], observations=len(panel["dates"]), method="historical paired block bootstrap, 21 common sessions per month", assumptions="unchanged allocation, monthly rebalance, no flows, fees or inflation; not event-conditioned or calibrated forecast")
+        if name == "stress":
+            return {k: await historical_stress(k) for k in chosen if k in registry}
         if name == "news":
             return facts.get("wiadomosci_archiwalne") or [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
         return {"status": "unsupported_or_missing_assets"}
     reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
+    if (await dashboard(book))["revision"] != req.revision:
+        raise HTTPException(409, "Portfolio changed")
     return dict(reply, tools=tools)
 
 
