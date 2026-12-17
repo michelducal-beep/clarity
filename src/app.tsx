@@ -579,13 +579,13 @@ function Home({ p }: { p: Position }) {
         note="Sprawdź wpływ zmiany alokacji"
         open={() => go("sim")}
       />
-      <h2>Notowania demo</h2>
+      <h2>Notowania rynkowe</h2>
       {order.map((i) => (
         <Asset key={i} i={i} p={p} />
       ))}
       <details>
         <summary>Historia i okresy</summary>
-        <Trend daily={r.daily} end={value} hide={hide} />
+        <small>Historia rzeczywistych wycen nie jest jeszcze dostępna.</small>
       </details>
       <Mix w={p.w} />
       <Pulse w={p.w} />
