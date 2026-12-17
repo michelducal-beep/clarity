@@ -485,7 +485,7 @@ function Home({ p }: { p: Position }) {
   return (
     <div className="focus">
       <style>{`
-        .focus .clarityHomeValue,.focus .clarityHomeMetrics>button {background:radial-gradient(ellipse at 85% 0%,rgba(58,126,180,.12),transparent 72%),linear-gradient(155deg,#102635,#091925)!important;border:1px solid #263e50!important;border-radius:14px!important;box-shadow:inset 0 1px 0 #ffffff08!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;}
+        .focus .clarityHomeValue,.focus .clarityHomeMetrics>button {background:radial-gradient(ellipse at 85% 0%,rgba(37,87,139,.10),transparent 72%),linear-gradient(155deg,#0b1c2b,#07131f)!important;border:1px solid #1c3042!important;border-radius:14px!important;box-shadow:inset 0 1px 0 #ffffff06!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;}
         .focus .clarityHomeValue {padding:15px 13px!important;min-height:96px;}
         .focus .clarityHomeValue>button {font-size:12px!important;font-weight:500!important;color:#b9cddd;line-height:1.4;}
         .focus .clarityHomeValue>button>strong {font-size:clamp(25px,7vw,34px)!important;font-weight:600!important;letter-spacing:-.04em;color:#edf5fb;line-height:1.2;margin:5px 0;}
