@@ -506,13 +506,13 @@ function Home({ p }: { p: Position }) {
         .clarityHomeMetrics meter {height:6px!important;width:82%!important;}
         .clarityHomeMetrics>button:focus-visible,.clarityHomeValue>button:focus-visible {outline:2px solid #70b9e8;outline-offset:3px;}
         .clarityHomeMetrics svg text {font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:550!important;font-variant-numeric:tabular-nums;}
-        .clarityHomeValue {background:radial-gradient(ellipse at 92% 10%,#24536a66,transparent 58%),linear-gradient(125deg,#142e40,#0a1c29 72%)!important;border-color:#41647866!important;}
+        .clarityHomeValue {background:radial-gradient(ellipse at 92% 10%,#24577c44,transparent 58%),linear-gradient(125deg,#102635,#0a1c29 72%)!important;border-color:#29465b!important;}
         .clarityHomeValue>button>strong {font-weight:600!important;font-size:clamp(26px,7.4vw,36px)!important;letter-spacing:-.055em;}
         .clarityHomeValue .valueDecimals {font-size:.72em;color:#a8c0d2;font-weight:450;}
         .clarityHomeMetrics>button {min-height:132px;padding:12px 6px!important;gap:6px;box-shadow:inset 0 1px 0 #c0e8ff12!important;}
-        .clarityHomeMetrics>button:nth-child(1) {background:radial-gradient(ellipse at 18% 0%,#1d67694a,transparent 75%),linear-gradient(155deg,#132e3d,#091c29)!important;}
-        .clarityHomeMetrics>button:nth-child(2) {background:radial-gradient(ellipse at 80% 0%,#32638d55,transparent 72%),linear-gradient(155deg,#142d40,#091c29)!important;}
-        .clarityHomeMetrics>button:nth-child(3) {background:radial-gradient(ellipse at 95% 35%,#216b6450,transparent 75%),linear-gradient(155deg,#132c3b,#091c29)!important;}
+        .clarityHomeMetrics>button:nth-child(1) {background:radial-gradient(ellipse at 18% 0%,#20557b33,transparent 75%),linear-gradient(155deg,#102635,#091c29)!important;}
+        .clarityHomeMetrics>button:nth-child(2) {background:radial-gradient(ellipse at 80% 0%,#32638d33,transparent 72%),linear-gradient(155deg,#102635,#091c29)!important;}
+        .clarityHomeMetrics>button:nth-child(3) {background:radial-gradient(ellipse at 95% 35%,#20557b33,transparent 75%),linear-gradient(155deg,#102635,#091c29)!important;}
         .clarityHomeMetrics .metricLabel {white-space:normal;min-height:25px;display:grid;place-items:center;font-weight:550;letter-spacing:-.02em;}
         .clarityHomeMetrics>button>strong,.homeDial>strong {font-weight:600!important;font-size:clamp(21px,6vw,29px)!important;letter-spacing:-.045em;}
         .homeDial {position:relative;width:94%;max-width:110px;line-height:0;}
@@ -520,7 +520,7 @@ function Home({ p }: { p: Position }) {
         .homeDial>strong {position:absolute;bottom:8%;left:0;right:0;text-align:center;line-height:1;}
         .homeSegments {display:flex;gap:2px;width:90%;height:6px;}
         .homeSegments>i {flex:1;background:#284354;border-radius:2px;overflow:hidden;}
-        .homeSegments>i>i {display:block;height:100%;background:linear-gradient(90deg,#159e98,#63dfc5);}
+        .homeSegments>i>i {display:block;height:100%;background:linear-gradient(90deg,#159e98,#38d5b1);}
         .homeRange {position:relative;width:84%;height:4px;border-radius:3px;background:linear-gradient(90deg,#a96b79,#536e83,#42bca9);}
         .homeRange>i {position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#e3f2f8;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #102838;}
       `}</style>
@@ -556,7 +556,7 @@ function Home({ p }: { p: Position }) {
       <div className="three clarityHomeMetrics">
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Rozproszenie</span>
-          <div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#66e5c7"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div))} 100`}/></svg><strong>{div}<small> /100</small></strong></div>
+          <div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div))} 100`}/></svg><strong>{div}<small> /100</small></strong></div>
           <small>1 − HHI</small>
         </button>
         <button onClick={() => go("analysis")}>
