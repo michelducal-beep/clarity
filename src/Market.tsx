@@ -56,18 +56,23 @@ export function Mix({w}:{w:number[]}){
  </span><span className="row"><small>Efektywne pozycje <b>{r.effective.toFixed(2)}</b></small><small>Zmienność roczna <b>{pct(r.vol).slice(1)}</b></small></span></button>
 }
 
-function AssetHistory({id}:{id:string}){
+function AssetHistory({id,quote}:{id:string;quote:MarketQuote|null}){
  const [days,setDays]=useState(365),[points,setPoints]=useState<{at:string;price:number}[]>([]),[source,setSource]=useState(""),[status,setStatus]=useState("loading");
  useEffect(()=>{let alive=true;setPoints([]);setStatus("loading");
  const url="/api/market-quotes?history="+encodeURIComponent(id)+"&days="+days;
  fetch(url,{signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(r=>{if(alive){setPoints(r.points||[]);setSource(r.source||"");setStatus("ready");}}).catch(()=>{if(alive)setStatus("missing");});
  return()=>{alive=false;};},[id,days]);
- const prices=points.map(x=>x.price),first=prices[0],last=prices.at(-1),change=first&&last?last/first-1:0;
- const pts=prices.length>1?curve(prices,340,125):[];
+ const series=points.filter(x=>Number.isFinite(Date.parse(x.at))&&Number.isFinite(x.price)&&x.price>0).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+ if(series.length&&quote?.price_usd!=null&&quote.observed_at&&Date.parse(quote.observed_at)>Date.parse(series.at(-1)!.at))series.push({at:quote.observed_at,price:quote.price_usd});
+ const prices=series.map(x=>x.price),first=prices[0],last=prices.at(-1),change=first&&last?last/first-1:0;
+ const lo=Math.min(...prices),hi=Math.max(...prices),range=hi-lo||1;
+ const start=Date.parse(series[0]?.at||""),end=Date.parse(series.at(-1)?.at||"");
+ const pts=prices.length>1?series.map(x=>[(Date.parse(x.at)-start)/(end-start||1)*278,131-(x.price-lo)/range*125]):[];
+ const axis=(v:number)=>new Intl.NumberFormat("en-US",{maximumFractionDigits:v>=1000?0:2}).format(v);
  const gradient=useId().replace(/:/g,"");
  return <section style={{padding:"14px 0",borderBottom:"1px solid #263748"}}>
  <div className="row"><small>Historia ceny · USD</small>{pts.length>0&&<b className={change>=0?"green":"red"}>{pct(change)}</b>}</div>
- {pts.length>0?<svg viewBox="0 0 340 155" role="img" aria-label="Historyczny wykres ceny" style={{width:"100%",display:"block",margin:"12px 0"}}><defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#428fff" stopOpacity=".25"/><stop offset="1" stopColor="#428fff" stopOpacity="0"/></linearGradient></defs>{[25,65,105].map(y=><path key={y} d={"M0 "+y+"H340"} stroke="#263748" strokeDasharray="3 5"/>)}<path d={"M0 140 L"+pts.join(" ")+" L340 140Z"} fill={"url(#"+gradient+")"}/><polyline points={pts.join(" ")} fill="none" stroke="#75b5ff" strokeWidth="2"/><text x="0" y="153" fill="#91a5bd" fontSize="10">{points[0].at.slice(0,10)}</text><text x="340" y="153" textAnchor="end" fill="#91a5bd" fontSize="10">{points.at(-1)?.at.slice(0,10)}</text></svg>:<div style={{minHeight:110,display:"grid",placeItems:"center",color:"#91a5bd"}}>{status==="loading"?"Pobieranie historii…":"Historia notowań niedostępna"}</div>}
+ {pts.length>0?<svg viewBox="0 0 340 155" role="img" aria-label="Historyczny wykres ceny" style={{width:"100%",display:"block",margin:"12px 0"}}><defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#428fff" stopOpacity=".25"/><stop offset="1" stopColor="#428fff" stopOpacity="0"/></linearGradient></defs>{[25,65,105].map(y=><path key={y} d={"M0 "+y+"H278"} stroke="#263748" strokeDasharray="3 5"/>)}<path d={"M0 140 L"+pts.join(" ")+" L278 140Z"} fill={"url(#"+gradient+")"}/><polyline points={pts.join(" ")} fill="none" stroke="#75b5ff" strokeWidth="2"/>{[0,.5,1].map(f=><text key={f} x="338" y={131-f*125+4} textAnchor="end" fill="#91a5bd" fontSize="10">{axis(lo+range*f)}</text>)}<circle cx={pts.at(-1)![0]} cy={pts.at(-1)![1]} r="3" fill="#a2d4ff"/><text x="0" y="153" fill="#91a5bd" fontSize="10">{series[0].at.slice(0,10)}</text><text x="340" y="153" textAnchor="end" fill="#91a5bd" fontSize="10">{series.at(-1)?.at.slice(0,10)}</text></svg>:<div style={{minHeight:110,display:"grid",placeItems:"center",color:"#91a5bd"}}>{status==="loading"?"Pobieranie historii…":"Historia notowań niedostępna"}</div>}
  <div className="period">{[30,90,180,365].map((n,i)=><button key={n} aria-pressed={days===n} onClick={()=>setDays(n)}>{["1M","3M","6M","1R"][i]}</button>)}</div>
  {pts.length>0&&<small>{source} · dane historyczne</small>}
  </section>;
@@ -88,7 +93,7 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  <small>{a.id} · {a.exchange} · USD</small>
  <h1><QuotePrice id={a.id}/></h1>
  <ProviderQuote id={a.id}/>
- <AssetHistory id={a.id}/>
+ <AssetHistory id={a.id} quote={quote}/>
  {own&&<section style={{border:"1px solid #263748",borderRadius:14,padding:14,margin:"14px 0",background:"#0b1c2b"}}><small>Twoja pozycja</small><h2>{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</h2><div className="row"><small>Posiadane jednostki</small><b>{p.units[i]}</b></div></section>}
  <div className="row"><small>Zmienność roczna · model demo</small><b>{pct(risk.vol).slice(1)}</b></div>
  <div className="row"><small>Udział w instrumentach</small><b>{own?"Wymaga pełnej wyceny":"0%"}</b></div>
