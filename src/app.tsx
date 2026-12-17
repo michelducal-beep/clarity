@@ -492,6 +492,15 @@ function Home({ p }: { p: Position }) {
         .clarityHomeMetrics>button>strong {font-size:clamp(20px,5.8vw,27px)!important;font-weight:600!important;letter-spacing:-.045em;line-height:1.2;}
         .clarityHomeMetrics>button small {font-size:10px!important;font-weight:450!important;line-height:1.4;color:#a8bdce;}
         .clarityHomeMetrics .metricUnit {font-size:10px!important;font-weight:450!important;letter-spacing:0;}
+        .clarityHomeValue,.clarityHomeMetrics>button {background:linear-gradient(145deg,#102838 0%,#0a1c29 80%)!important;border:1px solid rgba(133,180,210,.16)!important;box-shadow:inset 0 1px 0 rgba(190,220,240,.035);border-radius:15px!important;}
+        .clarityHomeValue {padding:15px 13px!important;}
+        .clarityHomeMetrics {gap:7px!important;}
+        .clarityHomeMetrics>button {display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:7px;padding:12px 5px 11px!important;min-height:112px;}
+        .clarityHomeMetrics .metricLabel {font-size:clamp(9px,2.7vw,12px);white-space:nowrap;letter-spacing:-.025em;}
+        .clarityHomeMetrics>button>strong {font-weight:550!important;letter-spacing:-.055em;}
+        .clarityHomeValue>button>strong {font-weight:550!important;}
+        .clarityHomeMetrics meter {height:6px!important;width:82%!important;}
+        .clarityHomeMetrics>button:focus-visible,.clarityHomeValue>button:focus-visible {outline:2px solid #70b9e8;outline-offset:3px;}
         .clarityHomeMetrics svg text {font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:550!important;font-variant-numeric:tabular-nums;}
       `}</style>
       <Horizon
@@ -514,7 +523,7 @@ function Home({ p }: { p: Position }) {
           {!hide && (
             <span>
               {[r.daily.at(-1)!, change].map((x, i) => (
-                <span key={i} style={{ color: x < 0 ? "#ff787d" : "#00ebaf" }}>
+                <span key={i} style={{ color: x < 0 ? "#ff787d" : "#38d5b1" }}>
                   {signed(x)} <small>({i ? "3M" : "1D"}) </small>
                 </span>
               ))}
@@ -535,7 +544,7 @@ function Home({ p }: { p: Position }) {
         </button>
         <button onClick={() => go("sim")}>
           <span className="metricLabel">Symulacja kwartalna</span>
-          <strong style={{ color: mid < 0 ? "#ff8282" : "#00ebaf" }}>
+          <strong style={{ color: mid < 0 ? "#ff8282" : "#38d5b1" }}>
             {signed(mid)}
           </strong>
           <small>
