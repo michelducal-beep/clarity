@@ -499,111 +499,62 @@ function useMarketValuation(p: Position) {
   const formatted = value===null ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
   return {held, complete, stale, demo, formatted, quotes};
 }
-function Home({ p }: { p: Position }) {
-  const [hide, toggle] = useState(false);
-  const { r, div } = model(p);
-  const {held, complete, stale, demo, formatted, quotes} = useMarketValuation(p);
-  const score = diversity(p.w).score;
-  const [low, mid, high] = scenarios(r.daily, 63);
-  const rangePosition = high > low ? Math.max(0, Math.min(100, (mid-low)/(high-low)*100)) : 50;
-  const order = active(p.w).sort((a, b) => p.w[b] - p.w[a]);
-  return (
-    <div className="focus">
-      <style>{`
-        .focus .clarityHomeValue,.focus .clarityHomeMetrics>button {background:radial-gradient(ellipse at 85% 0%,rgba(37,87,139,.10),transparent 72%),linear-gradient(155deg,#0b1c2b,#07131f)!important;border:1px solid #1c3042!important;border-radius:14px!important;box-shadow:inset 0 1px 0 #ffffff06!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;}
-        .focus .clarityHomeValue {padding:15px 13px!important;min-height:96px;}
-        .focus .clarityHomeValue>button {font-size:12px!important;font-weight:500!important;color:#b9cddd;line-height:1.4;}
-        .focus .clarityHomeValue>button>strong {font-size:clamp(25px,7vw,34px)!important;font-weight:600!important;letter-spacing:-.04em;color:#edf5fb;line-height:1.2;margin:5px 0;}
-        .clarityHomeValue .valueDecimals {font-size:.76em;font-weight:500;color:#b9cddd;}
-        .focus .clarityHomeValue>button>span {font-size:11px!important;font-weight:500!important;}
-        .focus .clarityHomeMetrics {gap:7px!important;}
-        .focus .clarityHomeMetrics>button {display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:28px 36px 26px 26px;align-items:center!important;justify-items:center!important;text-align:center!important;gap:3px!important;padding:9px 5px!important;min-width:0;min-height:136px;}
-        .focus .clarityHomeMetrics .metricLabel {font-size:clamp(10px,2.8vw,12px);font-weight:500;color:#c5d5e2;line-height:1.15;text-align:center;}
-        .focus .clarityHomeMetrics>button>strong {font-size:clamp(21px,6vw,28px)!important;font-weight:600!important;letter-spacing:-.04em;line-height:1;}
-        .focus .clarityHomeMetrics>button small {font-size:10px!important;font-weight:400!important;color:#a6bfce;line-height:1.25;}
-        .focus .clarityHomeMetrics>button>* {justify-self:center!important;align-self:center!important;margin-inline:auto!important;text-align:center!important;}
-        .focus .clarityHomeMetrics>button>strong,.focus .clarityHomeMetrics>button>small,.focus .clarityHomeMetrics .metricLabel {width:100%;}
-        .homeDial {width:86%;max-width:96px;height:26px;overflow:hidden;}
-        .homeDial svg {margin-inline:auto!important;}
-        .homeDial svg {width:100%;height:100%;display:block;}
-        .homeSegments {display:flex;gap:2px;width:86%;height:7px;}
-        .homeSegments>i {flex:1;background:#233e50;border-radius:2px;overflow:hidden;}
-        .homeSegments>i>i {display:block;height:100%;background:#38d5b1;}
-        .homeRange {position:relative;width:84%;height:4px;border-radius:3px;background:#36566b;}
-        .homeRange>i {position:absolute;top:50%;width:8px;height:8px;border-radius:50%;background:#dcebf5;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #102635;}
-        .focus .clarityHomeMetrics>button:focus-visible {outline:2px solid #70b9e8;outline-offset:2px;}
-      `}</style>
-      <Horizon
-        caption="Twój portfel dziś"
-        title="Wycena rynkowa Twoich pozycji"
-      />
-      <article className="compact clarityHomeValue">
-        <button
-          onClick={() => toggle(!hide)}
-          aria-label="Ukryj lub pokaż wartość"
-        >
-          Wartość aktywów
-          <strong>{hide ? "••••••" : <>{formatted === "—" ? formatted : formatted.slice(0,-3)}<span className="valueDecimals">{formatted === "—" ? "" : formatted.slice(-3)}</span></>}</strong>
-          {!hide && <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : demo ? "Wycena przykładowa · USD" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>}
-        </button>
-        {!hide && complete && !demo && held.length>0 && <small>{held.map(x=>quotes[x.id]?.observed_at).filter(Boolean).sort()[0]?.slice(0,16).replace("T"," ")} UTC</small>}
-      </article>
-      <div className="three clarityHomeMetrics">
-        <button onClick={() => go("analysis")}>
-          <span className="metricLabel">Rozproszenie</span>
-          <strong>{div}<small> /100</small></strong><div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div))} 100`}/></svg></div>
-          <small>1 − HHI · demo</small>
-        </button>
-        <button onClick={() => go("analysis")}>
-          <span className="metricLabel">Dywersyfikacja</span><strong>{score ?? "—"}<small className="metricUnit"> /100</small></strong>
-          <span className="homeSegments" role="meter" aria-label="Dywersyfikacja" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score ?? undefined}>{Array.from({length:10},(_,i)=><i key={i}><i style={{width:`${Math.max(0,Math.min(100,((score??0)-i*10)*10))}%`}}/></i>)}</span><small>Model demo</small>
-        </button>
-        <button onClick={() => go("sim")}>
-          <span className="metricLabel">Symulacja kwartalna · demo</span>
-          <strong style={{ color: mid < 0 ? "#ff8282" : "#38d5b1" }}>
-            {signed(mid)}
-          </strong>
-          <span className="homeRange" aria-hidden="true"><i style={{left:`${rangePosition}%`}}/></span>
-          <small>
-            Zakres P10–90
-            <br />
-            {Math.round(low * 100)}% do {Math.round(high * 100)}%
-          </small>
-        </button>
-      </div>
-      <h2>
-        <button onClick={() => go("events")}>
-          Kluczowe wydarzenia dla Twojego portfela <span>›</span>
-        </button>
-      </h2>
-      <Feed p={p} limit={2} />
-      <Shortcut
-        title="Scenariusze dla portfela"
-        note="Sprawdź wpływ zmiany alokacji"
-        open={() => go("sim")}
-      />
-      <h2>Notowania rynkowe</h2>
-      {order.map((i) => (
-        <Asset key={i} i={i} p={p} />
-      ))}
-      <details>
-        <summary>Historia i okresy</summary>
-        <small>Historia rzeczywistych wycen nie jest jeszcze dostępna.</small>
-      </details>
-      <Mix w={p.w} />
-      <Pulse w={p.w} />
-      <div className="quick">
-        {["Transakcja", "Badania", "Analiza"].map((x, i) => (
-          <button
-            key={x}
-            onClick={() => go(["search", "research", "analysis"][i])}
-          >
-            {x}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+function Home({p}:{p:Position}) {
+ const {held,complete,stale,demo,quotes}=useMarketValuation(p);
+ const [period,setPeriod]=useState(1),[retry,reload]=useState(0),[history,setHistory]=useState<{at:string;value:number}[]>([]),[status,setStatus]=useState("loading");
+ const [info,setInfo]=useState(0);const sheet=useRef<HTMLDialogElement>(null);
+ const fmt=(n:number)=>new Intl.NumberFormat("pl-PL",{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+ const rows=held.map(x=>({...x,value:x.quantity*(quotes[x.id]?.price_usd??0)})).sort((a,b)=>b.value-a.value);
+ const total=rows.reduce((n,x)=>n+x.value,0),valid=complete&&total>0&&!demo;
+ const weights=rows.map(x=>x.value/total);
+ const distribution=valid?Math.round(100*(1-weights.reduce((n,w)=>n+w*w,0))):null;
+ const score=diversity(p.w).score;
+ const [low,mid,high]=scenarios(model(p).r.daily,63);
+ const key=JSON.stringify(held);
+ useEffect(()=>{let alive=true;setHistory([]);setStatus("loading");const assets=JSON.parse(key) as {id:string;quantity:number}[];
+ if(!assets.length){setStatus("empty");return;}
+ Promise.all(assets.map(async x=>{const r=await fetch("/api/market-quotes?history="+encodeURIComponent(x.id)+"&days="+Math.max(7,period+3),{signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error();const j=await r.json();return new Map<string,number>((j.points||[]).filter((v:{at:string;price:number})=>Number.isFinite(v.price)&&v.price>0&&Number.isFinite(Date.parse(v.at))).map((v:{at:string;price:number})=>[v.at.slice(0,10),v.price*x.quantity]));})).then(maps=>{if(!alive)return;const dates=[...maps[0].keys()].filter(d=>maps.every(m=>m.has(d))).sort();const cutoff=Date.now()-period*86400000;const points=dates.filter(d=>Date.parse(d)>=cutoff-86400000).map(d=>({at:d,value:maps.reduce((n,m)=>n+m.get(d)!,0)}));setHistory(points);setStatus(points.length>1?"ready":"missing");}).catch(()=>{if(alive)setStatus("missing")});return()=>{alive=false};},[key,period,retry]);
+ const change=history.length>1?history.at(-1)!.value-history[0].value:null;
+ const verdict=(n:number|null)=>n===null?"Brak danych":n<40?"Słabo":n<70?"Umiarkowanie":"Dobrze";
+ const tone=(n:number|null)=>n===null?"neutral":n<40?"bad":n<70?"warn":"good";
+ const metrics=[{label:"Rozkład kapitału",value:distribution===null?"—":distribution+"/100",note:verdict(distribution),tone:tone(distribution),explain:"Pokazuje, czy większość pieniędzy znajduje się w jednej pozycji.",detail:"100 × (1 − HHI), na podstawie dostępnych wycen."},{label:"Dywersyfikacja",value:score===null?"—":score+"/100",note:verdict(score)+" · demo",tone:tone(score),explain:"Sprawdza różnorodność źródeł ryzyka, nie tylko liczbę pozycji.",detail:"Wynik modelu demonstracyjnego, nie zweryfikowana ocena portfela."},{label:"Symulacja kwartalna",value:signed(mid),note:"Zakres "+signed(low)+" do "+signed(high),tone:"neutral",explain:"Przykładowy zakres zmian wartości w modelu. Nie jest obietnicą wyniku.",detail:"P10–P90 · model demo, bez potwierdzonej kalibracji."}];
+ const lo=Math.min(...history.map(x=>x.value)),hi=Math.max(...history.map(x=>x.value));
+ return <div className="startV2"><style>{`
+ .startV2{--surface:#102233;--border:#294054;--muted:#a9bfd1;--blue:#85bcff;--good:#58d9b3;--bad:#ff929e;--warn:#f3c477;--space:8px;--radius:16px;display:grid;gap:12px;min-width:0;font-variant-numeric:tabular-nums;padding-bottom:16px}
+ .startV2 .startCard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px;min-width:0}
+ .startV2 small{color:var(--muted);font-size:11px;line-height:1.4}
+ .startV2 h2{font-size:16px;margin:0;font-weight:650}
+ .startV2 .startValue{font-size:clamp(24px,7vw,34px);font-weight:620;letter-spacing:-.04em;white-space:nowrap;margin:4px 0}
+ .startV2 .startValue small{font-size:.65em}
+ .startV2 .startPeriods,.startV2 .startMetrics{display:grid;gap:4px;grid-template-columns:repeat(5,minmax(0,1fr))}
+ .startV2 .startMetrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .startV2 button{min-height:44px}
+ .startV2 .startPeriods button{font-size:12px;border-radius:8px;color:var(--muted)}
+ .startV2 .startPeriods button[aria-pressed=true]{background:#24415d;color:#eaf4ff}
+ .startV2 .startMetric{display:grid!important;grid-template-rows:32px 26px minmax(30px,auto);align-items:center;text-align:center;padding:8px 4px!important;min-width:0;width:100%;gap:3px}
+ .startV2 .startMetric b{font-size:clamp(14px,4.5vw,20px);white-space:nowrap;letter-spacing:-.04em}
+ .startV2 .startMetric small{font-size:10px;overflow-wrap:normal}
+ .startV2 .good{color:var(--good)}.startV2 .bad{color:var(--bad)}.startV2 .warn{color:var(--warn)}
+ .startV2 .startHolding{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+ .startV2 .startHolding>div{min-width:0;display:grid;gap:3px}
+ .startV2 .startHolding b{font-size:13px;white-space:nowrap}
+ .startV2 .startChart{height:64px;display:grid;place-items:center}
+ .startV2 .startChart svg{width:100%;height:64px}
+ .startV2 dialog{background:var(--surface);color:#eef5ff;border:1px solid var(--border);border-radius:20px;padding:20px;max-width:480px;width:calc(100% - 24px)}
+ .startV2 button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+ `}</style>
+ <div><small>Twój portfel dziś</small><h2>{!held.length?"Zacznij od dodania pierwszej pozycji":valid?held.length+" pozycji · największa: "+rows[0].id+" ("+Math.round(weights[0]*100)+"%)":"Czekamy na komplet notowań Twoich pozycji"}</h2></div>
+ <section className="startCard"><small>Wartość aktywów</small><div className="startValue">{complete?fmt(total).slice(0,-3):"—"}{complete&&<small>{fmt(total).slice(-3)} USD</small>}</div>
+ <small>{change===null?"Zmiana okresowa niedostępna":(change>=0?"+":"")+fmt(change)+" USD · "+signed(change/history[0].value)+" · stała liczba jednostek"}</small>
+ <div className="startChart">{status==="ready"?<svg viewBox="0 0 320 64" role="img" aria-label="Historyczna wartość obecnego składu portfela"><polyline fill="none" stroke="var(--blue)" strokeWidth="2" points={history.map((x,i)=>[i/(history.length-1)*320,58-(x.value-lo)/(hi-lo||1)*52].join(",")).join(" ")}/></svg>:<small>{status==="loading"?"Pobieranie historii…":status==="empty"?"Brak pozycji":<button onClick={()=>reload(retry+1)}>Brak historii · Spróbuj ponownie</button>}</small>}</div>
+ <div className="startPeriods">{[1,7,30,90,365].map((n,i)=><button key={n} aria-pressed={period===n} onClick={()=>setPeriod(n)}>{["1D","1T","1M","3M","1R"][i]}</button>)}</div></section>
+ <div className="startMetrics">{metrics.map((m,i)=><button className="startCard startMetric" key={m.label} aria-label={"Wyjaśnienie: "+m.label} onClick={()=>{setInfo(i);sheet.current?.showModal()}}><small>{m.label} ⓘ</small><b className={m.tone}>{m.value}</b><small className={m.tone}>{m.note}{i===2?" · demo":""}</small></button>)}</div>
+ <dialog ref={sheet}><h2>{metrics[info].label}</h2><p>{metrics[info].explain}</p><details><summary>Szczegóły</summary><p>{metrics[info].detail}</p></details><button className="primary" onClick={()=>sheet.current?.close()}>Rozumiem</button></dialog>
+ <section className="startCard"><h2>Co warto zrobić teraz</h2><p>{!held.length?"Dodaj aktywo, aby rozpocząć analizę.":valid&&distribution!==null&&distribution<70?"Sprawdź, jak zmiana udziału największej pozycji wpłynie na rozkład kapitału.":"Porównaj obecny skład z innym wariantem alokacji."}</p><button className="primary" onClick={()=>go(held.length?"sim":"search")}>{held.length?"Sprawdź w symulatorze":"Dodaj transakcję"}</button></section>
+ <section className="startCard"><h2>Twoje pozycje</h2>{rows.slice(0,3).map(x=><div className="startHolding" key={x.id}><Mark id={x.id}/><div><b>{x.id}</b><small>{catalog.find(a=>a.id===x.id)?.name||x.id}</small></div><div style={{textAlign:"right"}}><b>{quotes[x.id]?.price_usd?fmt(x.value)+" USD":"—"}</b><small>{valid?pct(x.value/total):"—"}</small></div></div>)}<button onClick={()=>go("positions")}>Zobacz portfel ›</button></section>
+ <h2>Kluczowe wydarzenia</h2><small>Przykładowe wydarzenia · wpływ niezweryfikowany</small><Feed p={p} limit={2}/><button onClick={()=>go("events")}>Zobacz wszystkie ›</button>
+ <small>Dane: notowania dostawców{stale?" · ostatnie dostępne":""}. {held.map(x=>quotes[x.id]?.observed_at).filter(Boolean).sort()[0]?new Date(held.map(x=>quotes[x.id]?.observed_at).filter(Boolean).sort()[0]!).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"}):"Brak czasu aktualizacji"}. To nie jest porada inwestycyjna.</small>
+ </div>;
 }
 function Overview({
   p,
