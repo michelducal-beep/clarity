@@ -157,6 +157,7 @@ function Dial({ value }: { value: number }) {
   );
 }
 let pendingQuestion = "";
+window.addEventListener("clarity-analyze-asset", (e) => { pendingQuestion = String((e as CustomEvent<string>).detail); location.hash = "ai"; });
 type TurnView = { question: string; body: ReactNode };
 type Threads = { active: TurnView[]; past: TurnView[][] };
 function Conversation({
