@@ -88,17 +88,34 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  <button className="ticker" onClick={()=>ref.current?.showModal()}>
  <Mark id={a.id}/><span><b>{a.id}</b><small>{a.name}</small></span>
  <span><b><QuotePrice id={a.id}/></b>{own&&<small>{p.units[i]} szt. · {quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</small>}</span></button>
- <dialog ref={ref} aria-label={"Profil "+a.id} onClick={e=>{if(e.target===ref.current)ref.current.close()}}><div className="sheet">
- <div className="row"><Mark id={a.id}/><strong>{a.name}</strong><button aria-label="Zamknij profil" onClick={()=>ref.current?.close()}>✕</button></div>
- <small>{a.id} · {a.exchange} · USD</small>
- <h1><QuotePrice id={a.id}/></h1>
- <ProviderQuote id={a.id}/>
+ <dialog className="assetProfile" ref={ref} aria-label={"Profil "+a.id} onClick={e=>{if(e.target===ref.current)ref.current.close()}}><div className="sheet assetProfileSheet">
+ <style>{`
+ dialog.assetProfile{width:min(100%,520px)!important;max-height:92dvh!important;overflow:auto!important;padding:0!important;background:#091522!important;border:1px solid #25384b!important;border-radius:24px 24px 0 0!important}
+ .assetProfileSheet{padding:16px 20px max(18px,env(safe-area-inset-bottom))!important;display:block!important;background:linear-gradient(165deg,#102235,#091522 36%)!important}
+ .assetProfile .assetHeader{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+ .assetProfile .assetIdentity{flex:1;display:grid;gap:3px}
+ .assetProfile .assetIdentity strong{font-size:17px;font-weight:650}
+ .assetProfile small{font-size:12px;line-height:1.4;color:#9eb2c8}
+ .assetProfile .assetClose{width:36px;height:36px;min-height:36px;border-radius:50%;background:#172a3d;border:1px solid #293d51;color:#d9e7f6}
+ .assetProfile .assetPrice{font-size:36px;line-height:1.15;letter-spacing:-.045em;font-weight:620;font-variant-numeric:tabular-nums;margin:4px 0 6px}
+ .assetProfile .assetPosition{border:1px solid #253b50;border-radius:16px;padding:14px;margin:14px 0;background:linear-gradient(150deg,#11273b,#0b1928)}
+ .assetProfile .assetPosition h2{font-size:26px;font-weight:620;letter-spacing:-.035em;margin:5px 0 12px;font-variant-numeric:tabular-nums}
+ .assetProfile .assetStats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .assetProfile .assetStats>div{display:grid;gap:5px;min-width:0}
+ .assetProfile .assetStats b{font-size:15px;font-weight:600}
+ .assetProfile .assetStats>div+div{border-left:1px solid #263b4e;padding-left:12px}
+ .assetProfile .period{gap:4px!important}
+ .assetProfile .period button{min-height:34px!important;padding:6px!important;font-size:12px!important;border-radius:9px!important}
+ .assetProfile .assetFooter{position:sticky;bottom:0;background:#091522;padding:10px 0 max(6px,env(safe-area-inset-bottom));z-index:2}
+ .assetProfile .assetFooter .primary{min-height:46px!important;font-size:14px!important;margin:0!important}
+ `}</style>
+ <header className="assetHeader"><Mark id={a.id}/><div className="assetIdentity"><strong>{a.name}</strong><small>{a.id} · {a.exchange} · USD</small></div><button className="assetClose" aria-label="Zamknij profil" onClick={()=>ref.current?.close()}>✕</button></header>
+ <small>Cena rynkowa</small>
+ <h1 className="assetPrice">{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(quote.price_usd):"—"}</h1>
+ <small>{quote?.source||"Brak notowania"}{quote?.observed_at?" · "+new Date(quote.observed_at).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}{quote?.status==="stale"?" · ostatnie notowanie":""}</small>
  <AssetHistory id={a.id} quote={quote}/>
- {own&&<section style={{border:"1px solid #263748",borderRadius:14,padding:14,margin:"14px 0",background:"#0b1c2b"}}><small>Twoja pozycja</small><h2>{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</h2><div className="row"><small>Posiadane jednostki</small><b>{p.units[i]}</b></div></section>}
- <div className="row"><small>Zmienność roczna · model demo</small><b>{pct(risk.vol).slice(1)}</b></div>
- <div className="row"><small>Udział w instrumentach</small><b>{own?"Wymaga pełnej wyceny":"0%"}</b></div>
- <details><summary>Korelacje · model demo</summary>{catalog.map((x,j)=>i!==j&&<div className="row" key={x.id}>{x.id}<b>{rel[j].toFixed(2)}</b></div>)}</details>
- <p>{a.id==="BTC"?"Podaż i głębokość rynku":a.id==="AAPL"||a.id==="NVDA"?"Wyniki finansowe i mnożniki":"Aktywa netto i opłaty"} · brak danych w tej serii.</p>
+ {own&&<section className="assetPosition"><small>Twoja pozycja · USD</small><h2>{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</h2><div className="assetStats"><div><small>Liczba jednostek</small><b>{p.units[i]}</b></div><div><small>Udział w portfelu</small><b>—</b></div></div></section>}
+ <details style={{border:"1px solid #253b50",borderRadius:12,padding:12,margin:"12px 0"}}><summary>Wskaźniki ryzyka · model demo</summary><div className="row"><small>Zmienność roczna</small><b>{pct(risk.vol).slice(1)}</b></div>{catalog.map((x,j)=>i!==j&&<div className="row" key={x.id}><small>Korelacja · {x.id}</small><b>{rel[j].toFixed(2)}</b></div>)}</details>
  <section className="assetDeepDive">
  <style>{`
  .assetDeepDive{display:grid;gap:9px;margin:18px 0}
@@ -119,7 +136,7 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  {title:"Wpływ na Twój portfel",note:"Zbadaj zmianę alokacji, ryzyka i dywersyfikacji.",path:"M4 20V12h4v8 M10 20V7h4v13 M16 20V3h4v17",open:()=>{window.dispatchEvent(new CustomEvent("pickasset",{detail:i}));location.hash="sim"}}
  ].map(item=><button key={item.title} className="deepCard" onClick={()=>{ref.current?.close();item.open()}}><span className="deepIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.path}/></svg></span><span className="deepCopy"><b>{item.title}</b><small>{item.note}</small></span><span className="deepArrow" aria-hidden="true">›</span></button>)}
  </section>
- <button className="primary" onClick={()=>{ref.current?.close();if(onChoose)onChoose();else {window.dispatchEvent(new CustomEvent("pickasset",{detail:i}));location.hash="search"}}}>Dodaj transakcję · {a.id}</button>
+ <div className="assetFooter"><button className="primary" onClick={()=>{ref.current?.close();if(onChoose)onChoose();else {window.dispatchEvent(new CustomEvent("pickasset",{detail:i}));location.hash="search"}}}>Dodaj transakcję · {a.id}</button></div>
  </div></dialog></>
 }
 export function Compare({w,next}:{w:number[],next:number[]}){
