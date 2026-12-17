@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import os
+import re
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
@@ -42,6 +43,7 @@ class Candidate(Request):
 
 
 class AnalyticalQuestion(portfolio_chat.Question):
+    visible_positions: dict[str, Annotated[float, Field(gt=0, le=1e12)]] = Field(default_factory=dict, max_length=50)
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
     simulation: Candidate | None = None
     holding: str | None = Field(default=None, min_length=1, max_length=100)
@@ -475,6 +477,34 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
     if p["status"] == "success" and p["weights"]:
         items = await asyncio.to_thread(live_context.recent_items, p["weights"], market.registry())
     facts = await asyncio.to_thread(portfolio_chat.context, p, items)
+    # Browser holdings are explicitly labelled, never written to the private ledger.
+    registry = await asyncio.to_thread(market.registry)
+    aliases = {"NVIDIA": "NVDA", "APPLE": "AAPL", "BITCOIN": "BTC"}
+    words = re.findall(r"[A-Z0-9][A-Z0-9.-]*", req.question.upper())
+    requested = list(dict.fromkeys([aliases.get(w, w) for w in words]))
+    supported = {"NVDA", "AAPL", "BTC"} | set(registry)
+    ids = list(dict.fromkeys([x for x in requested if x in supported] + [x for x in req.visible_positions if x in supported]))[:12]
+    if ids:
+        quotes = (await dashboard_quotes(",".join(ids)))["quotes"]
+        facts["notowania"] = {k: {f: row.get(f) for f in ("price_usd", "source", "observed_at", "status")} for k, row in quotes.items()}
+        if req.visible_positions:
+            positions = {k: {"units": units, "value_usd": units * quotes[k]["price_usd"] if k in quotes and quotes[k].get("price_usd") is not None else None} for k, units in req.visible_positions.items()}
+            complete = all(v["value_usd"] is not None for v in positions.values())
+            total = sum(v["value_usd"] for v in positions.values()) if complete else None
+            facts["portfel_interfejsu"] = dict(basis="pozycje przekazane przez interfejs, niezweryfikowany rejestr transakcji", positions=positions, total_usd=total)
+        if requested:
+            target = next((x for x in requested if x in ids), None)
+            if target and not re.search(r"ile.*koszt|aktualn.*cen|jaka.*cen", req.question.lower()):
+                try:
+                    history = await dashboard_history(target, 365)
+                    points = history["points"]
+                    facts["historia_aktywa"] = dict(asset=target, source=history["source"], first=points[0], last=points[-1], observations=len(points), return_fraction=points[-1]["price"]/points[0]["price"]-1)
+                except HTTPException:
+                    pass
+    if not items:
+        weights = news_weights({}, registry, True)
+        items = await asyncio.to_thread(live_context.recent_items, weights, registry)
+        facts["wiadomosci_archiwalne"] = [{k: row.get(k) for k in ("title", "source", "published", "symbols")} for row in items[:8]]
     tools = {}
     if req.holding:
         if p["status"] != "success" or req.holding not in p["weights"]:
