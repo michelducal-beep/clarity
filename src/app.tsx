@@ -380,19 +380,20 @@ function Conversation({
         {!past.length && !turns.length && <p>Tu pojawią się Twoje rozmowy.</p>}
       </dialog>
       <div ref={scroll} className="stream" role="log">
-        {!turns.length ? (
-          <div className="welcome clarityWelcome" style={{position:"relative",margin:"0 auto auto",paddingTop:28,justifyContent:"flex-start",minHeight:0}}>
             <style>{`
-              .clarityWelcome { isolation:isolate; }
-              .clarityWelcome .clarityAmbient { position:absolute; inset:0 0 auto; height:230px; overflow:hidden; pointer-events:none; z-index:-1; mask-image:linear-gradient(#000 65%,transparent); }
-              .clarityWelcome .clarityOrbit { transform-origin:180px 100px; animation:clarityOrbit 38s linear infinite; }
-              .clarityWelcome .clarityGlow { animation:clarityGlow 9s ease-in-out infinite alternate; }
+              .dialogue .stream { position:relative; isolation:isolate; }
+              .dialogue .stream .clarityAmbient { position:absolute; inset:0; height:100%; overflow:hidden; pointer-events:none; z-index:-1; opacity:.65; mask-image:linear-gradient(#000 0%,#000 70%,transparent 100%); }
+              .dialogue .stream .clarityOrbit { transform-origin:180px 100px; animation:clarityOrbit 38s linear infinite; }
+              .dialogue .stream .clarityGlow { animation:clarityGlow 9s ease-in-out infinite alternate; }
               @keyframes clarityOrbit { to { transform:rotate(360deg); } }
               @keyframes clarityGlow { from { opacity:.28; } to { opacity:.62; } }
-              @media(prefers-reduced-motion:reduce){ .clarityWelcome .clarityOrbit,.clarityWelcome .clarityGlow { animation:none; } }
+              @media(prefers-reduced-motion:reduce){ .dialogue .stream .clarityOrbit,.dialogue .stream .clarityGlow { animation:none; } }
               .dialogue .stream:has(.clarityWelcome) { justify-content:flex-start; align-content:start; }
             `}</style>
             <div className="clarityAmbient" aria-hidden="true"><svg viewBox="0 0 360 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="clarityAmbientGlow"><stop offset="0" stopColor="#287eb6" stopOpacity=".35"/><stop offset="1" stopColor="#287eb6" stopOpacity="0"/></radialGradient></defs><ellipse className="clarityGlow" cx="180" cy="90" rx="165" ry="115" fill="url(#clarityAmbientGlow)"/><g className="clarityOrbit" fill="none" stroke="#76bce8" strokeOpacity=".13"><ellipse cx="180" cy="100" rx="142" ry="65" transform="rotate(-24 180 100)"/><ellipse cx="180" cy="100" rx="116" ry="83" transform="rotate(32 180 100)"/><circle cx="180" cy="100" r="95" strokeDasharray="2 12"/><circle cx="311" cy="57" r="2" fill="#9cdcff" stroke="none"/><circle cx="65" cy="146" r="2" fill="#9cdcff" stroke="none"/></g></svg></div>
+
+        {!turns.length ? (
+          <div className="welcome clarityWelcome" style={{position:"relative",margin:"0 auto auto",paddingTop:28,justifyContent:"flex-start",minHeight:0}}>
             <div className="star">✦</div>
             <h1>
               W czym mogę pomóc
