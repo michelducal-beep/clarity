@@ -108,6 +108,8 @@ async def local_ai(text):
 
 
 async def local_completion(model, prompt, payload, schema):
+    import os
+    reasoning = model.lower().startswith("qwen3") and schema is None and "facts" in payload and os.getenv("CLARITY_AI_THINK", "0") == "1"
     async with httpx.AsyncClient(timeout=httpx.Timeout(175, connect=5), trust_env=False) as client:
         try:
             response = await client.post(
@@ -115,9 +117,9 @@ async def local_completion(model, prompt, payload, schema):
                 json={
                     "model": model,
                     "stream": False,
-                    **({"think": False} if model.lower().startswith("qwen3") else {}),
+                    **({"think": reasoning} if model.lower().startswith("qwen3") else {}),
                     **({"format": schema} if schema is not None else {}),
-                    "options": {"temperature": 0, "num_predict": 1800 if "facts" in payload else 500, "num_ctx": 8192},
+                    "options": {"temperature": 0.6 if reasoning else 0, "top_p": 0.95 if reasoning else 0.8, "top_k": 20, "num_predict": 3000 if reasoning else (1800 if "facts" in payload else 500), "num_ctx": 8192},
                     "messages": [
                         {"role": "system", "content": prompt},
                         {
@@ -133,6 +135,7 @@ async def local_completion(model, prompt, payload, schema):
                 logging.getLogger(__name__).warning("Ollama reached generation token limit")
                 if schema is None:
                     raise IntegrationUnavailable("Ollama: odpowiedź niekompletna (limit generowania)")
+            logging.getLogger(__name__).info("Ollama completion: reasoning=%s prompt_tokens=%s generated_tokens=%s duration_ns=%s stop=%s", reasoning, body.get("prompt_eval_count"), body.get("eval_count"), body.get("total_duration"), body.get("done_reason"))
             content = body["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Empty model response")
