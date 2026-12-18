@@ -1,0 +1,6 @@
+# Research validation report
+Release gate remains OPEN. Controlled tests measure deterministic correctness and technical integration, not economic validity of Qwen or future prices. Prior baseline a8bb885 passed Linux/Windows/Compose CI; current candidate requires the new CI.
+
+Independent review rubric (each event): factual accuracy 25; economic mechanisms 25; tool data use 20; portfolio implications 15; sources and limitations 10; communication 5. Critical invented fact, unsupported prediction, or financial calculation error fails the case irrespective of score. Target >=90/100. Record exact source/time, hypothesis, stock/fund identity, evidence availability and observed common-close outcomes before scoring. Separate discovery fixtures from untouched real-world holdout. No actual 50-case local inference or independent reviewer results available; report status BLOCKED, not PASS.
+
+Owner acceptance: in configured local checkout use `python backend/news_acceptance.py --model` and preserve JSON (public fixture data only), inspect independently, track latency, completeness, invalid JSON, failed jobs, VRAM and retries. Existing research validation/Factory workflows remain in place. Nothing in semantic records is promoted to a verified knowledge edge absent separate evidence and verification.

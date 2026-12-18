@@ -1,0 +1,8 @@
+# Impact methodology
+All weights are market-value fractions of fully priced visible USD positions. A single missing/stale quote invalidates weights, exposes missing status and sets exposure/importance to null. Snapshot identity is a deterministic hash of sorted units and quote values/status/source/timestamp; it is an identifier, not authentication.
+
+Let D be directly identified holdings and I the remaining positions linked via verified point-in-time paths. Reported linked-capital exposure = sum of weights in D union I. Direct and indirect shares are disjoint. Importance = sum of direct weights + 0.5 × sum(indirect weight × dominant path fraction × confidence). This heuristic relevance is not a forecast or probability; no AI supplies a numeric score. Entity sentiment is provider metadata, not our portfolio sentiment or a price prediction.
+
+Known ETF constituent weights observed and effective by event publication contribute the sum of unique directly mentioned constituents times portfolio ETF weight. A fund named directly is counted once, not again via constituents. Only the strongest verified path is used in importance. ETF coverage and separate known constituent exposure are reported; unknown coverage is null. Nested fund lookthrough and incomplete mappings are limitations; linked-capital exposure is not economic lookthrough exposure.
+
+Mechanical sensitivity: assume every linked holding moves ±5% and every other holding is unchanged, with fixed initial weights. Contribution = sum(w × assumed shock). Assumptions only; no horizon, probability or expected return. Current macro panel is latest vintage, not contemporaneous proof of a historical event. Without consensus, surprise/direction remain unquantified. 

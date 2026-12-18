@@ -89,3 +89,16 @@ git pull --ff-only origin develop
 ~~~
 
 Otwórz http://127.0.0.1:8000/. W osobnej rozmowie sprawdź Clarity AI z pełnym pytaniem referencyjnym, dane źródeł i diagnostykę. Sprawdź równolegle ollama ps, nvidia-smi, pamięć i czas generowania. Usługi kluczowe i iOS sprawdzaj według OWNER_ACTIONS.md. Nie udostępniaj prywatnych danych ani pliku .env.
+
+
+## 2026-12-18 — News Intelligence & Portfolio Impact Engine
+
+Punkt wyjścia develop 378ea6c, potwierdzony CI kodu a8bb885. Plik AGENTS.md nie istnieje w repozytorium (obowiązują instrukcje projektu z rozmowy). Rozszerzenie istniejącego przepływu źródło → archiwum → Start/Wpływ/Clarity AI:
+
+- **P0/P1 DONE technicznie:** stabilne artykuły, klastry i rewizje, wspólne archiwum z harmonogramem, kolejka lokalnego modelu z lease/retry/supersede i bez prywatnego portfela w payload. Model nie wyznacza istotności. Usunięto pobieranie prywatnego snapshotu serwera dopasowanego wyłącznie po równych wagach. Aktualny kontekst wyceny przeglądarki ma stabilny skrót.
+- **P1 DONE kontrolowane:** dokładne przeliczenie wagi, udziału ETF na podstawie znanego składu, brak podwójnego zliczania ścieżek, jawny mechaniczny szok, przekazanie ID wydarzenia do czatu. Źródła i status interpretacji w dotychczasowych komponentach. 
+- **P2 PARTIAL:** obserwacje benchmark-relative immutable-by-key, niepokrywające się okna; brak kalibracji i niezależnej prawdy historycznej. **P3 PARTIAL:** dokumentacja, akceptacja i 150 kontrolowanych przykładów; niezależna ocena i środowisko właściciela nadal otwarte.
+
+Dowody lokalne: 380/380 Python, 25/25 Node, TypeScript/build PASS, Ruff PASS (krytyczne reguły), Chromium/WebKit 16/16 online/offline, CSS identyczny. Test realnego modelu: BLOCKED (brak skonfigurowanego Qwen3 8B), 0/50. Próbki syntetyczne oznaczone tylko do testowania; 150/150 jasno sformułowanych tytułów nie stanowi dowodu jakości rzeczywistych newsów.
+
+Dokumenty: NEWS_INTELLIGENCE_ARCHITECTURE.md, NEWS_PIPELINE_STATUS.md, IMPACT_METHODOLOGY.md, QUANTITATIVE_VALIDATION.md, NEWS_BENCHMARK_RESULTS.md, RESEARCH_VALIDATION_REPORT.md. RELEASE_READY nadal NIE.

@@ -20,8 +20,8 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap aktualnych wobec równych wag na historii dostawców, 500 ścieżek, P10/P50/P90. Odczyt historycznego stresu dostawców w UI. Mapa stresu i zaawansowane scenariusze nadal modelowe. Walidacja niezależna otwarta. |
 | Makro i benchmarki | P1 | 1/1/1/½/0 | 70% | 70% | test_live_features, porównanie SPY, regimes. Brak odbioru świeżych źródeł. |
 | Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% | 70% | SEC, profile, aliasy, test jawnego identyfikatora. Faktyczne pokrycie dostawców otwarte. |
-| Wiadomości i wpływ | P1 | 1/1/1/½/0 | 50% | 70% | Start/Wpływ odczytują archiwum w kontekście widocznych pozycji; test ekspozycji 39,68%. Samo zasilanie i kwalifikacja AI nadal do odbioru. |
-| Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Potrzebne niezależne dane. |
+| Wiadomości i wpływ | P1 | 1/1/1/1/0 | 70% | 80% | Trwałe klastry i wersje, jedna kolejka lokalnej semantyki niezależna od portfela, źródła i hipotezy w UI; 150 kontrolowanych tytułów, 75 obliczeń ekspozycji. Realny Ollama, niezależna jakość i pokrycie źródeł otwarte. |
+| Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Niepokrywające się analogie i append-only obserwacje; potrzebne niezależne dane. |
 | Clarity AI | P0 | 1/1/1/1/0 | 70% | 80% | 126 przypadków regresyjnych, integracja czatu i zmiany portfela. Realna jakość, VRAM, RTX 3070 otwarte. |
 | Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; widok Integracje; zachowanie kolejności wersji i równoległych rewizji sprawdzone na SQLite i PostgreSQL. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
 | Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, testy delivery; brak pełnego połączenia aktualnego UI i odbioru iOS. |

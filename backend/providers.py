@@ -279,6 +279,7 @@ async def ecb():
                     item.findtext("pubDate")
                 ).isoformat(),
                 "source": "ECB",
+                "description": item.findtext("description"),
                 "url": item.findtext("link"),
             }
             for item in fromstring(data).findall("./channel/item")[:10]

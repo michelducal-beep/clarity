@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 import os
 import re
 from contextlib import asynccontextmanager
@@ -112,7 +113,7 @@ def notify(book, items):
             continue
         if (now - datetime.fromisoformat(item["published"])).total_seconds() > 86400:
             continue
-        group = item["published"][:10] + item["category"] + str(sorted(item["symbols"]))
+        group = item["id"] if item.get("revision") else item["published"][:10] + item["category"] + str(sorted(item["symbols"]))
         key = hashlib.sha256(group.encode()).hexdigest()
         if key in fresh or store.get_record(kind, key):
             continue
@@ -514,8 +515,11 @@ def visible_valuation(visible_positions, quotes):
     if total is not None and not np.isfinite(total):
         total = None
     weights = {k: v["value_usd"]/total for k, v in positions.items()} if total else {}
+    snapshot_id = hashlib.sha256(json.dumps([sorted(visible_positions.items()),
+        {k: {f: quotes.get(k, {}).get(f) for f in ("price_usd", "status", "observed_at", "source")}
+         for k in sorted(visible_positions)}], sort_keys=True, default=str).encode()).hexdigest()
     return dict(
-        basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total,
+        snapshot_id=snapshot_id, basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total,
         weights=weights, capital_hhi=sum(w*w for w in weights.values()) if weights else None,
         stale=any(v["status"] == "stale" for v in positions.values()), missing=missing,
     )
@@ -684,9 +688,12 @@ async def browser_news(req: BrowserNews):
     # matching headlines. Preserve unrelated listings for graph traversal.
     registry = market_scope_registry(available, req.visible_positions)
     if req.event_id:
-        return await live_context.explain(req.event_id, weights, registry, "context")
+        result = await live_context.explain(req.event_id, weights, registry, "context")
+        result["context"]["portfolio_snapshot_id"] = valuation["snapshot_id"]
+        result["context"]["valuation_missing"] = valuation["missing"]
+        return result
     items = await asyncio.to_thread(live_context.recent_items, weights, registry)
-    return dict(items=items, basis="browser_weights", source="archive",
+    return dict(items=items, basis="browser_weights", source="archive", snapshot_id=valuation["snapshot_id"],
                 status="success" if weights else "insufficient_evidence")
 
 
@@ -800,8 +807,11 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         ctx = detail["context"]
         event = ctx["event"]
         facts["zdarzenie"] = {
-            k: event.get(k) for k in ("title", "source", "published", "exposure", "scenarios")
+            k: event.get(k) for k in ("title", "source", "published", "exposure", "scenarios", "analysis_status", "lookthrough_exposure")
         }
+        if event.get("semantic"):
+            facts["hipotezy_zdarzenia"] = dict(status="unverified_semantics", claims=event["semantic"]["claims"][:3],
+                                               warning="Unverified public-source hypotheses, not facts, signals or predictions")
         facts["analogie"] = {
             k: {h: {field: row.get(field) for field in ("count", "benchmark", "median")}
                 for h, row in horizons.items()}
@@ -809,6 +819,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         }
         tools["event"] = dict(
             historical_data=ctx["historical_data"], title=event["title"],
+            semantic=event.get("semantic"), evidence_ids=ctx.get("evidence_ids", []),
+            sensitivity=ctx.get("sensitivity", []),
             summary=detail["local_summary"], scenarios=event.get("scenarios", [])[:2],
         )
     if req.simulation:

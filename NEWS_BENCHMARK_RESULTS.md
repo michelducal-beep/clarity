@@ -1,0 +1,6 @@
+# News benchmark (controlled)
+`python backend/news_acceptance.py`: 150 distinct hand-authored hypothetical titles covering 15 taxonomic classes (10 per class); 150/150 correct, macro-F1 1.0, on this intentionally clear rule-coverage set. This is not a representative independent classification benchmark: phrases match the known taxonomy and can overstate real-world accuracy. Previous benchmark remains in backend/news_benchmark.py.
+
+`python -m pytest backend/tests/test_news_events.py` from repository root with backend imports configured (or run from backend): durable ingest, duplicates and corrections, concurrent claims, retries, bad numeric claims, source provenance, no portfolio in model payload, 75 Decimal exposure cases, and 150-title taxonomy test.
+
+`python backend/news_acceptance.py --model` checks configured local Qwen3 8B, uses a disposable isolated DB and 50 distinct examples, records results requiring human assessment. It exits 2 when model/service unavailable. No cloud requests. This environment has no configured local Ollama/RTX 3070; completed real model cases: 0/50. No independent semantic economic score, real-world dedup/entity F1 or portfolio-event recall is asserted. For independent assessment, use a separately labeled real-event holdout and blind reviewers. 

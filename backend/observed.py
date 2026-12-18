@@ -39,8 +39,15 @@ def capture(items, registry):
                     benchmark=ref,
                     seen=now.isoformat(),
                     published=event["published"],
+                    event_revision=event.get("revision"),
+                    analysis_status=event.get("analysis_status"),
+                    method="forward common USD closes after observation; benchmark-relative",
                 )
-    store.archive(QUEUE, rows)
+    if rows:
+        with store.database(serialized=True) as sql:
+            for k, row in rows.items():
+                if not sql("SELECT 1 FROM archive WHERE kind=? AND uid=?", (QUEUE, k)).fetchone():
+                    store.archive_in(sql, QUEUE, {k: row})
 
 
 def settle():
@@ -100,8 +107,14 @@ def settle():
                     benchmark_return=y,
                     excess=x - y,
                 )
-    store.archive(DONE, updates)
-    return len(updates)
+    written = 0
+    if updates:
+        with store.database(serialized=True) as sql:
+            for k, row in updates.items():
+                if not sql("SELECT 1 FROM archive WHERE kind=? AND uid=?", (DONE, k)).fetchone():
+                    store.archive_in(sql, DONE, {k: row})
+                    written += 1
+    return written
 
 
 def summarize(event, keys):
@@ -116,7 +129,14 @@ def summarize(event, keys):
         ):
             continue
         group = (row["asset"], row["benchmark"], row["horizon"], row["symbol"])
-        groups.setdefault(group, {})[row["start"]] = row["excess"]
+        groups.setdefault(group, []).append(row)
+    def nonoverlap(rows):
+        selected = []
+        for row in sorted(rows, key=lambda x: (x["end"], x["start"], x["uid"])):
+            if not selected or row["start"] > selected[-1]["end"]:
+                selected.append(row)
+        return [r["excess"] for r in selected]
+
     return [
         dict(
             asset=k,
@@ -124,9 +144,10 @@ def summarize(event, keys):
             horizon=h,
             symbol=s,
             count=len(values),
-            median=median(values.values()) if len(values) >= 5 else None,
+            median=median(values) if len(values) >= 5 else None,
         )
-        for (k, b, h, s), values in sorted(groups.items())
+        for (k, b, h, s), rows in sorted(groups.items())
+        for values in [nonoverlap(rows)]
     ]
 
 

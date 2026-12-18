@@ -1,0 +1,4 @@
+# Quantitative validation
+Controlled tests: 75 deterministic exposure cases independently computed with Decimal capital weights, ETF constituent fraction .1, and future composition excluded. Tolerance 1e-12. Existing full suite exercises risk, portfolio accounting, bootstrap, event returns and forward settlement. No independent market data are claimed by these tests.
+
+Historical comparisons select verified USD observations of the same asset/category/horizon/benchmark with outcome before event publication; reject overlapping windows, use existing Research Lab minimum sample. The benchmark-relative outcome is asset return minus benchmark return, not a causal effect. Forward observation uses cached common closes after capture; validates finite values and reasonable gaps, closes at 1/5/10/20/60 sessions. No overwrite of settled rows; no automatic verified fact. Endpoints of historical scenarios do not constitute a prediction interval. 

@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, BaseModel, Field
 
 import providers
+import news_events
 import store
 from pipeline import assets, feed, mentions, utc
 from providers import IntegrationUnavailable, local_ai
@@ -131,6 +132,7 @@ async def collect(source):
                     title=i.findtext("title"),
                     url=i.findtext("link"),
                     source="Fed",
+                    description=i.findtext("description"),
                     published_at=parsedate_to_datetime(
                         i.findtext("pubDate")
                     ).isoformat(),
@@ -195,12 +197,15 @@ async def lifespan(app):
     except ValueError:
         minutes = 0
     task = asyncio.create_task(scheduled(minutes)) if minutes >= 15 else None
+    model = os.getenv("OLLAMA_MODEL")
+    worker = asyncio.create_task(news_events.worker(model)) if model else None
     try:
         yield
     finally:
-        if task:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+        tasks = [t for t in (task, worker) if t]
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 router = APIRouter(lifespan=lifespan)
@@ -208,7 +213,7 @@ router = APIRouter(lifespan=lifespan)
 
 @router.get("/news/schedule")
 def schedule():
-    return monitor
+    return dict(monitor, semantic_jobs=news_events.status())
 
 
 class Allocation(BaseModel):

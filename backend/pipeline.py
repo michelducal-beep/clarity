@@ -207,7 +207,12 @@ async def feed(weights, rows=None):
         ]
     else:
         raw["data"] = [dict(r, _official=True) for r in rows]
+    from live_context import archive_articles
+
+    archive_articles(raw["data"], official=rows is not None)
     items = ingest(raw["data"], weights, records("edges"), records("holdings"))
+    for item in items.values():
+        item["event_archived"] = True
     known = batch("news", items)
     for uid, item in items.items():
         previous = known.get(uid)
