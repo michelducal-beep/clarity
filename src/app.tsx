@@ -49,7 +49,7 @@ import {
 type Position = ReturnType<typeof portfolio>;
 type Props = { p: Position };
 function visiblePositions(p: Position) {
-  return Object.fromEntries(p.instruments.map((a,i)=>[a.id,p.units[i]]).filter(([,units])=>typeof units==="number"&&units>0).slice(0,50));
+  return Object.fromEntries(p.instruments.map((a,i)=>[a.id,p.units[i]]).filter(([,units])=>typeof units==="number"&&units>0));
 }
 
 const pct = (x: number) =>
@@ -162,7 +162,7 @@ function Dial({ value }: { value: number }) {
 }
 let pendingQuestion = "";
 window.addEventListener("clarity-analyze-asset", (e) => { pendingQuestion = String((e as CustomEvent<string>).detail); location.hash = "ai"; });
-type TurnView = { question: string; body: ReactNode };
+type TurnView = { question: string; body: ReactNode; recall?: string };
 type Threads = { active: TurnView[]; past: TurnView[][] };
 function ChatAnswer({result}: {result: {answer?: string; status?: string; sources?: Record<string, unknown>}}) {
   const quotes = result.sources?.notowania as Record<string,{price_usd?:number;source?:string;observed_at?:string;status?:string}> | undefined;
@@ -236,14 +236,25 @@ function Conversation({
     const pending = {question:q,body:<p role="status">Clarity AI analizuje pytanie…</p>};
     update({...threads,active:[...turns,pending].slice(-50)});
     let body: ReactNode;
+    let recall: string | undefined;
     try {
       const book = await api("live/portfolio");
-      const result = await api("live/chat", {question:q,revision:book.revision,visible_positions:visiblePositions(p),previous:turns.slice(-4).map(t=>t.question.slice(0,600))});
+      const scope = context==="trial" && trial
+        ? "Scenariusz testowy, bez potwierdzenia źródła finansowania. Aktywo "+trial.id+", kwota "+trial.amount+" USD. "
+        : context ? "Wybrane aktywo "+context+". " : "";
+      const result = await api("live/chat", {
+        question:scope+q,revision:book.revision,visible_positions:visiblePositions(p),
+        previous:turns.slice(-4).map(t=>t.question.slice(0,600)),
+        prior_thesis:turns.at(-1)?.recall,
+      });
+      if (result.status==="unverified_interpretation" && result.answer) {
+        recall=JSON.stringify({thesis:result.answer.slice(0,450),sources:Object.keys(result.sources??{}).slice(0,6)}).slice(0,850);
+      }
       body = <ChatAnswer result={result}/>;
     } catch (e) {
       body = <p role="alert">{e instanceof Error ? e.message : "Brak połączenia z AI."}</p>;
     } finally { setBusy(false); }
-    update({...threads,active:[...turns,{question:q,body}].slice(-50)});
+    update({...threads,active:[...turns,{question:q,body,recall}].slice(-50)});
   }
   return (
     <div className="dialogue">

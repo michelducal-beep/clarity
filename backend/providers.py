@@ -1,6 +1,10 @@
 from urllib.parse import urlsplit
 import json
-import logging
+import asyncio
+import re
+import time
+from contextvars import ContextVar
+from weakref import WeakKeyDictionary
 import os
 from pathlib import Path
 
@@ -107,56 +111,157 @@ async def local_ai(text):
     )
 
 
+# Request-local metadata only. Never log questions, generated text or thinking.
+ollama_trace = ContextVar("ollama_trace", default=())
+_model_locks = WeakKeyDictionary()
+# Generation cap, wall seconds (including queue/retry), temperature.
+_PROFILES = {
+    "simple": (512, 40, 0.15),
+    "intent": (192, 15, 0),
+    "plan": (480, 23, 0),
+    "analysis": (1280, 100, 0.2),
+    "report": (2048, 165, 0.2),
+    "validation": (1200, 42, 0),
+}
+
+
+def _profile(payload, schema):
+    if schema is not None:
+        fields = schema.get("properties", {})
+        if "calls" in fields:
+            return "plan"
+        if "intent" in fields:
+            return "intent"
+        return "validation"
+    if "facts" in payload:
+        return "report" if "canonical_risk" in payload else "analysis"
+    return "analysis" if "evidence" in payload else "simple"
+
+
+def _pack(prompt, payload):
+    # Heuristic, not a tokenizer. Drop redundant context before source facts.
+    data = dict(payload)
+    omitted = []
+    for field in ("specialist_reports", "previous", "analytical_context",
+                  "canonical_risk", "context", None):
+        text = json.dumps(data, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
+        estimate = 256 + (len(prompt.encode()) + len(text.encode())) // 3
+        if estimate <= 7100:
+            return text, estimate, omitted
+        if field in data:
+            data.pop(field)
+            omitted.append(field)
+    raise IntegrationUnavailable("Ollama: przekroczono budżet kontekstu")
+
+
+def _measure(meta, body):
+    def number(key):
+        value = body.get(key)
+        return value if type(value) is int and 0 <= value < 10**18 else None
+    count, duration = number("eval_count"), number("eval_duration")
+    prompt_ns = number("prompt_eval_duration")
+    reason = body.get("done_reason")
+    meta.update(
+        prompt_tokens=number("prompt_eval_count"), generated_tokens=count,
+        prompt_ms=round(prompt_ns / 1e6, 1) if prompt_ns is not None else None,
+        tokens_per_second=round(count * 1e9 / duration, 2) if count and duration else None,
+        stop=reason if reason in ("stop", "length", "load", "unload") else "unknown",
+    )
+
+
 async def local_completion(model, prompt, payload, schema):
-    import os
-    reasoning = model.lower().startswith("qwen3") and schema is None and "facts" in payload and os.getenv("CLARITY_AI_THINK", "0") == "1"
-    async with httpx.AsyncClient(timeout=httpx.Timeout(175, connect=5), trust_env=False) as client:
-        try:
-            response = await client.post(
-                model_url() + "/api/chat",
-                json={
-                    "model": model,
-                    "stream": False,
-                    **({"think": reasoning} if model.lower().startswith("qwen3") else {}),
+    profile = _profile(payload, schema)
+    cap, seconds, temp = _PROFILES[profile]
+    qwen = model.lower().startswith("qwen3")
+    think = qwen and profile in ("analysis", "report") and os.getenv("CLARITY_AI_THINK") == "1"
+    loop = asyncio.get_running_loop()
+    lock = _model_locks.setdefault(loop, asyncio.Lock())
+    deadline = loop.time() + seconds
+    base = dict(profile=profile, num_ctx=8192, thinking=think, attempt=1, status="error")
+    meta = dict(base)
+    started = time.monotonic()
+    try:
+        text, estimate, omitted = _pack(prompt, payload)
+        available = 8192 - estimate - 128
+        think = think and available >= 2400
+        async with asyncio.timeout_at(deadline), lock, httpx.AsyncClient(
+            timeout=httpx.Timeout(seconds, connect=5), trust_env=False
+        ) as client:
+            for attempt in (1, 2):
+                retry = attempt == 2
+                reasoning = think and not retry
+                budget = min(available, 3072 if reasoning else cap)
+                meta.update(attempt=attempt, thinking=reasoning, num_predict=budget,
+                            prompt_estimate=estimate, omitted=omitted)
+                instruction = prompt
+                if retry:
+                    instruction += ("\nZwróć krótki, kompletny JSON zgodny ze schematem."
+                                    if schema is not None else
+                                    "\nOdpowiedz w najwyżej trzech pełnych zdaniach, uwzględnij ograniczenia.")
+                response = await client.post(model_url() + "/api/chat", json={
+                    "model": model, "stream": False,
+                    **({"think": reasoning} if qwen else {}),
                     **({"format": schema} if schema is not None else {}),
-                    "options": {"temperature": 0.6 if reasoning else 0, "top_p": 0.95 if reasoning else 0.8, "top_k": 20, "num_predict": 4096 if reasoning else (3072 if "facts" in payload else 900), "num_ctx": 8192},
-                    "messages": [
-                        {"role": "system", "content": prompt},
-                        {
-                            "role": "user",
-                            "content": json.dumps(payload, allow_nan=False, ensure_ascii=False, separators=(",", ":")),
-                        },
-                    ],
-                },
-            )
-            response.raise_for_status()
-            body = response.json()
-            if body.get("done_reason") == "length":
-                logging.getLogger(__name__).warning("Ollama reached generation token limit")
-                if schema is not None:
-                    raise IntegrationUnavailable("Ollama: niekompletna odpowiedź strukturalna")
-            logging.getLogger(__name__).info("Ollama completion: reasoning=%s prompt_tokens=%s generated_tokens=%s duration_ns=%s stop=%s", reasoning, body.get("prompt_eval_count"), body.get("eval_count"), body.get("total_duration"), body.get("done_reason"))
-            content = body["message"]["content"]
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("Empty model response")
-            if body.get("done_reason") == "length":
-                # Preserve only completed sentences; never present a clipped report as complete.
-                import re
-                if content.lstrip().startswith(("{", "```")):
-                    raise IntegrationUnavailable("Ollama: niekompletna odpowiedź strukturalna")
-                ends = list(re.finditer(r"[.!?](?=\\s|$)", content))
-                if not ends:
-                    raise IntegrationUnavailable("Ollama: brak pełnego zdania")
-                content = content[:ends[-1].end()] + "\\n\\n[Analiza częściowa: osiągnięto limit generowania.]"
-            record("Ollama")
-            return content
-        except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
-            reason = type(exc).__name__
-            if isinstance(exc, httpx.HTTPStatusError):
-                reason += f" HTTP {exc.response.status_code}"
-            logging.getLogger(__name__).warning("Ollama completion failed: %s", reason)
-            record("Ollama", "Błąd lokalnego modelu: " + reason)
-            raise IntegrationUnavailable("Ollama: " + reason) from None
+                    "options": {"temperature": 0.6 if reasoning else temp,
+                                "top_p": 0.95 if reasoning else 0.8, "top_k": 20,
+                                "repeat_penalty": 1.05, "num_ctx": 8192,
+                                "num_predict": budget},
+                    "messages": [{"role": "system", "content": instruction},
+                                 {"role": "user", "content": text}],
+                })
+                if response.is_error and re.search(
+                    r"out of memory|requires more system memory|unable to allocate",
+                    response.text[:1024], re.I
+                ):
+                    meta["stop"] = "memory"
+                    raise IntegrationUnavailable("Ollama: brak pamięci")
+                response.raise_for_status()
+                body = response.json()
+                if not isinstance(body, dict) or body.get("error"):
+                    raise ValueError()
+                _measure(meta, body)
+                content = body.get("message", {}).get("content", "")
+                if not isinstance(content, str):
+                    raise ValueError()
+                clipped = body.get("done") is False or body.get("done_reason") not in (None, "stop")
+                structured = schema is not None or content.lstrip().startswith(("{", "[", "```"))
+                if schema is not None and not clipped:
+                    try:
+                        json.loads(content)
+                    except ValueError:
+                        clipped = True
+                        meta["stop"] = "invalid_json"
+                if not clipped and content.strip():
+                    meta["status"] = "complete"
+                    record("Ollama")
+                    return content
+                if clipped and not structured:
+                    ends = list(re.finditer(r"[.!?](?=\s|$)", content))
+                    if ends:
+                        meta["status"] = "partial"
+                        record("Ollama", "Analiza częściowa")
+                        return content[:ends[-1].end()] + "\n\n[Analiza częściowa: brak zakończenia.]"
+                if retry or deadline - loop.time() < 5:
+                    raise IntegrationUnavailable("Ollama: niekompletna odpowiedź")
+                meta.update(status="retry", elapsed_ms=round((time.monotonic()-started)*1000))
+                ollama_trace.set((*ollama_trace.get()[-11:], meta))
+                meta = dict(base)
+                started = time.monotonic()
+    except asyncio.CancelledError:
+        meta["status"] = "cancelled"
+        raise
+    except IntegrationUnavailable as exc:
+        record("Ollama", str(exc))
+        raise
+    except (TimeoutError, httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError) as exc:
+        reason = type(exc).__name__
+        if isinstance(exc, httpx.HTTPStatusError):
+            reason += f" HTTP {exc.response.status_code}"
+        record("Ollama", reason)
+        raise IntegrationUnavailable("Ollama: " + reason) from None
+    finally:
+        meta["elapsed_ms"] = round((time.monotonic() - started) * 1000)
+        ollama_trace.set((*ollama_trace.get()[-11:], meta))
 
 
 async def ecb():
