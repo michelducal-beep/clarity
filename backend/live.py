@@ -569,6 +569,98 @@ async def browser_simulation(req: BrowserSimulation):
         return dict(status="provider_unavailable", basis="browser_weights")
 
 
+async def historical_panel(weights, available):
+    """Common verified sample, shared by browser API and local AI tools."""
+    if not weights or len(weights) > 50:
+        return {"status": "insufficient_evidence"}
+    ids = sorted(weights)
+    today = datetime.now(UTC).date()
+    try:
+        mappings = [live_features.mapping(available[k]) for k in ids]
+        if len(set(mappings)) != len(ids):
+            return {"status": "insufficient_evidence", "reason": "duplicate_listing"}
+        records = await asyncio.gather(*(live_features.history(*pair, today) for pair in mappings), return_exceptions=True)
+        if any(isinstance(row, Exception) for row in records):
+            return {"status": "provider_unavailable"}
+        if any(fallback or (today-date.fromisoformat(max(record["bars"]))).days > (2 if record["source"] == "CoinGecko" else 5) for record, fallback in records):
+            return {"status": "stale"}
+        series = {k: {d: v["price"] for d,v in record["bars"].items()} for k,(record,_) in zip(ids,records)}
+        panel = live_features.aligned_returns(series, str(today-timedelta(days=1)))
+        if len(panel["dates"]) < 60 or panel["quality"]["largest_gap"] > 10 or (today-date.fromisoformat(panel["dates"][-1])).days > 5:
+            return {"status": "insufficient_evidence"}
+        return dict(panel, status="success", sources={k: {"source": record["source"], "symbol":record["symbol"], "last":max(record["bars"])} for k,(record,_) in zip(ids,records)})
+    except (ValueError, KeyError, TypeError, ArithmeticError, IndexError):
+        return {"status": "insufficient_evidence"}
+
+
+async def optimize_weights(weights, available):
+    if len(weights) < 2:
+        return {"status": "insufficient_evidence", "reason":"at_least_two_assets"}
+    panel = await historical_panel(weights, available)
+    if panel["status"] != "success":
+        return panel
+    ids = panel["assets"]
+    data = np.asarray(panel["returns"])
+    w = np.asarray([weights[k] for k in ids])
+    cov = live_features.LedoitWolf().fit(data).covariance_
+    def objective(x):
+        return float(x @ cov @ x) * 10000
+    def solve():
+        return minimize(objective, w, method="SLSQP", bounds=[(0,1)]*len(w), constraints=[{"type":"eq","fun":lambda x: x.sum()-1}], options={"ftol":1e-10,"maxiter":500})
+    fit = await asyncio.to_thread(solve)
+    if not fit.success or not np.isfinite(fit.x).all() or abs(fit.x.sum()-1)>1e-6 or min(fit.x)<-1e-8:
+        return {"status":"insufficient_evidence"}
+    target = np.maximum(fit.x,0)
+    target /= target.sum()
+    if objective(target)>objective(w)+1e-8:
+        return {"status":"insufficient_evidence", "reason":"optimization_not_improved"}
+    result = await live_features.analyze(weights, available, after=dict(zip(ids,target.tolist())))
+    if result["status"] != "success":
+        return {"status":result["status"],"reason":result.get("reason")}
+    before = result["metrics"]["volatility"]
+    after = result["after"]["metrics"]["volatility"]
+    if after > before + 1e-8:
+        return {"status":"insufficient_evidence", "reason":"optimization_not_improved"}
+    return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "objective":"long-only minimum variance, existing assets, fully invested", "limitations":"in-sample estimate; no return target, taxes, costs or personal constraints; not a trade recommendation"}
+
+
+async def project_weights(weights, total, available):
+    if not total or not 0 < total <= 1e15:
+        return {"status":"insufficient_evidence"}
+    panel = await historical_panel(weights, available)
+    if panel["status"] != "success":
+        return panel
+    w = [weights[k] for k in panel["assets"]]
+    try:
+        plan = quant_lab.Plan(weights=w, target=[1/len(w)]*len(w), returns=panel["returns"], initial=total, months=3, inflation=0, fee=0)
+        result = await asyncio.to_thread(quant_lab.project, plan)
+    except (ValueError, ArithmeticError):
+        return {"status":"insufficient_evidence"}
+    return dict(result, status="success", as_of=panel["dates"][-1], observations=len(panel["dates"]), sources=panel["sources"], initial_usd=total, method="historical paired block bootstrap, 21 common sessions per month", assumptions="current allocation versus equal weights, monthly rebalance, no flows, fees or inflation; not event-conditioned or calibrated forecast")
+
+
+@router.post("/dashboard-optimization")
+async def browser_optimization(req: BrowserPositions):
+    try:
+        async with asyncio.timeout(90):
+            available, valuation = await browser_snapshot(req.visible_positions)
+            result = await optimize_weights(valuation["weights"], available)
+            return dict(result, basis="browser_weights")
+    except TimeoutError:
+        return dict(status="provider_unavailable", basis="browser_weights")
+
+
+@router.post("/dashboard-future")
+async def browser_future(req: BrowserPositions):
+    try:
+        async with asyncio.timeout(90):
+            available, valuation = await browser_snapshot(req.visible_positions)
+            result = await project_weights(valuation["weights"], valuation["total_usd"], available)
+            return dict(result, basis="browser_weights")
+    except TimeoutError:
+        return dict(status="provider_unavailable", basis="browser_weights")
+
+
 @router.post("/dashboard-risk")
 async def browser_risk(req: BrowserPositions):
     try:
@@ -811,53 +903,14 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                     reports.append(dict(asset=key[0], category=key[1], benchmark=key[2], currency=key[3], horizon=key[4], validation={k:v for k,v in report.items() if k != "trace"}))
             return reports or {"status": "insufficient_evidence"}
         if name == "optimization":
-            weights = analysis_weights()
-            if len(weights) < 2 or len(weights) > 50:
-                return {"status": "insufficient_evidence"}
-            ids = sorted(weights)
-            today = datetime.now(UTC).date()
-            records = await asyncio.gather(*(live_features.history(*live_features.mapping(available[k]), today) for k in ids))
-            if any(fallback or (today-date.fromisoformat(max(record["bars"]))).days > (2 if record["source"] == "CoinGecko" else 5) for record, fallback in records):
-                return {"status": "stale"}
-            series = {k: {d: v["price"] for d,v in record["bars"].items()} for k,(record,_) in zip(ids,records)}
-            panel = live_features.aligned_returns(series, str(today-timedelta(days=1)))
-            if len(panel["dates"]) < 60 or panel["quality"]["largest_gap"] > 10:
-                return {"status": "insufficient_evidence"}
-            ids = panel["assets"]
-            data = np.asarray(panel["returns"])
-            w = np.asarray([weights[k] for k in ids])
-            cov = live_features.LedoitWolf().fit(data).covariance_
-            def solve():
-                return minimize(lambda x: float(x @ cov @ x) * 10000, w, method="SLSQP", bounds=[(0,1)]*len(w), constraints=[{"type":"eq","fun":lambda x: x.sum()-1}], options={"ftol":1e-10,"maxiter":500})
-            fit = await asyncio.to_thread(solve)
-            if not fit.success or not np.isfinite(fit.x).all() or abs(fit.x.sum()-1)>1e-6 or min(fit.x)<-1e-8:
-                return {"status":"insufficient_evidence"}
-            target = np.maximum(fit.x,0)
-            target /= target.sum()
-            result = await live_features.analyze(weights, available, after=dict(zip(ids,target.tolist())))
-            return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology")}, "target":dict(zip(ids,target.tolist())), "objective":"long-only minimum variance, existing assets, fully invested", "limitations":"in-sample estimate; no return target, taxes, costs or personal constraints; not a trade recommendation"}
+            return await optimize_weights(analysis_weights(), available)
         if name == "investment_simulation":
             if "simulation" in tools:
                 return tools["simulation"]
             return {"status":"requires_parameters", "required":"asset_id, amount_usd, funding"}
         if name == "future":
-            weights = analysis_weights()
             total = facts.get("portfel_interfejsu", {}).get("total_usd") if visible else p.get("total_usd")
-            if not weights or not total or len(weights) > 50:
-                return {"status": "insufficient_evidence"}
-            ids = sorted(weights)
-            today = datetime.now(UTC).date()
-            records = await asyncio.gather(*(live_features.history(*live_features.mapping(available[k]), today) for k in ids))
-            if any(fallback or (today-date.fromisoformat(max(record["bars"]))).days > (2 if record["source"] == "CoinGecko" else 5) for record, fallback in records):
-                return {"status": "stale"}
-            series = {k: {d: v["price"] for d,v in record["bars"].items()} for k,(record,_) in zip(ids,records)}
-            panel = live_features.aligned_returns(series, str(today-timedelta(days=1)))
-            if len(panel["dates"]) < 60 or panel["quality"]["largest_gap"] > 10:
-                return {"status": "insufficient_evidence"}
-            w = [weights[k] for k in panel["assets"]]
-            plan = quant_lab.Plan(weights=w, target=[1/len(w)]*len(w), returns=panel["returns"], initial=total, months=3, inflation=0, fee=0)
-            result = await asyncio.to_thread(quant_lab.project, plan)
-            return dict(result, status="success", as_of=panel["dates"][-1], observations=len(panel["dates"]), method="historical paired block bootstrap, 21 common sessions per month", assumptions="current allocation versus equal weights, monthly rebalance, no flows, fees or inflation; not event-conditioned or calibrated forecast")
+            return await project_weights(analysis_weights(), total, available)
         if name == "stress":
             return {k: await historical_stress(k) for k in chosen if k in registry}
         if name == "news":

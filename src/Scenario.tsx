@@ -231,6 +231,46 @@ function RealSimulation({payload}:{payload:SimulationRequest}) {
     </div>}
   </section>;
 }
+type Analytics = {
+  status:string;reason?:string;as_of?:string;observations?:number;
+  sources?:Record<string,{source?:string}>;
+  weights?:Record<string,number>;target?:Record<string,number>;
+  metrics?:Record<string,number|null>;after?:{metrics:Record<string,number|null>};
+  history?:{month:number;real:number[][]}[];paths?:number;
+};
+function BrowserAnalytics({positions,kind}:{positions:Record<string,number>;kind:"optimization"|"future"}) {
+  const [result,setResult]=useState<Analytics>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const future=kind==="future", title=future?"Future Lab · dane dostawców":"Minimalna wariancja · dane dostawców";
+  const currency=(n:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);
+  async function check() {
+    setBusy(true);setError("");setResult(undefined);
+    try {setResult(await api("live/dashboard-"+kind,{visible_positions:positions}))}
+    catch(e){setError(e instanceof Error?e.message:"Brak połączenia z API.")}
+    finally{setBusy(false)}
+  }
+  return <section>
+    <button className="card full" disabled={busy} onClick={check}>{busy?"Pobieranie danych…":title}</button>
+    {error&&<p role="alert">{error}</p>}
+    {result&&<div role="status">
+      <b>{future?"Porównanie historycznych ścieżek":"Wariant minimalnej wariancji"}</b>
+      {result.status==="success"?
+        <>
+          <p>{result.observations} obserwacji · {result.as_of} · {Array.from(new Set(Object.values(result.sources??{}).map(v=>v.source).filter(Boolean))).join(", ")}</p>
+          {future?
+            <>
+              <small>3 miesiące · {result.paths} wspólnych ścieżek · P10 / mediana / P90 · USD</small>
+              {result.history?.at(-1)?.real.map((row,i)=><p key={i}>{i?"Równe wagi":"Bieżące wagi"} · {row.map(currency).join(" / ")}</p>)}
+              <small>Losowanie bloków historii, przywracanie wag co miesiąc, bez wpłat, opłat i podatków. Zakres nie jest skalibrowaną prognozą.</small>
+            </>:
+            <>
+              <p>Zmienność roczna · {pc(result.metrics?.volatility??NaN)} → {pc(result.after?.metrics.volatility??NaN)}</p>
+              {Object.entries(result.target??{}).map(([id,w])=><p key={id}>{id} · {pc(result.weights?.[id]??0)} → {pc(w)}</p>)}
+              <small>Minimum wariancji na próbie historycznej, obecne instrumenty, brak krótkiej sprzedaży, bez kosztów, podatków i celu zwrotu. Nie jest rekomendacją transakcji.</small>
+            </>}
+        </>:<p>{result.reason==="at_least_two_assets"?"Wymagane co najmniej dwa wycenione instrumenty.":result.status==="stale"?"Historia nieaktualna.":"Brak wystarczających danych historycznych."}</p>}
+    </div>}
+  </section>;
+}
 export type Trial = {
   before: number[];
   after: number[];
@@ -582,7 +622,7 @@ export function Scenario({
               instrumentów bez gotówki. Symulacja nie zapisuje transakcji.
             </small>
             <Compare w={p.w} next={next} />
-            {expanded && <><RiskCheck w={next} id={id} /><RealSimulation key={JSON.stringify(simulationPayload)} payload={simulationPayload}/></>}
+            {expanded && <><RiskCheck w={next} id={id} /><RealSimulation key={JSON.stringify(simulationPayload)} payload={simulationPayload}/><BrowserAnalytics key={JSON.stringify(simulationPayload.visible_positions)+"opt"} positions={simulationPayload.visible_positions} kind="optimization"/></>}
             <button
               className="primary"
               onClick={() => (location.hash = "profile" + index)}
@@ -592,6 +632,7 @@ export function Scenario({
           </details>
           <details>
             <summary>Zaawansowane ustawienia Future Lab</summary>
+            <BrowserAnalytics key={JSON.stringify(simulationPayload.visible_positions)+"future"} positions={simulationPayload.visible_positions} kind="future"/>
             <Future w={next} total={(base + (source === 2 ? 0 : amount)) * 4} />
           </details>
         </div>

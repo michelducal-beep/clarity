@@ -154,6 +154,23 @@ def check(page, width, engine):
     click(page,"Start")
     click(page,"Clarity AI")
     has(page,REFERENCE)
+    if width==390:
+        route(page,"sim")
+        page.get_by_text("Ryzyko i korelacje",exact=True).click()
+        with page.expect_response(lambda r:r.url.endswith("/live/dashboard-optimization"),timeout=20000) as response:
+            click(page,"Minimalna wariancja · dane dostawców")
+        result=response.value.json()
+        assert result["status"]=="success", result
+        assert abs(sum(result["target"].values())-1)<1e-8
+        has(page,"Wariant minimalnej wariancji")
+        page.get_by_text("Zaawansowane ustawienia Future Lab",exact=True).click()
+        with page.expect_response(lambda r:r.url.endswith("/live/dashboard-future"),timeout=20000) as response:
+            click(page,"Future Lab · dane dostawców")
+        result=response.value.json()
+        assert result["status"]=="success", result
+        assert result["initial_usd"]==31500 and result["paths"]==500
+        has(page,"Porównanie historycznych ścieżek")
+        route(page,"ai")
     def switch_to_empty_book():
         route(page,"positions")
         click(page,"+ Nowy")

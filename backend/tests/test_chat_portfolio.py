@@ -6,6 +6,7 @@ import main
 
 REAL_RECENT_ITEMS = live.live_context.recent_items
 REAL_EXPLAIN = live.live_context.explain
+REAL_ANALYZE = live.live_features.analyze
 
 
 @pytest.fixture
@@ -252,3 +253,40 @@ def test_simulation_has_deterministic_offline_answer():
     result=live.portfolio_chat.safe_summary(facts,"Brak modelu.")
     assert "Brak potwierdzonego salda gotówki w USD" in result["answer"]
     assert "20.00%" not in result["answer"]
+
+def test_browser_optimizer_and_future_on_actual_history(ask,monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    import math
+    async def blocked(*args):
+        pytest.fail("private ledger accessed")
+    monkeypatch.setattr(live,"dashboard",blocked)
+    monkeypatch.setattr(live.live_features,"analyze",REAL_ANALYZE)
+    today=datetime.now(UTC).date()
+    async def history(source,symbol,day):
+        gain=1 if symbol=="NVDA.US" else .25
+        bars={str(today-timedelta(days=120-i)): {"price":100*(1+.0005*i+gain*.02*math.sin(i/3))}
+              for i in range(120)}
+        return {"source":source,"symbol":symbol,"retrieved":str(today),"bars":bars},False
+    monkeypatch.setattr(live.live_features,"history",history)
+    c=TestClient(main.app,client=("browser-snapshot-tests",50000),headers={"Authorization":"Bearer "+"test-only"*6})
+    payload={"visible_positions":{"NVDA":2,"AAPL":1}}
+    opt=c.post("/live/dashboard-optimization",json=payload).json()
+    assert opt["status"]=="success",opt
+    assert opt["basis"]=="browser_weights" and opt["weights"]=={"NVDA":.8,"AAPL":.2}
+    assert sum(opt["target"].values())==pytest.approx(1)
+    assert opt["metrics"]["volatility"]>=opt["after"]["metrics"]["volatility"]
+    assert opt["observations"]==119
+    result=c.post("/live/dashboard-future",json=payload).json()
+    assert result["status"]=="success",result
+    assert result["basis"]=="browser_weights" and result["initial_usd"]==250
+    assert result["paths"]==500 and result["history"][-1]["month"]==3
+    assert len(result["history"][-1]["real"])==2 and all(len(row)==3 and row==sorted(row) for row in result["history"][-1]["real"])
+    for route in ("optimization","future"):
+        for positions in ({},{"NVDA":1,"BTC":1}):
+            assert c.post("/live/dashboard-"+route,json={"visible_positions":positions}).json()["status"]=="insufficient_evidence"
+        async def stale(source,symbol,day):
+            record,_=await history(source,symbol,day)
+            return record,True
+        monkeypatch.setattr(live.live_features,"history",stale)
+        assert c.post("/live/dashboard-"+route,json=payload).json()["status"]=="stale"
+        monkeypatch.setattr(live.live_features,"history",history)
