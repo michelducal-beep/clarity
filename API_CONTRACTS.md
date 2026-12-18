@@ -1,6 +1,6 @@
 # API prywatne · kontrakt v1
 
-[Dotychczasowe trasy i przykłady księgi](docs/LIVE_API.md) pozostają dostępne. Wersja v1 jest dokumentacyjna. Ścieżki zachowują prefiks /live. Specyfikacja generowana przez FastAPI jest dostępna pod [OpenAPI](http://127.0.0.1:8000/openapi.json). Typy odpowiedzi obejmują m.in. porównania i makro. Część starszych odpowiedzi nadal jest słownikami. Frontend powinien ignorować dodatkowe pola, sprawdzać status i nie przekształcać null w zero. Endpointy prywatne wymagają nagłówka Authorization Bearer.
+[Dotychczasowe trasy i przykłady księgi](docs/LIVE_API.md) pozostają dostępne. Wersja v1 jest dokumentacyjna. Ścieżki zachowują prefiks /live. Specyfikacja generowana przez FastAPI jest dostępna pod [OpenAPI](http://127.0.0.1:8000/openapi.json). Typy odpowiedzi obejmują m.in. porównania i makro. Część starszych odpowiedzi nadal jest słownikami. Frontend powinien ignorować dodatkowe pola, sprawdzać status i nie przekształcać null w zero. Endpointy prywatne wymagają nagłówka Authorization Bearer z wyjątkiem lokalnej przeglądarki obsługiwanej przez regułę same-origin loopback w boundary.py.
 
 ## Zmiany od c6da7af
 
@@ -59,3 +59,11 @@ POST /live/explain udostępnia excess_path tylko przy dostatecznej liczbie zwery
 ## Centrum wiedzy
 
 Wszystkie endpointy /live/factory wymagają tokenu serwera. [Sterowanie kolejką](DATA_PIPELINE.md), [karty](ASSET_INTELLIGENCE_METHODOLOGY.md), [wyniki badań](KNOWLEDGE_BASE_SCHEMA.md) i [badanie wydarzeń](EVENT_STUDY_METHODOLOGY.md) opisują kontrakty. POST /live/factory/validate uruchamia lokalną walidację, zapisuje rewizje ustaleń i zwraca models oraz groups. POST /live/risk dodaje pressure przy dostępnym wyniku cenowym. POST /live/explain zawiera w kontekście asset_cards i findings ograniczone czasowo. Brak danych oznacza pustą kolekcję.
+
+## Portfel widoczny w DemoApp · grudzień 2026
+
+- POST /live/chat z polem visible_positions używa wyłącznie migawki widocznych jednostek. Pole revision pozostaje wymagane dla kompatybilności i przy tym zakresie ma wartość browser. Bez pola visible_positions obowiązuje rewizja księgi serwerowej. Jawnie pusty słownik nigdy nie odczytuje księgi.
+- POST /live/dashboard-news przyjmuje visible_positions i opcjonalne event_id. Odczytuje archiwum, przelicza ekspozycję wyłącznie z kompletnych świeżych cen dla widocznych pozycji, a dla event_id zwraca kontekst wydarzenia. Nie generuje AI i nie pobiera nowych nagłówków. basis=browser_weights. Brak wyceny oznacza insufficient_evidence, ekspozycję null.
+- POST /live/dashboard-risk przyjmuje visible_positions. Cenami i danymi historycznymi zasila istniejący silnik live_features. basis=browser_weights, success zawiera źródła, obserwacje, annualization i metrics. Nie podstawia danych syntetycznych. Pusta lista lub niepełne ceny => insufficient_evidence. Timeout => provider_unavailable. Cash nie należy do wag zainwestowanej części portfela.
+- Oba endpointy wymagają jawnego pola visible_positions (maks. 50 tożsamości), dodatnich skończonych jednostek i autoryzacji. Nie zapisują transakcji i nie wysyłają danych do modelu chmurowego.
+

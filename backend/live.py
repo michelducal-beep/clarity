@@ -48,8 +48,19 @@ class Candidate(Request):
     funding: Literal["additional", "rebalance", "cash"] = "additional"
 
 
+VisiblePositions = Annotated[dict[Annotated[str, Field(min_length=1,max_length=100,pattern=r"^[a-zA-Z0-9._:/-]+$")], Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)]], Field(max_length=50)]
+
+
+class BrowserPositions(Request):
+    visible_positions: VisiblePositions
+
+
+class BrowserNews(BrowserPositions):
+    event_id: str | None = Field(default=None, min_length=1, max_length=120)
+
+
 class AnalyticalQuestion(portfolio_chat.Question):
-    visible_positions: dict[Annotated[str, Field(min_length=1,max_length=100,pattern=r"^[a-zA-Z0-9._:/-]+$")], Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)]] = Field(default_factory=dict, max_length=50)
+    visible_positions: VisiblePositions = Field(default_factory=dict)
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
     simulation: Candidate | None = None
     holding: str | None = Field(default=None, min_length=1, max_length=100)
@@ -474,6 +485,89 @@ async def archived_news(book: Book = "main"):
                 weights=weights, history=await asyncio.to_thread(portfolio_chat.snapshot, actual))
 
 
+def browser_registry(registry):
+    available = dict(registry)
+    for ticker, kind, mapping in (
+        ("NVDA", "equity", {"eod": "NVDA.US", "twelve": "NVDA", "sec": "1045810"}),
+        ("AAPL", "equity", {"eod": "AAPL.US", "twelve": "AAPL", "sec": "320193"}),
+        ("BTC", "crypto", {"coingecko": "bitcoin"}),
+    ):
+        available[ticker] = dict(id=ticker, ticker=ticker, name={"NVDA":"NVIDIA","AAPL":"Apple","BTC":"Bitcoin"}[ticker], kind=kind, currency="USD", mic="XNAS" if kind=="equity" else None, providers=mapping)
+    return available
+
+
+def visible_valuation(visible_positions, quotes):
+    positions = {}
+    for key, units in visible_positions.items():
+        row = quotes.get(key, {})
+        price = row.get("price_usd")
+        value = units * price if type(price) in (int, float) and np.isfinite(price) and price > 0 and row.get("status") == "success" else None
+        if value is not None and (not np.isfinite(value) or value <= 0):
+            value = None
+        positions[key] = dict(units=units, value_usd=value, status=row.get("status", "missing"))
+    missing = [k for k, v in positions.items() if v["value_usd"] is None]
+    total = sum(v["value_usd"] for v in positions.values()) if positions and not missing else None
+    if total is not None and not np.isfinite(total):
+        total = None
+    weights = {k: v["value_usd"]/total for k, v in positions.items()} if total else {}
+    return dict(
+        basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total,
+        weights=weights, capital_hhi=sum(w*w for w in weights.values()) if weights else None,
+        stale=any(v["status"] == "stale" for v in positions.values()), missing=missing,
+    )
+
+
+async def browser_snapshot(positions):
+    available = browser_registry(await asyncio.to_thread(market.registry))
+    ids = [k for k in positions if k in available]
+    quotes = (await dashboard_quotes(",".join(ids)))["quotes"] if ids else {}
+    return available, visible_valuation(positions, quotes)
+
+
+@router.post("/dashboard-risk")
+async def browser_risk(req: BrowserPositions):
+    try:
+        async with asyncio.timeout(90):
+            available, valuation = await browser_snapshot(req.visible_positions)
+            if not valuation["weights"]:
+                return dict(status="insufficient_evidence", missing=valuation["missing"], basis="browser_weights")
+            result = await live_features.analyze(valuation["weights"], available)
+            return dict(result, basis="browser_weights")
+    except TimeoutError:
+        return dict(status="provider_unavailable", basis="browser_weights")
+
+
+@router.post("/dashboard-news")
+async def browser_news(req: BrowserNews):
+    # Archive-only read: no private ledger, sample weights, model calls or
+    # automatic news-provider requests. Quote retrieval uses the normal cache.
+    available, valuation = await browser_snapshot(req.visible_positions)
+    weights = valuation["weights"]
+    # Prefer the exact held listing over duplicate registry aliases for
+    # matching headlines. Preserve unrelated listings for graph traversal.
+    registry = market_scope_registry(available, req.visible_positions)
+    if req.event_id:
+        return await live_context.explain(req.event_id, weights, registry, "context")
+    items = await asyncio.to_thread(live_context.recent_items, weights, registry)
+    return dict(items=items, basis="browser_weights", source="archive",
+                status="success" if weights else "insufficient_evidence")
+
+
+def market_scope_registry(available, positions):
+    # Only suppress aliases when identity (including venue or coin slug) is
+    # established. Never resolve ambiguous cross-listed tickers by guessing.
+    def identity(row):
+        if row.get("kind") == "crypto" and row.get("providers", {}).get("coingecko"):
+            return ("crypto", row["providers"]["coingecko"])
+        if row.get("kind") == "equity" and row.get("mic") and row.get("ticker") and row.get("currency"):
+            return ("equity", row["mic"], row["ticker"], row["currency"])
+        return None
+
+    held = {identity(available[k]) for k in positions if k in available}
+    held.discard(None)
+    return {k: v for k,v in available.items() if k in positions or identity(v) not in held}
+
+
 @router.post("/chat")
 async def chat(req: AnalyticalQuestion, book: Book = "main"):
     # Bound the entire request, including market-data preparation and revision checks.
@@ -485,22 +579,16 @@ async def chat(req: AnalyticalQuestion, book: Book = "main"):
 
 
 async def _chat(req: AnalyticalQuestion, book: Book):
-    p = await dashboard(book)
-    if req.revision != p["revision"]:
-        raise HTTPException(409, "Portfolio changed")
-    # Presence, not truthiness: an explicitly empty browser portfolio must
-    # never fall through to the private ledger.
+    # Browser holdings form a self-contained snapshot. Never read or reprice
+    # the unrelated server ledger for this scope, even for an empty snapshot.
     visible = "visible_positions" in req.model_fields_set
+    p = {} if visible else await dashboard(book)
+    if not visible and req.revision != p["revision"]:
+        raise HTTPException(409, "Portfolio changed")
     if visible and req.simulation:
         raise HTTPException(422, "Simulation requires ledger portfolio")
     registry = await asyncio.to_thread(market.registry)
-    available = dict(registry)
-    for ticker, kind, mapping in (
-        ("NVDA", "equity", {"eod": "NVDA.US", "twelve": "NVDA", "sec": "1045810"}),
-        ("AAPL", "equity", {"eod": "AAPL.US", "twelve": "AAPL", "sec": "320193"}),
-        ("BTC", "crypto", {"coingecko": "bitcoin"}),
-    ):
-        available[ticker] = dict(id=ticker, ticker=ticker, kind=kind, currency="USD", mic="XNAS" if kind=="equity" else None, providers=mapping)
+    available = browser_registry(registry)
     items = []
     if not visible and p["status"] == "success" and p["weights"]:
         items = await asyncio.to_thread(live_context.recent_items, p["weights"], registry)
@@ -509,10 +597,13 @@ async def _chat(req: AnalyticalQuestion, book: Book):
 
     requested = resolve_assets(req.question, req.previous, list(available))
     # Preserve the 50-position valuation even when asking about another instrument.
-    ids = list(dict.fromkeys(x for x in [*req.visible_positions, *requested] if x in available))[:50]
+    ids = list(dict.fromkeys(x for x in [*req.visible_positions, *requested[:5]] if x in available))
     quotes = {}
     if ids:
-        for key, raw in (await dashboard_quotes(",".join(ids)))["quotes"].items():
+        rows = {}
+        for start in range(0, len(ids), 50):
+            rows.update((await dashboard_quotes(",".join(ids[start:start+50])))["quotes"])
+        for key, raw in rows.items():
             price = raw.get("price_usd")
             if type(price) not in (int, float) or not np.isfinite(price) or price <= 0:
                 raw = dict(raw, status="missing", price_usd=None)
@@ -530,28 +621,12 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                 answer = f"{label} {ticker}: ${price:,.2f} USD.\nŹródło: {row.get('source') or 'nieznane'}.\nCzas notowania: {row.get('observed_at') or 'nieznany'}."
             return dict(answer=answer, sources={"notowania": {ticker: facts["notowania"][ticker]}}, status="missing" if price is None else "verified_data" if row.get("status") == "success" else "stale", tools={})
     if visible:
-        positions = {}
-        for key, units in req.visible_positions.items():
-            row = quotes.get(key, {})
-            price = row.get("price_usd")
-            value = units * price if price is not None and row.get("status") == "success" else None
-            if value is not None and (not np.isfinite(value) or value <= 0):
-                value = None
-            positions[key] = dict(units=units, value_usd=value, status=row.get("status", "missing"))
-        missing = [k for k, v in positions.items() if v["value_usd"] is None]
-        total = sum(v["value_usd"] for v in positions.values()) if positions and not missing else None
-        if total is not None and not np.isfinite(total):
-            total = None
-        weights = {k: v["value_usd"]/total for k, v in positions.items()} if total else {}
-        facts["portfel_interfejsu"] = dict(
-            basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total,
-            weights=weights, capital_hhi=sum(w*w for w in weights.values()) if weights else None,
-            stale=any(v["status"] == "stale" for v in positions.values()), missing=missing,
-        )
+        facts["portfel_interfejsu"] = visible_valuation(req.visible_positions, quotes)
+        weights = facts["portfel_interfejsu"]["weights"]
         if not weights:
-            facts["portfolio_quality"] = "insufficient_evidence" if positions else "empty"
+            facts["portfolio_quality"] = "insufficient_evidence" if req.visible_positions else "empty"
         else:
-            items = await asyncio.to_thread(live_context.recent_items, weights, available)
+            items = await asyncio.to_thread(live_context.recent_items, weights, market_scope_registry(available, req.visible_positions))
 
     def analysis_weights():
         if visible:
@@ -560,17 +635,21 @@ async def _chat(req: AnalyticalQuestion, book: Book):
 
     async def collect_history(target):
         try:
-            history = await dashboard_history(target, 365)
-            points = history["points"]
+            source, symbol = live_features.mapping(available[target])
+            today = datetime.now(UTC).date()
+            record, stale = await live_features.history(source, symbol, today)
+            points = [{"at": day + "T00:00:00Z", "price": bar["price"]}
+                      for day, bar in sorted(record["bars"].items())
+                      if day >= (today - timedelta(days=365)).isoformat()]
             prices = [v["price"] for v in points]
-            if not prices or min(prices) <= 0:
+            if len(prices) < 2 or not all(type(v) in (float, int) and np.isfinite(v) and v > 0 for v in prices):
                 return target, {"status": "missing"}
             peak = prices[0]
             drawdown = 0.0
             for price in prices:
                 peak = max(peak, price)
                 drawdown = min(drawdown, price/peak-1)
-            return target, dict(source=history["source"], stale=history["stale"], first=points[0], last=points[-1], observations=len(points), return_fraction=prices[-1]/prices[0]-1, max_drawdown=drawdown)
+            return target, dict(source=source, stale=stale, method="adjusted_close" if source == "EODHD" else "daily_price_usd", first=points[0], last=points[-1], observations=len(points), return_fraction=prices[-1]/prices[0]-1, max_drawdown=drawdown)
         except (HTTPException, ValueError, KeyError, TypeError):
             return target, {"status": "missing"}
     tools = {}
@@ -580,7 +659,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         facts["pozycja"] = dict(asset=req.holding, weight=analysis_weights()[req.holding])
     if req.event_id:
         detail = await live_context.explain(
-            req.event_id, analysis_weights(), available if visible else registry, "context"
+            req.event_id, analysis_weights(), market_scope_registry(available, req.visible_positions) if visible else registry, "context"
         )
         ctx = detail["context"]
         event = ctx["event"]
@@ -609,7 +688,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                     k: data["metrics"].get(k)
                     for k in ("diversification_score", "capital_hhi", "volatility", "drawdown")
                 }
-    if tools and (await dashboard(book))["revision"] != req.revision:
+    if tools and not visible and (await dashboard(book))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
     allowed = set(ids) | set(requested) | set(analysis_weights())
     async def run_tool(name, assets):
@@ -667,7 +746,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             results = []
             for row in selected:
                 try:
-                    ctx = await asyncio.to_thread(live_context._context, row.get("uid") or row.get("id"), weights, available if visible else registry)
+                    ctx = await asyncio.to_thread(live_context._context, row.get("uid") or row.get("id"), weights, market_scope_registry(available, req.visible_positions) if visible else registry)
                     results.append({k: ctx.get(k) for k in ("event", "historical_data", "observed_reactions", "findings", "scenario_context", "limitations")})
                 except (HTTPException, ValueError, KeyError, TypeError):
                     continue
@@ -741,7 +820,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                 return {"status": "insufficient_evidence", "reason": "no_portfolio_weights"}
             try:
                 async with asyncio.timeout(18):
-                    fresh = await live_context.headlines(weights, available)
+                    fresh = await live_context.headlines(weights, market_scope_registry(available, req.visible_positions) if visible else available)
                 if fresh.get("items"):
                     items[:] = fresh["items"]
             except (TimeoutError, HTTPException, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
@@ -749,7 +828,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return [{k: row.get(k) for k in ("title", "source", "published", "symbols", "url", "uid", "id")} for row in items[:8]] or {"status": "insufficient_evidence", "reason": "no_headlines"}
         return {"status": "unsupported_or_missing_assets"}
     reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
-    if (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
+    if not visible and (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
     return dict(reply, tools=tools)
 

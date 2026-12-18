@@ -203,8 +203,17 @@ export function RiskCheck({w,id}:{w:number[],id:string}){
 
 export type MarketQuote = {price_usd:number|null;status:string;source?:string;observed_at?:string};
 export async function loadMarketQuotes(ids:string):Promise<Record<string,MarketQuote>> {
- const result=location.hostname.endsWith(".vercel.app") ? await fetch("/api/market-quotes?ids="+encodeURIComponent(ids),{signal:AbortSignal.timeout(25000)}).then(r=>{if(!r.ok)throw Error("Notowania niedostępne");return r.json();}) : await api("live/dashboard-quotes?ids="+encodeURIComponent(ids));
- return result.quotes||{};
+ const unique=[...new Set(ids.split(",").filter(Boolean))];
+ const quotes:Record<string,MarketQuote>={};
+ for(let i=0;i<unique.length;i+=50){
+  const batch=unique.slice(i,i+50);
+  const result=location.hostname.endsWith(".vercel.app") ? await fetch("/api/market-quotes?ids="+encodeURIComponent(batch.join(",")),{signal:AbortSignal.timeout(25000)}).then(r=>{if(!r.ok)throw Error("Notowania niedostępne");return r.json();}) : await api("live/dashboard-quotes?ids="+encodeURIComponent(batch.join(",")));
+  for(const id of batch){
+   const q=result.quotes?.[id];
+   if(q&&["success","stale","demo"].includes(q.status)&&typeof q.price_usd==="number"&&Number.isFinite(q.price_usd)&&q.price_usd>0)quotes[id]=q;
+  }
+ }
+ return quotes;
 }
 export function useProviderQuote(id:string) {
  const [quote,setQuote]=useState<MarketQuote|null>(null);

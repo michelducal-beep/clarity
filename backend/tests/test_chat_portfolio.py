@@ -4,6 +4,9 @@ import pytest
 import live
 import main
 
+REAL_RECENT_ITEMS = live.live_context.recent_items
+REAL_EXPLAIN = live.live_context.explain
+
 
 @pytest.fixture
 def ask(monkeypatch, tmp_path):
@@ -41,7 +44,7 @@ def ask(monkeypatch, tmp_path):
     monkeypatch.setattr(live.portfolio_chat, "snapshot", lambda *_: None)
     monkeypatch.setattr(live.live_features, "analyze", risk)
     monkeypatch.setattr(live.portfolio_chat, "answer", inspect)
-    client = TestClient(main.app, headers={"Authorization": "Bearer " + token})
+    client = TestClient(main.app, client=("browser-snapshot-tests", 50000), headers={"Authorization": "Bearer " + token})
 
     def post(**params):
         payload = {"question": "Oceń portfel", "revision": "v1", **params}
@@ -90,3 +93,110 @@ def test_followup_resolves_prior_asset_but_explicit_question_wins(ask):
     assert set(result["sources"]["notowania"]) == {"NVDA"}
     other = ask(question="A co z Apple?", previous=prior, visible_positions={}).json()
     assert other["allowed"] == ["AAPL"]
+
+
+def test_visible_does_not_read_or_reprice_private_ledger(ask, monkeypatch):
+    async def blocked(*args):
+        pytest.fail("private ledger accessed for browser snapshot")
+
+    monkeypatch.setattr(live, "dashboard", blocked)
+    for extra in ({}, {"event_id": "e"}):
+        r = ask(visible_positions={"NVDA": 2, "AAPL": 1}, revision="browser", **extra)
+        assert r.status_code == 200 and "SECRET" not in r.text
+    assert ask(question="Jaka jest cena NVDA?", visible_positions={}, revision="browser").status_code == 200
+
+
+def test_history_tool_uses_adjusted_closes(ask, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    today = datetime.now(UTC).date()
+    bars = {str(today-timedelta(days=2)): {"close": 200, "price": 100},
+            str(today-timedelta(days=1)): {"close": 110, "price": 110}}
+
+    async def history(source, symbol, today):
+        assert (source, symbol) == ("EODHD", "NVDA.US")
+        return {"bars": bars}, False
+
+    async def inspect(req, facts, tool, assets):
+        return await tool("history", ["NVDA"])
+
+    monkeypatch.setattr(live.live_features, "history", history)
+    monkeypatch.setattr(live.portfolio_chat, "answer", inspect)
+    row = ask(question="Historia NVDA", visible_positions={}).json()["NVDA"]
+    assert row["method"] == "adjusted_close"
+    assert row["return_fraction"] == pytest.approx(.10)
+    assert row["max_drawdown"] == 0
+
+
+def test_full_browser_book_still_quotes_named_external_asset(ask, monkeypatch):
+    positions = {f"TEST{i}": 1 for i in range(50)}
+    monkeypatch.setattr(live.market, "registry", lambda: {k: {} for k in positions})
+    batches = []
+
+    async def quotes(ids):
+        batches.append(ids.split(","))
+        assert len(batches[-1]) <= 50
+        return {"quotes": {k: dict(price_usd=100, status="success", source="fixture")
+                           for k in batches[-1]}}
+
+    monkeypatch.setattr(live, "dashboard_quotes", quotes)
+    r = ask(question="Jaka jest cena NVDA?", visible_positions=positions)
+    assert r.status_code == 200 and r.json()["status"] == "verified_data"
+    assert [len(x) for x in batches] == [50, 1]
+    assert set(batches[0]) == set(positions)
+
+
+def test_browser_news_scope_uses_real_archive(ask, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    import store
+
+    # No private ledger access. A duplicate listing and a cross-listed
+    # instrument must not steal the held NASDAQ alias's exposure.
+    async def blocked(*args):
+        pytest.fail("private ledger accessed for browser news")
+
+    monkeypatch.setattr(live, "dashboard", blocked)
+    monkeypatch.setattr(live.market, "registry", lambda: {
+        "TD:XNAS:NVDA": dict(ticker="NVDA", name="NVIDIA", kind="equity",
+                             mic="XNAS", currency="USD", providers={}),
+        "FOREIGN:NVDA": dict(ticker="NVDA", kind="equity", mic="XLON",
+                             currency="GBP", providers={}),
+    })
+    monkeypatch.setattr(live.live_context, "recent_items", REAL_RECENT_ITEMS)
+    monkeypatch.setattr(live.live_context, "explain", REAL_EXPLAIN)
+    row = live.live_context._article(dict(title="NVDA earnings update", source="fixture",
+        published_at=(datetime.now(UTC)-timedelta(hours=1)).isoformat(),
+        entities=[dict(symbol="NVDA", exchange="NASDAQ")]))
+    store.archive(live.live_context.ARCHIVE, {row["id"]: row})
+    r = TestClient(main.app, client=("browser-snapshot-tests", 50000), headers={
+        "Authorization": "Bearer " + "test-only" * 6})
+    url = "/live/dashboard-news"
+    body = {"visible_positions": {"NVDA": 2, "AAPL": 1}}
+    response = r.post(url, json=body)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["basis"] == "browser_weights"
+    assert data["items"][0]["exposure"] == pytest.approx(.8)
+    assert data["items"][0]["symbols"] == ["NVDA"]
+    detail = r.post(url, json={**body, "event_id": row["id"]}).json()
+    assert detail["context"]["event"]["exposure"] == pytest.approx(.8)
+    missing = r.post(url, json={"visible_positions": {"BTC": 1, "NVDA": 1}}).json()
+    assert missing["status"] == "insufficient_evidence"
+    assert missing["items"][0]["exposure"] is None
+    assert r.post(url, json={"visible_positions": {}}).json()["items"][0]["exposure"] is None
+    assert r.post(url, json={}).status_code == 422
+    assert r.post(url, json={"visible_positions": {"NVDA": -1}}).status_code == 422
+    assert TestClient(main.app, client=("browser-snapshot-tests", 50000)).post(url, json=body).status_code == 401
+
+
+def test_browser_risk_contract_and_scope(ask, monkeypatch):
+    async def blocked(*args):
+        pytest.fail("private ledger accessed for browser risk")
+    monkeypatch.setattr(live, "dashboard", blocked)
+    c = TestClient(main.app, client=("browser-snapshot-tests", 50000), headers={"Authorization":"Bearer "+"test-only"*6})
+    r = c.post("/live/dashboard-risk",json={"visible_positions":{"NVDA":2,"AAPL":1}})
+    assert r.status_code == 200 and r.json()["basis"] == "browser_weights"
+    assert r.json()["metrics"]["weights"] == {"NVDA":.8,"AAPL":.2}
+    for positions in ({},{"NVDA":1,"BTC":1}):
+        r=c.post("/live/dashboard-risk",json={"visible_positions":positions})
+        assert r.json()["status"]=="insufficient_evidence" and "metrics" not in r.json()

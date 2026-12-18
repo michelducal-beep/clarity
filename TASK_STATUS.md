@@ -1,4 +1,6 @@
-# Clarity · 15 grudnia 2026
+# Clarity · rejestr historyczny
+
+**Aktualny punkt wznowienia (18 grudnia):** [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) i [FUNCTIONALITY_MATRIX.md](FUNCTIONALITY_MATRIX.md). Poniższe wpisy są historyczne, w szczególności opisy startu Live USD i logowania nie dotyczą zaakceptowanego DemoApp.
 
 **[Clarity 1.0](CLARITY_1_0_READINESS.md)** · [Odbiór Windows i iPhone](OWNER_ACTIONS.md) · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](API_CONTRACTS.md) · [Raport odbioru](FINAL_IMPLEMENTATION_REPORT.md)
 
@@ -97,3 +99,4 @@ Wersjonowane ustalenia z niepokrywających się zweryfikowanych obserwacji, wyco
 Cykliczne zasilanie katalogu z pauzą i wspólnym limitem. 177 Python, 21 JS. Raport i dalszy zakres w ENGINEERING_COMPLETION_REPORT.md. Odbiór rzeczywistych danych i urządzenia pozostaje otwarty.
 
 Windows · a29bc90. Na windows-latest przeszły npm ci, TypeScript, build oraz testy Node. Oba moduły pomocnicze mają unikalne nazwy, a test kontroluje ścieżki z indeksu Git. Poprawiono też wyszukiwanie kart według daty. Test obejmuje 1950 syntetycznych wersji 130 kart w 15 latach i wyklucza nazwy zastąpione oraz przyszłe. Lokalnie 178 testów Python i 22 Node.
+

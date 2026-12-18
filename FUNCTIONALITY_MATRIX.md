@@ -1,0 +1,34 @@
+# Clarity · macierz funkcjonalności
+Stan techniczny 18.12.2026. Baza audytu bc768512b7c1496d2fce1b401ee1656d940b9514. Dotychczasowy plik o tej nazwie nie był dostępny. Macierz odtworzono z TASK_STATUS.md, CLARITY_1_0_READINESS.md, ENGINEERING_COMPLETION_REPORT.md, dokumentacji API, kodu i testów.
+
+## Metoda
+
+Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznych**, nie pomiarem trafności finansowej ani procentowym prawdopodobieństwem sukcesu. Pięć równych kryteriów po 20 punktów: K (implementacja), T (testy jednostkowe), I (integracja z rzeczywistym kodem na kontrolowanym wejściu), U (aktualny DemoApp lub właściwy interfejs operatora), R (odbiór na rzeczywistych usługach i urządzeniach). Każde 1 oznacza potwierdzenie, ½ częściowe pokrycie, 0 brak potwierdzenia. Syntetyczne fixture nie zaliczają R. Starsze testy dotyczące niedostępnego Live UI mogą zaliczać I, nie U. Kolumna „przed” jest oceną retrospektywną według tej samej rubryki dla bc76851, a nie wcześniejszym pomiarem z brakującego pliku. Wyniki nie są średnią ważoną całego projektu.
+
+| Moduł | Priorytet | K/T/I/U/R po | Przed | Po | Dowód i pozostałe ograniczenie |
+|---|---|---|---:|---:|---|
+| Start i nawigacja DemoApp | P0 | 1/1/1/1/0 | 80% | 80% | 8 konfiguracji przeglądarki, bez logowania. Fizyczny iPhone otwarty. |
+| Autoryzacja, prywatność | P0 | 1/1/1/1/0 | 70% | 80% | 401, 403, lokalny same-origin, oddzielenie portfela. Jednoosobowy serwer, brak niezależnego audytu. |
+| Księga przeglądarki | P0 | 1/1/1/1/0 | 80% | 80% | Test transakcji, kopii, odtworzenia, osobnego portfela, offline. Odbiór rachunku właściciela otwarty. |
+| Księga serwerowa | P1 | 1/1/1/0/0 | 60% | 60% | test_live_book, test_live; dawne ekrany Live wycofane. Integracja API zachowana. |
+| Notowania i wycena USD | P0 | 1/1/1/1/0 | 70% | 80% | Realny adapter i cache z kontrolowanym transportem, poprawne $31 500. Komplet cen dostawców otwarty. |
+| Historia instrumentu | P1 | 1/1/1/½/0 | 60% | 70% | Skorygowane ceny do zwrotów, surowe close do wykresu. Historia całego portfela nie jest połączona w DemoApp. |
+| Ryzyko, korelacje i koncentracja | P1 | 1/1/1/½/0 | 60% | 70% | dashboard-risk w istniejącym porównaniu Ledoit–Wolf, osobne demo. Główne karty i mapa nadal modelowe. |
+| Dywersyfikacja i ETF | P1 | 1/1/1/½/0 | 70% | 70% | test_knowledge, test_live_features, lookthrough. Historyczny import SPY, nie nowy odbiór źródeł. |
+| Symulator i optymalizacja | P1 | 1/1/1/½/0 | 70% | 70% | Silnik, testy API i symulator demo. Brak pełnego połączenia wszystkich wariantów z bieżącym portfelem. |
+| Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap, scenariusze i testy, widoki modelowe. Walidacja niezależna otwarta. |
+| Makro i benchmarki | P1 | 1/1/1/½/0 | 70% | 70% | test_live_features, porównanie SPY, regimes. Brak odbioru świeżych źródeł. |
+| Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% | 70% | SEC, profile, aliasy, test jawnego identyfikatora. Faktyczne pokrycie dostawców otwarte. |
+| Wiadomości i wpływ | P1 | 1/1/1/½/0 | 50% | 70% | Start/Wpływ odczytują archiwum w kontekście widocznych pozycji; test ekspozycji 39,68%. Samo zasilanie i kwalifikacja AI nadal do odbioru. |
+| Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Potrzebne niezależne dane. |
+| Clarity AI | P0 | 1/1/1/1/0 | 70% | 80% | 126 przypadków regresyjnych, integracja czatu i zmiany portfela. Realna jakość, VRAM, RTX 3070 otwarte. |
+| Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; widok Integracje. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
+| Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, testy delivery; brak pełnego połączenia aktualnego UI i odbioru iOS. |
+| Trwałość, kopie, migracje | P0 | 1/1/1/1/0 | 70% | 80% | SQLite i kopia przeglądarki end-to-end. PostgreSQL/Compose w bieżącym CI do potwierdzenia. |
+| Diagnostyka i limity API | P1 | 1/1/1/½/0 | 70% | 70% | test_usage, test_live_doctor, status i wersja. Rzeczywiste limity, metryki GPU i dostawcy niepotwierdzeni. |
+| Windows i uruchomienie | P0 | 1/1/½/½/0 | 60% | 60% | Skrypt uruchomienia, testy kodu, w CI Windows dodano Python. Natywny odbiór .ps1/Ollama pozostaje otwarty. |
+| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Poprzedni CI czerwony z powodu historycznego UI; nowy przebieg wymaga potwierdzenia. |
+
+## Ocena wydania
+
+Technicznie gotowy do dalszego odbioru na develop. RELEASE_READY pozostaje otwarte do czasu potwierdzenia wszystkich istotnych testów, źródeł, modelu i sprzętu. Żaden procent nie jest dowodem jakości inwestycyjnej.

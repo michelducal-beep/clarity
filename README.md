@@ -4,7 +4,7 @@
 
 **[Clarity 1.0](CLARITY_1_0_READINESS.md)** · [Odbiór Windows i iPhone](OWNER_ACTIONS.md) · [Windows bez Dockera](docs/live-setup.md) · [Kontrakt API](API_CONTRACTS.md) · [Ostatni raport inżynierski](ENGINEERING_COMPLETION_REPORT.md)
 
-Uruchom `.\live.ps1` i otwórz [prywatny portfel USD](http://127.0.0.1:8000/#live). Strona startowa otwiera Live USD. Przycisk „Wróć do demo” prowadzi do odrębnych przykładów pod `#home`. Oba tryby używają osobnych ksiąg.
+Uruchom `.\live.ps1` i otwórz [Clarity](http://127.0.0.1:8000/). Zatwierdzony DemoApp otwiera się bez logowania na komputerze z backendem. Portfele przeglądarki są oddzielone od księgi serwerowej. Początkowe pozycje w nowej przeglądarce są przykładowe. Notowania wymagają danych dostawców, a modele syntetyczne mają własne oznaczenia. Lokalny dostęp nie oznacza publicznego API bez autoryzacji.
 
 [Przebudowa interfejsu i zrzuty przed i po](docs/DESIGN.md)
 Prywatna aplikacja PWA do analizy portfela. Gałąź `develop`. Ceny i scenariusze w opcjonalnym demo są syntetyczne. Wyniki opisują założenia modelu i nie stanowią rekomendacji.
@@ -20,7 +20,7 @@ python setup_demo.py
 docker compose --env-file backend/.env up -d --wait --build
 ```
 
-Otwórz [Clarity](http://127.0.0.1:8000). Bez kluczy zewnętrznych działają wszystkie widoki demonstracyjne. Do kopii portfela, importów i integracji otwórz **ⓘ → Integracje**, wklej tylko wartość `CLARITY_TOKEN` z lokalnego `backend/.env` i wybierz **Sprawdź połączenie**. Token wygasa w interfejsie po przeładowaniu. Klucze dostawców zostają na serwerze.
+Otwórz [Clarity](http://127.0.0.1:8000). Bez kluczy zewnętrznych dostępne są funkcje lokalne i jawne scenariusze syntetyczne. Aplikacja nie wymaga kodu dostępu na 127.0.0.1 przy zwykłym użyciu w przeglądarce. Token prywatnego API pozostaje potrzebny do innych klientów i zdalnego dostępu. Klucze dostawców zostają na serwerze.
 
 Zatrzymaj aplikację poleceniem `docker compose --env-file backend/.env down`. Wolumen bazy pozostaje. Zachowaj lokalny plik konfiguracji. Zmiana hasła w pliku nie zmieni hasła w istniejącym wolumenie. Przy migracji ze starszej wersji Compose wykonaj kopię bazy i skonfiguruj zgodne hasło roli PostgreSQL.
 
@@ -39,13 +39,16 @@ python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 
 ## Pierwszy test
 
-1. Na starcie sprawdź portfel przykładowy i zmień zakres wykresu. W lupie wybierz NVDA i dodaj dwie jednostki. W portfelu wartość demo wyniesie 1040 PLN.
-2. W analizie sprawdź wagi, korelację i porównanie Ledoit–Wolf. W symulatorze zmień udział GLD i horyzont. Symulacja nie zapisuje transakcji.
-3. We Wpływie otwórz decyzję Fed. Uruchom próbę syntetyczną. Sprawdź też przykład BTC z niewystarczającą próbą.
-4. Po podaniu tokenu zapisz kopię portfela, zamknij pozycję i odtwórz kopię. Wypróbuj kanał ECB w zakładce Wpływ.
-5. Po pierwszym załadowaniu zatrzymaj serwer i odśwież kartę. Widoki lokalne pozostają dostępne. Dostęp do serwera wraca po jego uruchomieniu.
+1. Utwórz osobny portfel testowy w Portfel → Pozycje → + Nowy. Dodaj transakcję z potwierdzoną ceną wykonania.
+2. Sprawdź Status cen, źródło i godzinę. W Analizie użyj porównania Ledoit–Wolf, które rozdziela dane dostawców i model syntetyczny.
+3. Wpływ odczytuje archiwum według wyceny widocznych pozycji. Pusty raport nie stanowi dowodu, że na rynku nic się nie dzieje.
+4. Zapisz kopię testowego portfela na serwerze i odtwórz po zmianie. Sprawdź Clarity AI na pytaniu o portfel.
+5. Zatrzymaj serwer i odśwież kartę. Powłoka PWA i księga przeglądarki działają offline. Dane dostawców i AI wymagają serwera.
 
 ## Przekazanie
+
+- [Aktualna macierz funkcjonalności](FUNCTIONALITY_MATRIX.md)
+- [Rejestr postępów i kryteria odbioru](IMPLEMENTATION_PROGRESS.md)
 
 - [Stan modułów i punkt wznowienia](TASK_STATUS.md)
 - [Instalacja, diagnostyka, kopie i aktualizacja](docs/setup.md)
@@ -60,3 +63,4 @@ python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 - [Pierwotne założenia](docs/WORK_HANDOFF.md)
 
 Plik `Clarity-PWA.zip` w głównym katalogu zawiera archiwalny prototyp. Aktualny pakiet generuje `npm run build` w `dist/` oraz GitHub Actions w artefakcie Clarity-PWA po udanych testach. Nie publikuj katalogu źródłowego ani API. Konfiguracja Vercel obejmuje tylko interfejs statyczny.
+

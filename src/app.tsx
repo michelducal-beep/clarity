@@ -162,7 +162,7 @@ function Dial({ value }: { value: number }) {
 }
 let pendingQuestion = "";
 window.addEventListener("clarity-analyze-asset", (e) => { pendingQuestion = String((e as CustomEvent<string>).detail); location.hash = "ai"; });
-type TurnView = { question: string; body: ReactNode; recall?: string };
+type TurnView = { question: string; body: ReactNode; recall?: string; pending?: boolean };
 type Threads = { active: TurnView[]; past: TurnView[][] };
 function ChatAnswer({result}: {result: {answer?: string; status?: string; sources?: Record<string, unknown>}}) {
   const quotes = result.sources?.notowania as Record<string,{price_usd?:number;source?:string;observed_at?:string;status?:string}> | undefined;
@@ -183,7 +183,7 @@ function Conversation({
 }: {
   p: Position;
   threads: Threads;
-  update: (x: Threads) => void;
+  update: React.Dispatch<React.SetStateAction<Threads>>;
   trial?: Trial;
 }) {
   const [draft, setDraft] = useState(pendingQuestion),
@@ -226,24 +226,22 @@ function Conversation({
     setContext("");
     history.current?.close();
   }
-  const [busy, setBusy] = useState(false);
+  const busy = turns.some(t => t.pending);
   async function ask(question: string) {
     const q = question.trim();
     if (!q || busy) return;
-    setBusy(true);
     setDraft("");
     setContext("");
-    const pending = {question:q,body:<p role="status">Clarity AI analizuje pytanie…</p>};
-    update({...threads,active:[...turns,pending].slice(-50)});
+    const pending = {question:q,pending:true,body:<p role="status">Clarity AI analizuje pytanie…</p>};
+    update(current => ({...current,active:[...current.active,pending].slice(-50)}));
     let body: ReactNode;
     let recall: string | undefined;
     try {
-      const book = await api("live/portfolio");
       const scope = context==="trial" && trial
         ? "Scenariusz testowy, bez potwierdzenia źródła finansowania. Aktywo "+trial.id+", kwota "+trial.amount+" USD. "
         : context ? "Wybrane aktywo "+context+". " : "";
       const result = await api("live/chat", {
-        question:scope+q,revision:book.revision,visible_positions:visiblePositions(p),
+        question:scope+q,revision:"browser",visible_positions:visiblePositions(p),
         previous:turns.slice(-4).map(t=>t.question.slice(0,600)),
         prior_thesis:turns.at(-1)?.recall,
       });
@@ -253,8 +251,12 @@ function Conversation({
       body = <ChatAnswer result={result}/>;
     } catch (e) {
       body = <p role="alert">{e instanceof Error ? e.message : "Brak połączenia z AI."}</p>;
-    } finally { setBusy(false); }
-    update({...threads,active:[...turns,{question:q,body,recall}].slice(-50)});
+    }
+    // A reply may finish after navigation or a switch to another portfolio.
+    // Replace only the original pending turn, never another book's conversation.
+    update(current => current.active.includes(pending)
+      ? {...current,active:current.active.map(t => t === pending ? {question:q,body,recall} : t)}
+      : current);
   }
   return (
     <div className="dialogue">
@@ -541,7 +543,7 @@ function Overview({
   analysis?: boolean;
 }) {
   const { r, weights } = model(p);
-  const {formatted,complete,stale,held} = useMarketValuation(p);
+  const {formatted,complete,stale,demo,held} = useMarketValuation(p);
   const data = diversity(p.w),
     sector = data.breakdown[0];
   const sectors = {
@@ -591,7 +593,7 @@ function Overview({
           <div className="total">
             Wartość aktywów
             <strong>{formatted}</strong>
-            <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>
+            <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : demo ? "Wycena przykładowa · USD" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>
           </div>
           <small>Historia i struktura modelowa nie są jeszcze zweryfikowane.</small>
         </>
@@ -678,7 +680,7 @@ function Book({
   const [external, pick] = useState("");
   const [found, show] = useState<{ id: string; name: string }[]>([]);
   const [notice, notify] = useState("");
-  const {quotes,complete,formatted,held} = useMarketValuation(p);
+  const {quotes,complete,stale,demo,formatted,held} = useMarketValuation(p);
   const averageUSD=(i:number)=>{
     const rows=trades.filter(t=>t.id===p.instruments[i].id);
     if(!rows.length||rows.some(t=>t.kind!=="trade"||t.currency!=="USD"||!Number.isFinite(t.price)||!Number.isFinite(t.quantity)))return null;
@@ -881,7 +883,7 @@ function Book({
       .holdingDashboard .holdingActions button{font-size:12px;color:#9ac8ff;min-height:36px;border:1px solid #29445c;border-radius:9px;padding:6px 10px;background:#142b40}
       .holdingDashboard .holdingSectionTitle{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
       `}</style>
-      <div className="holdingTotal"><small>Wartość aktywów · USD</small><h2>{formatted}</h2><small>{complete?"Notowania dostawców":"Oczekiwanie na komplet notowań"}</small></div>
+      <div className="holdingTotal"><small>Wartość aktywów · USD</small><h2>{formatted}</h2><small>{!held.length?"Brak pozycji":!complete?"Oczekiwanie na komplet notowań":demo?"Wycena przykładowa · USD":stale?"Ostatnie dostępne notowania":"Notowania dostawców"}</small></div>
       <button className="primary" onClick={()=>go("search")}>+ Dodaj transakcję</button>
       <div className="holdingSectionTitle"><b>Twoje pozycje</b><small>{held.length} aktywa</small></div>
       {held.length ? active(p.units).map(i=>(
@@ -1024,26 +1026,28 @@ function Analyze({ p }: { p: Position }) {
       <Action
         name="Porównaj z Ledoit–Wolf · API"
         run={async () => {
-          const x = await api("risk/advanced", {
+          const positions=visiblePositions(p);
+          const real=api("live/dashboard-risk",{visible_positions:positions}).then((x)=>{
+            if(x.status!=="success" || !x.metrics)return "Brak pełnych aktualnych danych do wyliczenia ryzyka USD.";
+            const m=x.metrics;
+            return "Ryzyko na danych dostawców · "+x.observations+" obserwacji · "+x.as_of+" · "+x.annualization+" sesji/rok\n"+
+              "Zmienność roczna "+pct(m.volatility)+" · ryzyko spadków "+pct(m.downside)+
+              " · HHI "+(m.capital_hhi?.toFixed(4)??"—")+" · dywersyfikacja "+(m.diversification_score??"—")+"/100\n"+
+              "Pearson · "+x.assets.join(" / ")+"\n"+
+              m.correlation.map((row:number[])=>row.map(v=>v?.toFixed(2)??"—").join("   ")).join("\n")+"\n"+
+              "Źródła: "+[...new Set(Object.values(x.sources).map((v:any)=>v.source))].join(", ");
+          }).catch(()=>"Brak połączenia z API rzeczywistych danych.");
+          const demo=ids.length?api("risk/advanced", {
             weights: req.weights,
             returns: market.map((row) => ids.map((i) => row[i])),
-          });
-          return (
-            "Zmienność " +
-            pct(x.volatility) +
-            " · ryzyko spadków " +
-            pct(x.downside) +
-            " · wskaźnik dywersyfikacji " +
-            (x.diversification_ratio?.toFixed(2) ?? "—") +
-            "\nSpearman · " +
-            req.assets.join(" / ") +
-            "\n" +
-            x.spearman
-              .map((row: number[]) =>
-                row.map((v) => v?.toFixed(2) ?? "—").join("   "),
-              )
-              .join("\n")
-          );
+          }).then(x=>
+            "Porównanie · model syntetyczny demo\nZmienność "+pct(x.volatility)+
+            " · ryzyko spadków "+pct(x.downside)+
+            " · wskaźnik dywersyfikacji "+(x.diversification_ratio?.toFixed(2)??"—")+
+            "\nSpearman · "+req.assets.join(" / ")+"\n"+
+            x.spearman.map((row:number[])=>row.map(v=>v?.toFixed(2)??"—").join("   ")).join("\n")
+          ).catch(()=>"Brak połączenia z API porównania demo.") : Promise.resolve("Brak pozycji modelowych do porównania demo.");
+          return (await Promise.all([real,demo])).join("\n\n");
         }}
       />
       <Action
@@ -1120,31 +1124,52 @@ function exposure(p: Position, e: (typeof events)[number]) {
     share: sum(p.w.filter((_: number, i: number) => links[i])),
   };
 }
+type BrowserHeadline = import("./Live").Item & {image_url?:string;ai_impact?:{title:string;summary:string;importance:number;direction:string;rationale?:string}};
+const newsScore = (item:BrowserHeadline) => item.ai_impact?.importance ??
+  (typeof item.importance==="number" ? Math.round(100*item.importance) : null);
+let pendingNewsId = "";
+
+function useBrowserNews(p:Position, enabled=true) {
+  const snapshot = JSON.stringify(visiblePositions(p));
+  const [state,setState]=useState<{scope:string;items:BrowserHeadline[];error:string}>({scope:"",items:[],error:""});
+  useEffect(()=>{
+    if(!enabled)return;
+    let alive=true, timer:ReturnType<typeof setTimeout>;
+    async function load(){
+      try {
+        const r=await api("live/dashboard-news",{visible_positions:JSON.parse(snapshot)});
+        const now=Date.now();
+        const items:BrowserHeadline[]=r.status==="success"&&Array.isArray(r.items)?r.items
+          .filter((x:BrowserHeadline)=>Number.isFinite(Date.parse(x.published))&&Date.parse(x.published)<=now&&now-Date.parse(x.published)<=7*86400000)
+          .map((x:BrowserHeadline)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]}))
+          .filter((x:BrowserHeadline)=>(newsScore(x)??0)>0)
+          .sort((a:BrowserHeadline,b:BrowserHeadline)=>(newsScore(b)??0)-(newsScore(a)??0)): [];
+        if(alive)setState({scope:snapshot,items,error:r.status==="insufficient_evidence"?"Brak pełnej aktualnej wyceny do oceny ekspozycji.":""});
+      }catch{if(alive)setState({scope:snapshot,items:[],error:"Oczekiwanie na połączenie z serwerem wiadomości."})}
+      finally{if(alive)timer=setTimeout(load,60000)}
+    }
+    void load();
+    return()=>{alive=false;clearTimeout(timer)};
+  },[snapshot,enabled]);
+  return state.scope===snapshot?state:{items:[],error:""};
+}
 function Feed({ p, limit = 3 }: Props & { limit?: number }) {
+  const {items,error}=useBrowserNews(p);
   return (
     <>
-      {events.slice(0, limit).map((e, i) => (
-        <button
-          key={i}
-          className="story row full"
-          onClick={() => go("event" + i)}
-        >
-          <Artwork index={i} />
+      {error&&<small role="status">{error}</small>}
+      {!items.length&&!error&&<small>Brak zakwalifikowanych wiadomości w archiwum.</small>}
+      {items.slice(0, limit).map((e) => (
+        <button key={e.id} className="story row full"
+          onClick={() => {pendingNewsId=e.id;go("impact")}}>
+          <NewsCover url={e.image_url} category={e.category} wide={false}/>
           <span>
-            <b>{e.title}</b>
-            <small>Ekspozycja · {pct(exposure(p, e).share)}</small>
-            <small>
-              {e.time} ·{" "}
-              {active(p.w).filter((k) => exposure(p, e).links[k]).length} z{" "}
-              {active(p.w).length} pozycji
-            </small>
+            <b>{e.ai_impact?.title??e.title}</b>
+            <small>Ekspozycja · {pct(e.exposure??NaN)}</small>
+            <small>{e.source} · {new Date(e.published).toLocaleString("pl-PL")}</small>
           </span>
-          <em data-high={exposure(p,e).score>=70} aria-label={"Znaczenie " + exposure(p, e).score + "/100"}>
-            {exposure(p, e).score >= 70
-              ? "Wysoki"
-              : exposure(p, e).score >= 35
-                ? "Średni"
-                : "Niski"}
+          <em data-high={(newsScore(e)??0)>=70} aria-label={"Istotność "+(newsScore(e)??"—")+"/100"}>
+            {(newsScore(e)??0)>=70?"Wysoki":(newsScore(e)??0)>=35?"Średni":"Niski"}
           </em>
         </button>
       ))}
@@ -1159,7 +1184,7 @@ function EventView({ p, index }: Props & { index: number }) {
       <div className="eventCover">
         <Artwork index={index} wide />
         <small>
-          {["Makro", "Wyniki", "Krypto"][index]} · {e.time}
+          Przykład syntetyczny · {["Makro", "Wyniki", "Krypto"][index]} · {e.time}
         </small>
         <h1>{e.title}</h1>
       </div>
@@ -1267,33 +1292,24 @@ type Headline = {
     { kind: string; evidence: string; fraction?: number }
   >;
 };
-function NewsCover({url,category}:{url?:string;category:string}){
+function NewsCover({url,category,wide=true}:{url?:string;category:string;wide?:boolean}){
   const [failed,fail]=useState(false);
   useEffect(()=>fail(false),[url]);
   const safe=typeof url==="string"&&/^https:\/\/[a-zA-Z0-9._-]+\/[^\s]+$/.test(url);
-  return safe&&!failed?<span className="visual wide"><img src={url} alt="Ilustracja ze źródła wiadomości" referrerPolicy="no-referrer" onError={()=>fail(true)} style={{width:"100%",height:"100%",objectFit:"cover"}}/></span>:<Artwork index={/crypto/i.test(category)?2:/earn|result/i.test(category)?1:3} wide/>;
+  return safe&&!failed?<span className={wide?"visual wide":"visual"}><img src={url} alt="Ilustracja ze źródła wiadomości" referrerPolicy="no-referrer" onError={()=>fail(true)} style={{width:"100%",height:"100%",objectFit:"cover"}}/></span>:<Artwork index={/crypto/i.test(category)?2:/earn|result/i.test(category)?1:3} wide={wide}/>;
 }
 function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
-  const [items,setItems]=useState<(import("./Live").Item & {image_url?:string;ai_impact?:{title:string;summary:string;importance:number;direction:string;rationale?:string}})[]>([]);
-  const [error,setError]=useState("");
-  const [selected,select]=useState<string>("");
+  const {items,error}=useBrowserNews(p,!ai);
+  const [selected,select]=useState<string>(()=>{const id=pendingNewsId;pendingNewsId="";return id});
   const [draft,setDraft]=useState("");
   const [answer,setAnswer]=useState("");
   const [busy,setBusy]=useState(false);
   const [chatOpen,setChatOpen]=useState(false);
   const [lastQuestion,setLastQuestion]=useState("");
   useEffect(()=>{if(!chatOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setChatOpen(false)};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close)},[chatOpen]);
-  useEffect(()=>{
-    let alive=true;
-    async function load(){try{const r=await api("live/news");if(alive){setItems(Array.isArray(r.items)?r.items.map((x:import("./Live").Item)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]})):[]);setError("")}}catch{if(alive)setError("Oczekiwanie na połączenie z serwerem wiadomości.")}}
-    if(!ai){void load();const timer=window.setInterval(load,60000);return()=>{alive=false;window.clearInterval(timer)}}
-    return()=>{alive=false};
-  },[ai]);
-  const ranked=items.filter(x=>x.ai_impact && x.ai_impact.importance>=25).sort((a,b)=>(b.ai_impact?.importance??-1)-(a.ai_impact?.importance??-1));
-  const week=ranked.filter(x=>Date.now()-Date.parse(x.published)<=7*86400000);
-  const visible=week.slice(0,12);
+  const visible=items.slice(0,12);
   const event=visible.find(x=>x.id===selected);
-  async function ask(){if(!draft.trim()||busy)return;setLastQuestion(draft.trim());setBusy(true);setAnswer("");try{const book=await api("live/portfolio");const r=await api("live/chat",{question:draft.trim(),revision:book.revision,visible_positions:visiblePositions(p),...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
+  async function ask(){if(!draft.trim()||busy)return;setLastQuestion(draft.trim());setBusy(true);setAnswer("");try{const r=await api("live/chat",{question:draft.trim(),revision:"browser",visible_positions:visiblePositions(p),...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
   if(event && !ai)return <div className="focus">
     <button className="card full" onClick={()=>select("")}>‹ Wszystkie wydarzenia</button>
     <div className="eventCover">
@@ -1301,12 +1317,12 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
       <small>{event.source} · {new Date(event.published).toLocaleString("pl-PL")}</small>
       <h1>{event.ai_impact?.title??event.title}</h1>
     </div>
-    <p>{event.ai_impact?.summary??"Oczekiwanie na ocenę AI."}</p>
-    <div className="eventStats"><span>Powiązane instrumenty<b>{event.symbols.length}</b></span><span>Ekspozycja<b>{pct(event.exposure??NaN)}</b></span><span>Istotność AI<b>{event.ai_impact?.importance??"—"}/100</b></span></div>
+    <p>{event.ai_impact?.summary??"Nagłówek źródłowy. Brak oceny AI."}</p>
+    <div className="eventStats"><span>Powiązane instrumenty<b>{event.symbols.length}</b></span><span>Ekspozycja<b>{pct(event.exposure??NaN)}</b></span><span>{event.ai_impact?"Istotność AI":"Istotność modelowa"}<b>{newsScore(event)??"—"}/100</b></span></div>
     <details><summary>Jak wyliczono wpływ?</summary><p>Ekspozycja wynika z rozpoznanych powiązań kapitałowych. Istotność AI jest oceną jakościową, nie prognozą ceny.</p><p>{event.ai_impact?.rationale??"Brak uzasadnienia AI."}</p></details>
     <h2>Kierunek wpływu</h2><p>{({positive:"Korzystny",negative:"Niekorzystny",mixed:"Mieszany",uncertain:"Nieustalony"} as Record<string,string>)[event.ai_impact?.direction??"uncertain"]??"Nieustalony"}</p>
     <h2>Historyczne reakcje</h2>
-    <Action name="Sprawdź zweryfikowane analogie" run={async()=>{const r:import("./Live").Detail=await api("live/explain",{uid:event.id,mode:"context"});const rows=Object.entries(r.context?.historical_data??{}).flatMap(([asset,h])=>Object.entries(h).filter(([,v])=>v.median!=null&&v.count>0).map(([days,v])=><p key={asset+days}>{asset} · {days} sesji · mediana {pct(v.median!)} · {v.count} obserwacji · względem {v.benchmark}</p>));return rows.length?rows:"Brak zweryfikowanych analogii dla tego kontekstu."}}/>
+    <Action name="Sprawdź zweryfikowane analogie" run={async()=>{const r:import("./Live").Detail=await api("live/dashboard-news",{event_id:event.id,visible_positions:visiblePositions(p)});const rows=Object.entries(r.context?.historical_data??{}).flatMap(([asset,h])=>Object.entries(h).filter(([,v])=>v.median!=null&&v.count>0).map(([days,v])=><p key={asset+days}>{asset} · {days} sesji · mediana {pct(v.median!)} · {v.count} obserwacji · względem {v.benchmark}</p>));return rows.length?rows:"Brak zweryfikowanych analogii dla tego kontekstu."}}/>
     <h2>Scenariusze jakościowe dla portfela</h2><Fork scenarios={event.scenarios}/>
     <button className="primary" onClick={()=>{pendingQuestion="Omów wiadomość: "+event.title+" — "+(event.ai_impact?.summary??"");go("ai")}}>Omów wydarzenie w Clarity AI</button>
     
@@ -1322,8 +1338,8 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
       <span style={{width:68,height:68,overflow:"hidden",borderRadius:10,display:"block",position:"relative"}}><NewsCover url={x.image_url} category={x.category}/></span>
       <span style={{minWidth:0,display:"grid",gap:6}}><b style={{fontSize:14,lineHeight:1.35,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{x.ai_impact?.title??x.title}</b>
       <small style={{opacity:.75}}>{x.source} · {new Date(x.published).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small>
-      <small>{x.ai_impact?({positive:"Korzystny",negative:"Niekorzystny",mixed:"Mieszany",uncertain:"Nieustalony"} as Record<string,string>)[x.ai_impact.direction]:"Oczekuje na ocenę"}</small></span>
-      <span style={{display:"grid",justifyItems:"center",gap:3,minWidth:66}}><svg width="64" height="40" viewBox="0 0 64 40" role="img" aria-label={"Istotność "+(x.ai_impact?.importance??0)+" na 100"}><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke="#263d4c" strokeWidth="4" strokeLinecap="round" pathLength="100"/><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke={(x.ai_impact?.importance??0)>=80?"#e59b67":(x.ai_impact?.importance??0)>=60?"#e3bf73":"#77b6da"} strokeWidth="4" strokeLinecap="round" pathLength="100" strokeDasharray={String(x.ai_impact?.importance??0)+" 100"}/><text x="32" y="28" textAnchor="middle" fill="#e1edf5" fontSize="16" fontWeight="600">{x.ai_impact?.importance??"—"}</text><text x="32" y="39" textAnchor="middle" fill="#8ca7b9" fontSize="8">/100</text></svg><small style={{fontSize:10,color:"#b9cedb"}}>{(x.ai_impact?.importance??0)>=80?"Krytyczny":(x.ai_impact?.importance??0)>=60?"Wysoki":(x.ai_impact?.importance??0)>=40?"Umiarkowany":"Niski"}</small></span>
+      <small>{x.ai_impact?({positive:"Korzystny",negative:"Niekorzystny",mixed:"Mieszany",uncertain:"Nieustalony"} as Record<string,string>)[x.ai_impact.direction]:"Istotność modelowa · bez oceny AI"}</small></span>
+      <span style={{display:"grid",justifyItems:"center",gap:3,minWidth:66}}><svg width="64" height="40" viewBox="0 0 64 40" role="img" aria-label={"Istotność "+(newsScore(x)??0)+" na 100"}><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke="#263d4c" strokeWidth="4" strokeLinecap="round" pathLength="100"/><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke={(newsScore(x)??0)>=80?"#e59b67":(newsScore(x)??0)>=60?"#e3bf73":"#77b6da"} strokeWidth="4" strokeLinecap="round" pathLength="100" strokeDasharray={String(newsScore(x)??0)+" 100"}/><text x="32" y="28" textAnchor="middle" fill="#e1edf5" fontSize="16" fontWeight="600">{newsScore(x)??"—"}</text><text x="32" y="39" textAnchor="middle" fill="#8ca7b9" fontSize="8">/100</text></svg><small style={{fontSize:10,color:"#b9cedb"}}>{(newsScore(x)??0)>=80?"Krytyczny":(newsScore(x)??0)>=60?"Wysoki":(newsScore(x)??0)>=40?"Umiarkowany":"Niski"}</small></span>
     </button>)} </>}
     {!ai&&<button className="primary" aria-label="Otwórz Clarity AI" aria-expanded={chatOpen} onClick={()=>setChatOpen(true)} style={{position:"fixed",right:16,bottom:"calc(86px + env(safe-area-inset-bottom))",width:48,height:48,borderRadius:24,zIndex:30,padding:0,fontSize:23,boxShadow:"0 4px 20px #0005"}}>✦</button>}
     {ai?<>    <article className="card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2>✦ Clarity AI</h2>{!ai&&<button aria-label="Zamknij chat" onClick={()=>setChatOpen(false)}>×</button>}</div><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article></>:chatOpen&&<div role="dialog" aria-modal="true" aria-label="Clarity AI" style={{position:"fixed",inset:0,zIndex:100,display:"flex",justifyContent:"flex-end",alignItems:"flex-end",background:"#020a13aa"}} onClick={()=>setChatOpen(false)}>

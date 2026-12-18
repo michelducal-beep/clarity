@@ -45,3 +45,10 @@ def test_call_budget():
     plan = route("Analiza " + " ".join(assets), [], assets, {})
     assert len(plan["calls"]) == 12
     assert all(len(call["assets"]) == 5 for call in plan["calls"])
+
+
+def test_resolve_explicit_registry_identity_without_ticker_collision():
+    available = ["NVDA", "MSFT", "SEC:789019:Nasdaq:MSFT", "CG:bitcoin", "BTC"]
+    assert resolve_assets("Wybrane aktywo SEC:789019:Nasdaq:MSFT. Oceń fundamenty.", [], available) == ["SEC:789019:Nasdaq:MSFT"]
+    assert resolve_assets("Ocena CG:bitcoin.", [], available) == ["CG:bitcoin"]
+    assert resolve_assets("Ocena UNKNOWN:MSFT.", [], available) == []

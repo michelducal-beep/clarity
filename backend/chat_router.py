@@ -75,7 +75,7 @@ def resolve_assets(question, previous, assets):
 
     def mentioned(text):
         found = []
-        for word in re.findall(r"[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*", text.replace("Ę", "E").replace("ę", "e")):
+        for word in re.findall(r"[A-Za-z0-9]+(?:[._:/-][A-Za-z0-9]+)*", text.replace("Ę", "E").replace("ę", "e")):
             key = word.upper()
             if len(key) <= 2 and word != key:
                 continue

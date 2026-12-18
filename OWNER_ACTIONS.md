@@ -24,7 +24,7 @@ Oczekiwany wynik to `local_status=ok` oraz osobno `NVDA`, `BTC`, `valuation` i `
 .\live.ps1
 ```
 
-Otwórz [Rynek USD](http://127.0.0.1:8000/#live). Użyj lokalnie wartości CLARITY_TOKEN. Strona główna otwiera Live USD. Demo jest pod #home. Sprawdź giełdę, walutę, godzinę notowania i wycenę względem własnego rachunku. Nie wpisuj próbnych operacji do właściwej księgi. Analiza hipotetyczna w Aktywach nie zmienia pozycji. W Ryzyku sprawdź źródła i benchmark. We Wpływie sprawdź nagłówek i analizę lokalną. Przekaż tylko nazwy działających ekranów i kody błędów.
+Otwórz [Clarity](http://127.0.0.1:8000/) bez logowania na komputerze, na którym działa backend. W oddzielnym portfelu testowym sprawdź giełdę, walutę, godzinę notowania i wycenę względem rachunku. W Analizie uruchom porównanie Ledoit–Wolf, w Symulatorze sprawdź hipotezę, a w Clarity AI zadaj pytanie o wybrany portfel. Wpływ pokazuje archiwum, jeśli są kwalifikujące się wydarzenia i komplet cen. Nie wpisuj próbnych operacji do właściwego portfela.
 
 W razie braków sprawdź [mapowanie ustawień](docs/live-setup.md). Jeśli masz już zainstalowany model, `ollama list` pozwala lokalnie sprawdzić jego tag. Model tekstowy wskazuje OLLAMA_MODEL. Model wizyjny nie jest obowiązkowy.
 
@@ -32,7 +32,7 @@ W razie braków sprawdź [mapowanie ustawień](docs/live-setup.md). Jeśli masz 
 
 - Claude pozostaje wyłączony bez `CLARITY_CLOUD_AI_ENABLED=1`. Ustaw lokalnie ANTHROPIC_MODEL i ANTHROPIC_API_KEY wyłącznie przy dostępie do wybranego modelu. Nie zakładamy dostępności konkretnej nazwy handlowej. Ceny z własnej umowy podaj jako CLARITY_CLAUDE_USD_INPUT_PER_MILLION i CLARITY_CLAUDE_USD_OUTPUT_PER_MILLION. Limity kwotowe to CLARITY_CLAUDE_USD_DAY oraz CLARITY_CLAUDE_USD_MONTH. Ustaw też limity operatora. Włącz CLARITY_SHARE_AGGREGATES tylko jeśli akceptujesz przesyłanie agregatów historycznych i publicznych odczytów FRED. Po restarcie `.\live.ps1 -Mode Check` sprawdzi aplikację bez generacji. Płatny test wymaga Twojej decyzji w interfejsie. Wystarczy status, bez treści rozmów.
 - Harmonogram wymaga działającego komputera. Po sprawdzeniu planów ustaw LIVE_REFRESH_MINUTES od 15 i LIVE_MAX_ASSETS od 1 do 50. Oddzielne przełączniki LIVE_DAILY_ANALYSIS, LIVE_DAILY_MACRO, LIVE_DAILY_PROFILES przyjmują 1. Po restarcie sprawdź GET /live/jobs. Nie udostępniaj identyfikatorów aktywów z historii.
-- Dla iPhone’a ustaw CLARITY_PRIVATE_HOST na własną nazwę urządzenia w tailnecie i CLARITY_VAPID_SUBJECT na swój kontakt w formacie mailto. Klucz VAPID generuje konfigurator. Zachowaj go przy aktualizacji. Uruchom serwer oraz w drugim terminalu `tailscale serve http://127.0.0.1:8000`. Sprawdź, że dostęp jest ograniczony do Twojego tailnetu. Otwórz prywatny adres HTTPS z końcówką `/#live`, dodaj PWA na ekran początkowy i uruchom ją stamtąd. W Alertach zarejestruj urządzenie i zapisz preferencje. Po kwalifikującym się zdarzeniu oczekuj ogólnego powiadomienia i sprawdź skrzynkę. Zweryfikuj wyłączenie. Przekaż tylko wynik doręczenia i wersję iOS. Nie wysyłaj adresu subskrypcji.
+- Dla iPhone’a ustaw CLARITY_PRIVATE_HOST na własną nazwę urządzenia w tailnecie i CLARITY_VAPID_SUBJECT na swój kontakt w formacie mailto. Klucz VAPID generuje konfigurator. Zachowaj go przy aktualizacji. Uruchom serwer oraz w drugim terminalu `tailscale serve http://127.0.0.1:8000`. Sprawdź, że dostęp jest ograniczony do Twojego tailnetu. Otwórz prywatny adres HTTPS bez końcówki `/#live`, dodaj PWA na ekran początkowy i uruchom ją stamtąd. Rejestracja Web Push przez aktualny DemoApp wymaga dalszej integracji. Nie uznawaj doręczeń za zweryfikowane. Po kwalifikującym się zdarzeniu oczekuj ogólnego powiadomienia i sprawdź skrzynkę. Zweryfikuj wyłączenie. Przekaż tylko wynik doręczenia i wersję iOS. Nie wysyłaj adresu subskrypcji.
 - Do walidacji finansowej potrzebne są historyczne zdarzenia z datami dostępności, ścieżkami i benchmarkiem oraz prawem do przetwarzania. [Format](API_CONTRACTS.md). Właściciel potwierdza licencję i zakres, a do oceny wystarczą zagregowane liczności i wyniki.
 
 ## 4. Eksploatacja i odzyskanie danych
@@ -62,3 +62,4 @@ W przypadku rzeczywistego wydzielenia lub pełnej wymiany wybierz w Aktywach ins
 ## Zasilanie wiedzy
 
 Rozpocznij od [jednego bloku Windows](INTELLIGENCE_FACTORY_SETUP.md). Jeżeli masz już czynny serwer właściwej wersji, plan można zatwierdzić w panelu API v1 → Centrum wiedzy. Limit prób dobierz po sprawdzeniu warunków dostawców. Odbiór po zasileniu wykonaj według [scenariusza prezentacji](INVESTOR_DEMO_READINESS.md). Nie przesyłaj kluczy ani pliku .env.
+

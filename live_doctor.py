@@ -194,7 +194,7 @@ async def launch(args):
     if not args.check_only:
         import uvicorn
 
-        print("Clarity http://127.0.0.1:8000/#live  |  Ctrl+C", flush=True)
+        print("Clarity http://127.0.0.1:8000/  |  Ctrl+C", flush=True)
         config = uvicorn.Config(
             app, host="127.0.0.1", port=8000, access_log=False, log_level="warning"
         )
