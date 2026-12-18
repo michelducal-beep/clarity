@@ -59,6 +59,10 @@ class BrowserNews(BrowserPositions):
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
 
 
+class BrowserSimulation(BrowserPositions):
+    simulation: Candidate
+
+
 class AnalyticalQuestion(portfolio_chat.Question):
     visible_positions: VisiblePositions = Field(default_factory=dict)
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
@@ -524,6 +528,47 @@ async def browser_snapshot(positions):
     return available, visible_valuation(positions, quotes)
 
 
+async def simulate_visible(c, available, valuation, quotes=None):
+    """Compare the visible instrument portfolio, never the private ledger.
+    Cash is excluded: the browser's PLN ledger cannot attest USD liquidity.
+    """
+    base = dict(basis="browser_weights", **c.model_dump())
+    def failure(status, reason, **extra):
+        return dict(base, status=status, reason=reason, **extra)
+
+    asset = available.get(c.asset_id)
+    if not asset or asset.get("activity", "active") != "active":
+        return failure("insufficient_evidence", "unknown_or_inactive_listing")
+    if c.funding == "cash":
+        return failure("requires_parameters", "cash_usd_unverified")
+    weights, total = valuation["weights"], valuation["total_usd"]
+    if not weights or not total:
+        return failure("insufficient_evidence", "incomplete_valuation", missing=valuation["missing"])
+    if c.funding == "rebalance" and c.amount_usd > total:
+        return failure("requires_parameters", "insufficient_funds", total_usd=total)
+    quote = (quotes or {}).get(c.asset_id)
+    if c.asset_id not in weights:
+        if quote is None:
+            quote = (await dashboard_quotes(c.asset_id))["quotes"].get(c.asset_id, {})
+        if not visible_valuation({c.asset_id: 1}, {c.asset_id: quote})["weights"]:
+            return failure("insufficient_evidence", "candidate_quote_unavailable", missing=[c.asset_id])
+    fraction = c.amount_usd / (total if c.funding == "rebalance" else total+c.amount_usd)
+    proposed = {k: v*(1-fraction) for k,v in weights.items()}
+    proposed[c.asset_id] = proposed.get(c.asset_id, 0) + fraction
+    report = await live_features.analyze(weights, available, after=proposed)
+    return dict(report, **base, total_usd=total, proposed=proposed)
+
+
+@router.post("/dashboard-simulation")
+async def browser_simulation(req: BrowserSimulation):
+    try:
+        async with asyncio.timeout(90):
+            available, valuation = await browser_snapshot(req.visible_positions)
+            return await simulate_visible(req.simulation, available, valuation)
+    except TimeoutError:
+        return dict(status="provider_unavailable", basis="browser_weights")
+
+
 @router.post("/dashboard-risk")
 async def browser_risk(req: BrowserPositions):
     try:
@@ -585,8 +630,6 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     p = {} if visible else await dashboard(book)
     if not visible and req.revision != p["revision"]:
         raise HTTPException(409, "Portfolio changed")
-    if visible and req.simulation:
-        raise HTTPException(422, "Simulation requires ledger portfolio")
     registry = await asyncio.to_thread(market.registry)
     available = browser_registry(registry)
     items = []
@@ -597,7 +640,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
 
     requested = resolve_assets(req.question, req.previous, list(available))
     # Preserve the 50-position valuation even when asking about another instrument.
-    ids = list(dict.fromkeys(x for x in [*req.visible_positions, *requested[:5]] if x in available))
+    simulation_ids = [req.simulation.asset_id] if req.simulation else []
+    ids = list(dict.fromkeys(x for x in [*req.visible_positions, *simulation_ids, *requested[:5]] if x in available))
     quotes = {}
     if ids:
         rows = {}
@@ -610,7 +654,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             quotes[key] = raw
         facts["notowania"] = {k: {f: row.get(f) for f in ("price_usd", "source", "observed_at", "status")} for k, row in quotes.items()}
         targets = [x for x in requested if x in quotes]
-        if len(targets) == 1 and re.search(r"ile.*koszt|cen[ayę]|kurs|price|quote", req.question.lower()) and not re.search(r"potencjał|ryzyk|prognoz|dlaczego|histori|analiz|porówn|portfel|fundament|makro|wiadomo|wpływ|wycen|wyjaśnij|forecast|risk|portfolio|compar", req.question.lower()):
+        if not req.simulation and len(targets) == 1 and re.search(r"ile.*koszt|cen[ayę]|kurs|price|quote", req.question.lower()) and not re.search(r"potencjał|ryzyk|prognoz|dlaczego|histori|analiz|porówn|portfel|fundament|makro|wiadomo|wpływ|wycen|wyjaśnij|forecast|risk|portfolio|compar", req.question.lower()):
             ticker = targets[0]
             row = quotes[ticker]
             price = row.get("price_usd")
@@ -676,11 +720,13 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             summary=detail["local_summary"], scenarios=event.get("scenarios", [])[:2],
         )
     if req.simulation:
-        result = await simulate(req.simulation, book)
+        result = await simulate_visible(req.simulation, available, facts["portfel_interfejsu"], quotes) if visible else await simulate(req.simulation, book)
         tools["simulation"] = result
         facts["symulacja"] = dict(
             **req.simulation.model_dump(), status=result["status"],
             as_of=result.get("as_of"), observations=result.get("observations"),
+            reason=result.get("reason"), basis=result.get("basis", "ledger_weights"),
+            sources=result.get("sources"),
         )
         if result["status"] == "success":
             for phase, data in (("before", result), ("after", result["after"])):
@@ -791,9 +837,9 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             result = await live_features.analyze(weights, available, after=dict(zip(ids,target.tolist())))
             return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology")}, "target":dict(zip(ids,target.tolist())), "objective":"long-only minimum variance, existing assets, fully invested", "limitations":"in-sample estimate; no return target, taxes, costs or personal constraints; not a trade recommendation"}
         if name == "investment_simulation":
-            if req.simulation and not visible:
-                return await simulate(req.simulation, book)
-            return {"status":"requires_parameters", "required":"asset_id, amount_usd, funding; ledger portfolio only"}
+            if "simulation" in tools:
+                return tools["simulation"]
+            return {"status":"requires_parameters", "required":"asset_id, amount_usd, funding"}
         if name == "future":
             weights = analysis_weights()
             total = facts.get("portfel_interfejsu", {}).get("total_usd") if visible else p.get("total_usd")

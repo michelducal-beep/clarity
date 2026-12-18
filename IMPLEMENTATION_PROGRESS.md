@@ -13,6 +13,7 @@ Poprzedni etap miał 279 testów Python, 24 Node, 126/126 kontrolowanych przypad
 - DONE: opóźniona odpowiedź nie trafia do rozmowy innego portfela. Stan oczekiwania pozostaje przy przejściu między zakładkami.
 - DONE: pobieranie notowań dzielone na maks. 50 tożsamości. Pytanie o dodatkowe aktywo nie odbiera ceny istniejącej pozycji. Frontend odrzuca niefinitywne, niedodatnie i niekwalifikujące się ceny. Ostatnie i modelowe wyceny mają oddzielne komunikaty.
 - DONE: historyczny test tests/browser.py oczekiwał wycofanego UI. Plik tests/browser.py pozostaje bez zmian jako historyczny scenariusz; aktywna kontrola CI używa tests/release_browser.py i zachowanych tests/chat_browser.py. Aktualny scenariusz testuje 18 widoków, nawigację, profil, transakcję, kopię/odtworzenie, Research Lab, import, prywatne API, modelowy i rzeczywisty wynik ryzyka na fixture, wiadomości i czat. Osiem konfiguracji online oraz osiem po zatrzymaniu serwera. Zachowane testy backendu pokrywają operacje dawnej księgi, korekty, split, spin-off, push, benchmarki i inne kontrakty. Dawnej regresji wizualnej względem starej makiety nie przedstawiamy jako nowego wyniku. Dodano oddzielny krok backendu na Windows.
+- DONE: Linux CI dla 7291822 (50298047754) — testy backendu, audyt zależności, obie przeglądarki, Compose, kopia/odtworzenie PostgreSQL i pomiary. Windows wykazał 284 PASS i 1 FAIL: test retencji porównywał dwa kolejne odczyty zegara. Ustalono deterministyczną datę rewizji, zachowując produkcyjną blokadę nieprzeszłych dat. Nowa wersja czeka na CI Windows.
 - DONE: skrypt uruchomienia i podstawowa dokumentacja wskazują aktualny adres bez logowania. Nie przywrócono starego UI i nie zmieniono boundary.py.
 
 ## P1 / integracja analityczna
@@ -20,7 +21,8 @@ Poprzedni etap miał 279 testów Python, 24 Node, 126/126 kontrolowanych przypad
 - DONE: historia w narzędziu AI opiera zwroty i drawdown o ceny skorygowane dla akcji. Wykres ceny nadal może pokazywać surowe close. Pełne identyfikatory instrumentów, w tym SEC i CoinGecko, są rozpoznawane bez arbitralnego podstawiania symbolu.
 - DONE: POST /live/dashboard-news wiąże archiwum z widocznym portfelem. Start i Wpływ używają tego samego zakresu i nie podstawiają wagi portfela przykładowego. Brak oceny AI może pokazać istotność modelową z powiązań i wag. Brak kompletu cen blokuje ocenę ekspozycji. Szczegóły analogii używają tego samego portfela. Historyczne przykłady pod event0–event2 oznaczono jako syntetyczne. Aktualizacja archiwum nadal zależy od istniejącego harmonogramu i odczytów źródeł.
 - DONE: POST /live/dashboard-risk używa rzeczywistych ścieżek pobrania cen i historii oraz silnika live_features dla widocznych jednostek. Istniejące porównanie Ledoit–Wolf prezentuje oddzielnie wynik dostawców z datą, źródłem i liczbą obserwacji oraz kontrolne obliczenia syntetyczne. Brak rzeczywistych danych jest oznaczony. Testy nie zastępują danych rynkowych.
-- OPEN: pełne podpięcie źródeł danych do pozostałych głównych kart ryzyka i struktury, historii całej księgi, symulatora, Future Lab, alertów. Domyślne karty zachowują oznaczenia modelu demo. Funkcje backendu nie zostały usunięte. Zakres wymaga dalszej integracji i testów bez zmian zatwierdzonego układu.
+- DONE: POST /live/dashboard-simulation z jawnymi parametrami i zakresem widocznych pozycji. Nowe środki i przeniesienie proporcjonalne liczone na cenach USD, nie na przeliczniku demo. Brak potwierdzonej gotówki USD, wyceny lub ceny kandydata blokuje obliczenia. W istniejącej sekcji Ryzyko i korelacje dodano przycisk porównania historycznego oraz wynik przed/po. Wniosek przekazuje do AI jawne finansowanie i kwotę. Odpowiedź liczbowa działa też offline (bez modelu, jeśli dane są dostępne). Symulacja nie zapisuje transakcji.
+- OPEN: pełne podpięcie źródeł danych do pozostałych głównych kart ryzyka i struktury, historii całej księgi, pozostałych widoków symulatora, optymalizacji, Future Lab, alertów. Domyślne karty zachowują oznaczenia modelu demo. Funkcje backendu nie zostały usunięte. Zakres wymaga dalszej integracji i testów bez zmian zatwierdzonego układu.
 
 ## P2 / metodologia i jakość
 
@@ -37,14 +39,16 @@ Poprzedni etap miał 279 testów Python, 24 Node, 126/126 kontrolowanych przypad
 
 | Sprawdzenie | Stan |
 |---|---|
-| Python | PASS 285/285, 3 ostrzeżenia bibliotek |
+| Python | PASS 295/295, 3 ostrzeżenia bibliotek |
 | Node | PASS 24/24 |
 | TypeScript, build, Ruff (E9,F63,F7,F82) | PASS |
 | Benchmark chat | PASS 126/126 offline replay |
 | Chromium + WebKit (320, 390, 430, 1440) | PASS 8 online oraz 8 offline po zatrzymaniu serwera |
 | Pytanie referencyjne na odłączonych dostawcach | PASS 8/8 w osobnym teście czatu |
 | CSS po kompilacji | PASS identyczny z bazowym; zmiany treści i przepływu danych bez nowej nawigacji |
-| Aktualny CI Linux, Compose, Windows Python | PENDING potwierdzenie po wysłaniu zmian |
+| CI 7291822 Linux / Compose / pomiary | PASS 50298047754 |
+| CI 7291822 Windows Python | FAIL 1/285 test retencji, poprawiony lokalnie |
+| CI nowego commitu | PENDING potwierdzenie po wysłaniu zmian |
 | Ollama, rzeczywiste API, iOS i RTX 3070 | BLOCKED brak urządzenia/modelu/konfiguracji w środowisku roboczym |
 | Walidacja finansowa na niezależnych danych | NOT TESTED |
 

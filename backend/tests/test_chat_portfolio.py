@@ -26,8 +26,11 @@ def ask(monkeypatch, tmp_path):
                                    source="fixture", observed_at="2026-01-05")
                            for k in ids.split(",") if k in prices}}
 
-    async def risk(weights, assets):
-        return {"status": "success", "assets": sorted(weights), "metrics": {"weights": weights}}
+    async def risk(weights, assets, after=None):
+        report = {"status": "success", "assets": sorted(weights), "metrics": {"weights": weights}}
+        if after is not None:
+            report["after"] = {"metrics": {"weights": after}}
+        return report
 
     async def event(uid, weights, assets, mode):
         return dict(context=dict(event=dict(title="fixture", exposure=weights.get("AAPL")),
@@ -200,3 +203,52 @@ def test_browser_risk_contract_and_scope(ask, monkeypatch):
     for positions in ({},{"NVDA":1,"BTC":1}):
         r=c.post("/live/dashboard-risk",json={"visible_positions":positions})
         assert r.json()["status"]=="insufficient_evidence" and "metrics" not in r.json()
+
+@pytest.mark.parametrize("funding,amount,positions,asset,expected",[
+    ("additional",50,{"NVDA":2},"AAPL",{"NVDA":.8,"AAPL":.2}),
+    ("rebalance",50,{"NVDA":2},"AAPL",{"NVDA":.75,"AAPL":.25}),
+    ("additional",50,{"NVDA":2},"NVDA",{"NVDA":1}),
+    ("cash",50,{"NVDA":2},"AAPL","cash_usd_unverified"),
+    ("rebalance",201,{"NVDA":2},"AAPL","insufficient_funds"),
+    ("additional",50,{"NVDA":2,"BTC":1},"AAPL","incomplete_valuation"),
+    ("additional",50,{},"AAPL","incomplete_valuation"),
+    ("additional",50,{"NVDA":2},"BTC","candidate_quote_unavailable"),
+    ("additional",50,{"NVDA":2},"SECRET_MISSING","unknown_or_inactive_listing"),
+])
+def test_browser_simulation_and_chat_use_same_scope(ask, monkeypatch, funding, amount, positions, asset, expected):
+    async def blocked(*args):
+        pytest.fail("private ledger accessed for browser simulation")
+    monkeypatch.setattr(live,"dashboard",blocked)
+    async def inspect(req, facts, tool, assets):
+        return dict(facts=facts, result=await tool("investment_simulation", []))
+    monkeypatch.setattr(live.portfolio_chat,"answer",inspect)
+    c=TestClient(main.app,client=("browser-snapshot-tests",50000),headers={"Authorization":"Bearer "+"test-only"*6})
+    payload={"visible_positions":positions,"simulation":{"asset_id":asset,"amount_usd":amount,"funding":funding}}
+    r=c.post("/live/dashboard-simulation",json=payload)
+    assert r.status_code==200
+    report=r.json()
+    chat=ask(**payload).json()
+    assert report==chat["result"]
+    assert report["basis"]=="browser_weights"
+    assert chat["facts"]["symulacja"]["funding"]==funding
+    if isinstance(expected,dict):
+        assert report["status"]=="success"
+        assert report["proposed"]==pytest.approx(expected)
+        assert report["after"]["metrics"]["weights"]==pytest.approx(expected)
+    else:
+        assert report["reason"]==expected
+        assert "proposed" not in report
+
+
+def test_simulation_has_deterministic_offline_answer():
+    facts={"symulacja":dict(asset_id="AAPL",amount_usd=50,funding="additional",status="success",
+        as_of="2026-01-05",observations=120, before={"volatility":.2,"capital_hhi":1},
+        after={"volatility":.15,"capital_hhi":.68},sources={"AAPL":{"source":"fixture"}})}
+    result=live.portfolio_chat.safe_summary(facts,"Brak modelu.")
+    assert "20.00% → 15.00%" in result["answer"]
+    assert "1.0000 → 0.6800" in result["answer"]
+    assert "fixture" in result["answer"] and result["sources"]["symulacja"]==facts["symulacja"]
+    facts["symulacja"].update(status="requires_parameters", reason="cash_usd_unverified")
+    result=live.portfolio_chat.safe_summary(facts,"Brak modelu.")
+    assert "Brak potwierdzonego salda gotówki w USD" in result["answer"]
+    assert "20.00%" not in result["answer"]

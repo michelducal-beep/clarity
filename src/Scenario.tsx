@@ -1,4 +1,5 @@
 import {Info} from "./Explain";
+import { api } from "./services.js";
 import { useState, useMemo, useRef } from "react";
 import { Mark, registry } from "./Identity";
 import { QuotePrice, usd, Compare, RiskCheck, type Position } from "./Market";
@@ -191,12 +192,52 @@ function Paths({ before, after }: { before: number[]; after: number[] }) {
     </article>
   );
 }
+type Funding = "additional" | "cash" | "rebalance";
+type SimulationRequest = {visible_positions: Record<string,number>; simulation: {asset_id:string;amount_usd:number;funding:Funding}};
+type SimulationReport = {
+  status:string;reason?:string;total_usd:number;observations?:number;as_of?:string;
+  metrics?:Record<string,number|null>;after?:{metrics:Record<string,number|null>};
+  sources?:Record<string,{source?:string}>;
+};
+function RealSimulation({payload}:{payload:SimulationRequest}) {
+  const [result,setResult]=useState<SimulationReport>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const valid=Number.isFinite(payload.simulation.amount_usd) && payload.simulation.amount_usd>0 && payload.simulation.amount_usd<=1e12;
+  const messages:Record<string,string>={
+    cash_usd_unverified:"Brak potwierdzonego salda gotówki w USD.",
+    insufficient_funds:"Kwota przeniesienia przekracza wycenę portfela.",
+    incomplete_valuation:"Brak pełnej bieżącej wyceny portfela.",
+    unknown_or_inactive_listing:"Instrument niedostępny lub nieaktywny.",
+    candidate_quote_unavailable:"Brak potwierdzonej ceny wybranego instrumentu.",
+  };
+  async function check() {
+    setBusy(true);setError("");setResult(undefined);
+    try {setResult(await api("live/dashboard-simulation",payload))}
+    catch(e){setError(e instanceof Error?e.message:"Brak połączenia z API.")}
+    finally{setBusy(false)}
+  }
+  const metrics:[string,string,"pct"|"hhi"|"score"][]=[["Zmienność roczna","volatility","pct"],["Koncentracja HHI","capital_hhi","hhi"],["Dywersyfikacja","diversification_score","score"]];
+  const format=(v:unknown,kind:string)=>typeof v==="number"&&Number.isFinite(v)?kind==="pct"?pc(v):v.toFixed(kind==="hhi"?4:1):"—";
+  return <section>
+    <button className="primary" disabled={!valid||busy} onClick={check}>{busy?"Pobieranie danych…":"Sprawdź na danych dostawców"}</button>
+    {error&&<p role="alert">{error}</p>}
+    {result&&<div role="status">
+      <b>Symulacja na danych dostawców</b>
+      {result.status==="success"&&result.after?.metrics?
+        <>
+          <p>Wycena przed zmianą: {new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(result.total_usd)} · {result.observations} obserwacji · {result.as_of}</p>
+          {metrics.map(([label,key,percent])=><p key={key}>{label} · {format(result.metrics?.[key],percent)} → {format(result.after?.metrics[key],percent)}</p>)}
+          <small>{Array.from(new Set(Object.values(result.sources??{}).map(v=>v.source).filter(Boolean))).join(", ")} · Porównanie historyczne, bez kosztów i podatków. Nie zapisuje transakcji.</small>
+        </>:<p>{messages[result.reason??""]??(result.status==="stale"?"Historia nieaktualna.":"Brak wystarczających danych do porównania.")}</p>}
+    </div>}
+  </section>;
+}
 export type Trial = {
   before: number[];
   after: number[];
   note: string;
   id: string;
   amount: number;
+  funding: Funding;
 };
 export function Scenario({
   p,
@@ -225,7 +266,13 @@ export function Scenario({
       : source === 2
         ? base
         : 99 * base;
-  const amount = Math.max(0, Math.min(limit, Number(draft) || 0));
+  const entered = Number(draft);
+  const amount = Math.max(0, Math.min(limit, entered || 0));
+  const funding:Funding = (["additional","cash","rebalance"] as const)[source];
+  const simulationPayload:SimulationRequest = {
+    visible_positions:Object.fromEntries(p.instruments.map((a,i)=>[a.id,p.units[i]]).filter(([,units])=>typeof units==="number"&&units>0)),
+    simulation:{asset_id:id,amount_usd:entered,funding}
+  };
   const weight = amount / (base + (source === 2 ? 0 : amount));
   const next = useMemo(() => allocate(p.w, id, weight), [p.w, id, weight]);
   const [a, b] = useMemo(() => [diversity(p.w), diversity(next)], [p.w, next]);
@@ -420,15 +467,15 @@ export function Scenario({
               inputMode="decimal"
               step="any"
               min={0}
-              max={limit}
+              max={1e12}
               value={draft}
               onChange={(e) => edit(e.target.value)}
-              onBlur={() => edit(String(+amount.toFixed(2)))}
+              onBlur={() => {if(Number.isFinite(entered)) edit(String(+entered.toFixed(2)))}}
             />
             <b>USD</b>
           </div>
           {(+draft > limit || +draft < 0) && (
-            <small role="alert">Zastosowano limit · {usd(amount * 4)}</small>
+            <small role="alert">Model demo stosuje limit · {usd(amount * 4)}. API sprawdza wpisaną kwotę USD.</small>
           )}
           {source === 2 && (
             <label>
@@ -451,7 +498,7 @@ export function Scenario({
             <article className="panel outcome">
               <div className="spread">
                 <h2>Wpływ na portfel</h2>
-                <small>Po symulacji</small>
+                <small>Model demo</small>
               </div>
               <div className="results">
                 <div className="scoreArc">
@@ -502,7 +549,7 @@ export function Scenario({
           <button
             className="panel insight"
             onClick={() =>
-              discuss({ before: p.w, after: next, id, amount, note })
+              discuss({ before: p.w, after: next, id, amount:entered, funding, note })
             }
           >
             <svg
@@ -535,7 +582,7 @@ export function Scenario({
               instrumentów bez gotówki. Symulacja nie zapisuje transakcji.
             </small>
             <Compare w={p.w} next={next} />
-            {expanded && <RiskCheck w={next} id={id} />}
+            {expanded && <><RiskCheck w={next} id={id} /><RealSimulation key={JSON.stringify(simulationPayload)} payload={simulationPayload}/></>}
             <button
               className="primary"
               onClick={() => (location.hash = "profile" + index)}

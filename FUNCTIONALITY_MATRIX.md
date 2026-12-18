@@ -15,7 +15,7 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Historia instrumentu | P1 | 1/1/1/½/0 | 60% | 70% | Skorygowane ceny do zwrotów, surowe close do wykresu. Historia całego portfela nie jest połączona w DemoApp. |
 | Ryzyko, korelacje i koncentracja | P1 | 1/1/1/½/0 | 60% | 70% | dashboard-risk w istniejącym porównaniu Ledoit–Wolf, osobne demo. Główne karty i mapa nadal modelowe. |
 | Dywersyfikacja i ETF | P1 | 1/1/1/½/0 | 70% | 70% | test_knowledge, test_live_features, lookthrough. Historyczny import SPY, nie nowy odbiór źródeł. |
-| Symulator i optymalizacja | P1 | 1/1/1/½/0 | 70% | 70% | Silnik, testy API i symulator demo. Brak pełnego połączenia wszystkich wariantów z bieżącym portfelem. |
+| Symulator i optymalizacja | P1 | 1/1/1/½/0 | 70% | 70% | API symulacji na bieżących wagach, wynik przed/po, jawne finansowanie także w czacie. Gotówka USD i pełna optymalizacja nadal otwarte. |
 | Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap, scenariusze i testy, widoki modelowe. Walidacja niezależna otwarta. |
 | Makro i benchmarki | P1 | 1/1/1/½/0 | 70% | 70% | test_live_features, porównanie SPY, regimes. Brak odbioru świeżych źródeł. |
 | Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% | 70% | SEC, profile, aliasy, test jawnego identyfikatora. Faktyczne pokrycie dostawców otwarte. |
@@ -24,10 +24,10 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Clarity AI | P0 | 1/1/1/1/0 | 70% | 80% | 126 przypadków regresyjnych, integracja czatu i zmiany portfela. Realna jakość, VRAM, RTX 3070 otwarte. |
 | Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; widok Integracje. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
 | Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, testy delivery; brak pełnego połączenia aktualnego UI i odbioru iOS. |
-| Trwałość, kopie, migracje | P0 | 1/1/1/1/0 | 70% | 80% | SQLite i kopia przeglądarki end-to-end. PostgreSQL/Compose w bieżącym CI do potwierdzenia. |
+| Trwałość, kopie, migracje | P0 | 1/1/1/1/0 | 70% | 80% | SQLite, kopia przeglądarki end-to-end, PostgreSQL backup/restore w CI 7291822. Test retencji poprawiony po błędzie Windows. |
 | Diagnostyka i limity API | P1 | 1/1/1/½/0 | 70% | 70% | test_usage, test_live_doctor, status i wersja. Rzeczywiste limity, metryki GPU i dostawcy niepotwierdzeni. |
 | Windows i uruchomienie | P0 | 1/1/½/½/0 | 60% | 60% | Skrypt uruchomienia, testy kodu, w CI Windows dodano Python. Natywny odbiór .ps1/Ollama pozostaje otwarty. |
-| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Poprzedni CI czerwony z powodu historycznego UI; nowy przebieg wymaga potwierdzenia. |
+| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Linux/Compose PASS dla 7291822. Windows ujawnił test retencji; poprawka czeka na ponowny CI. |
 
 ## Ocena wydania
 

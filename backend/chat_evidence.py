@@ -55,7 +55,7 @@ def project(facts):
     out = {}
     for key, row in facts.items():
         if isinstance(row, dict) and (row.get("status") in UNUSABLE or row.get("stale")):
-            out[key] = {k:row[k] for k in ("status","as_of","missing","stale","source") if k in row}
+            out[key] = {k:row[k] for k in ("status","as_of","missing","stale","source","reason") if k in row}
         elif key.startswith(("tool_portfolio_risk_", "tool_optimization_")) and isinstance(row, dict):
             keys = ("status","as_of","assets","observations","target","limitations","objective")
             out[key] = {k:row[k] for k in keys if k in row}

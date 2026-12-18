@@ -51,13 +51,17 @@ def test_rollback_dedup_and_retention(local):
             sql("DELETE FROM archive")
             raise RuntimeError("cancel")
     assert store.records("news", limit=1) == [{"x": 2}]
-    now = datetime.now(timezone.utc)
+    # Make the revision older than the cutoff explicitly. Consecutive wall
+    # clock reads may be equal (notably on Windows).
+    now = datetime.now(timezone.utc) - timedelta(days=1)
+    with store.database() as sql:
+        sql("UPDATE archive_history SET superseded=?", ((now-timedelta(days=1)).isoformat(),))
     assert store.prune_revisions(now) == 1
     assert store.prune_revisions(now, apply=True) == 1
     assert store.get_record("news", "A") == {"x": 2}
     assert store.prune_revisions(now) == 0
     with pytest.raises(ValueError):
-        store.prune_revisions(now + timedelta(days=1), apply=True)
+        store.prune_revisions(now + timedelta(days=2), apply=True)
     with pytest.raises(ValueError):
         store.archive("news", {"x": float("nan")})
     with pytest.raises(ValueError):

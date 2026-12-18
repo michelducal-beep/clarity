@@ -237,11 +237,13 @@ function Conversation({
     let body: ReactNode;
     let recall: string | undefined;
     try {
-      const scope = context==="trial" && trial
-        ? "Scenariusz testowy, bez potwierdzenia źródła finansowania. Aktywo "+trial.id+", kwota "+trial.amount+" USD. "
+      const selectedTrial = context==="trial" ? trial : undefined;
+      const scope = selectedTrial
+        ? "Scenariusz warunkowy. Aktywo "+selectedTrial.id+", kwota "+selectedTrial.amount+" USD, finansowanie: "+({additional:"nowe środki",cash:"gotówka",rebalance:"proporcjonalne przeniesienie"}[selectedTrial.funding])+". "
         : context ? "Wybrane aktywo "+context+". " : "";
       const result = await api("live/chat", {
         question:scope+q,revision:"browser",visible_positions:visiblePositions(p),
+        ...(selectedTrial && Number.isFinite(selectedTrial.amount) && selectedTrial.amount>0 && selectedTrial.amount<=1e12 ? {simulation:{asset_id:selectedTrial.id,amount_usd:selectedTrial.amount,funding:selectedTrial.funding}} : {}),
         previous:turns.slice(-4).map(t=>t.question.slice(0,600)),
         prior_thesis:turns.at(-1)?.recall,
       });
@@ -402,7 +404,7 @@ function Conversation({
             </button>
           </div>
         </form>
-        <small>Demo · lokalne obliczenia na danych syntetycznych</small>
+        <small>Dane według dostępności · interpretacja AI</small>
       </div>
     </div>
   );

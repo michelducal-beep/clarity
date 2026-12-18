@@ -293,6 +293,43 @@ def canonical_risk(facts):
     return ""
 
 
+def canonical_simulation(facts):
+    """Render the explicit scenario even if the local model is offline."""
+    row = facts.get("symulacja")
+    if not isinstance(row, dict):
+        return ""
+    amount = row.get("amount_usd")
+    funding = {"additional": "nowe środki", "rebalance": "proporcjonalne przeniesienie",
+               "cash": "gotówka"}.get(row.get("funding"), "nieustalone")
+    lines = ["### Warunkowa symulacja inwestycji"]
+    if chat_evidence.finite(amount):
+        lines.append(f"{row.get('asset_id')} · {amount:,.2f} USD · {funding}.")
+    if row.get("status") != "success":
+        reasons = {
+            "cash_usd_unverified": "Brak potwierdzonego salda gotówki w USD.",
+            "insufficient_funds": "Kwota przekracza bieżącą wycenę portfela.",
+            "incomplete_valuation": "Brak pełnej bieżącej wyceny portfela.",
+            "candidate_quote_unavailable": "Brak potwierdzonej ceny wybranego instrumentu.",
+            "unknown_or_inactive_listing": "Instrument niedostępny lub nieaktywny.",
+        }
+        lines.append(reasons.get(row.get("reason"), "Brak aktualnych danych wystarczających do porównania."))
+        return "\n".join(lines)
+    lines.append(f"Stan: {row.get('as_of') or 'nieznany'} · obserwacje: {row.get('observations') or 'brak'}.")
+    for field, label, fmt in (("volatility","Zmienność roczna",".2%"),
+                              ("capital_hhi","Koncentracja HHI",".4f"),
+                              ("diversification_score","Dywersyfikacja (0–100)",".2f"),
+                              ("drawdown","Obsunięcie historyczne",".2%")):
+        before, after = (row.get(phase,{}).get(field) for phase in ("before","after"))
+        if chat_evidence.finite(before) and chat_evidence.finite(after):
+            lines.append(f"- {label}: {format(before,fmt)} → {format(after,fmt)}")
+    rows = row.get("sources") or {}
+    providers = sorted({v["source"] for v in rows.values() if isinstance(v,dict) and isinstance(v.get("source"),str)})
+    if providers:
+        lines.append("Źródła: "+", ".join(providers)+".")
+    lines.append("Porównanie historyczne, bez kosztów i podatków. Nie jest transakcją ani prognozą.")
+    return "\n".join(lines)
+
+
 def domain_context(facts):
     """Small explicit evidence packets for economic interpretation."""
     out = {}
@@ -606,6 +643,7 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
                 return dict(answer="Wstrzymano interpretację z powodu niespójności danych. " + ". ".join(issues), sources={}, status="partial_data")
             evidence = compact(chat_evidence.project(facts_clean))
             risk_table = canonical_risk(facts_clean)
+            simulation_table = canonical_simulation(facts_clean)
             findings = chat_evidence.findings(facts_clean) if "portfolio" in plan["intents"] or risk_table or "valuation_scenario" in facts else ""
             missing = [k for k,v in evidence.items() if isinstance(v,dict) and
                        (v.get("status") in chat_evidence.UNUSABLE or v.get("context_reduced"))]
@@ -669,11 +707,13 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             return safe_summary(facts_clean, "Nie udało się potwierdzić pełnej interpretacji. Pokazuję tylko wyniki obliczeń.")
         if risk_table:
             sources.update({k:v for k,v in facts_clean.items() if k.startswith("tool_portfolio_risk_")})
+        if simulation_table:
+            sources["symulacja"] = facts_clean["symulacja"]
         limited = list(dict.fromkeys(chat_evidence.label(k) for k in missing))
         coverage = "Ograniczone dane lub skrócony kontekst — " + ", ".join(limited) + "." if limited else ""
         if findings:
             sources.update({k:v for k,v in facts_clean.items() if k in ("wagi","portfel_interfejsu","valuation_scenario") or k.startswith("tool_optimization_")})
-        return dict(answer="\n\n".join(x for x in (answer_text, findings, risk_table, coverage) if x),
+        return dict(answer="\n\n".join(x for x in (answer_text, findings, risk_table, simulation_table, coverage) if x),
                     sources=sources,status="partial_data" if partial else "unverified_interpretation")
     except (ValueError, TypeError, TimeoutError, providers.IntegrationUnavailable) as exc:
         trace["validation"].append(type(exc).__name__)
@@ -688,11 +728,12 @@ def safe_summary(facts, message):
     reply=fallback(facts)
     detail=chat_evidence.findings(facts)
     table=canonical_risk(facts)
-    if detail or table:
+    scenario=canonical_simulation(facts)
+    if detail or table or scenario:
         quote_lines = [line for line in reply["answer"].splitlines() if " USD;" in line]
         limits = list(dict.fromkeys(chat_evidence.label(k) for k,v in facts.items() if isinstance(v,dict) and v.get("status") in chat_evidence.UNUSABLE))
         missing = "Brak aktualnych danych — "+", ".join(limits)+"." if limits else ""
-        reply["answer"]="\n\n".join(x for x in (message, detail, table, *quote_lines, missing) if x)
-        reply["sources"].update({k:v for k,v in facts.items() if k in ("wagi","portfel_interfejsu","valuation_scenario") or k.startswith("tool_optimization_")})
+        reply["answer"]="\n\n".join(x for x in (message, detail, table, scenario, *quote_lines, missing) if x)
+        reply["sources"].update({k:v for k,v in facts.items() if k in ("wagi","portfel_interfejsu","valuation_scenario","symulacja") or k.startswith("tool_optimization_")})
         reply["status"]="partial_data"
     return reply

@@ -215,6 +215,31 @@ def check(page, width, engine):
         route(page,"sim")
         click(page,"Zmiana alokacji")
         page.get_by_role("slider").first.fill("35")
+        page.locator(".scenario .assetSelect").first.click()
+        page.get_by_role("dialog",name="Wyszukaj aktywo").get_by_role("button",name="Apple",exact=False).first.click()
+        page.get_by_label("Źródło kapitału").select_option("0")
+        page.get_by_label("Kwota inwestycji").fill("100")
+        page.get_by_text("Ryzyko i korelacje",exact=True).click()
+        with page.expect_response(lambda r:r.url.endswith("/live/dashboard-simulation"),timeout=20000) as response:
+            click(page,"Sprawdź na danych dostawców")
+        result=response.value.json()
+        assert result["status"]=="success", result
+        assert abs(result["proposed"]["AAPL"]-100/350)<1e-8
+        has(page,"Symulacja na danych dostawców")
+        has(page,"Wycena przed zmianą: $250.00")
+        assert page.get_by_text("Koncentracja HHI ·",exact=False).count()==1
+        page.locator(".scenario .insight").click()
+        page.locator('[data-page="ai"]').wait_for()
+        assert page.get_by_label("Kontekst").input_value()=="trial"
+        with page.expect_response(lambda r:r.url.endswith("/live/chat"),timeout=40000) as response:
+            page.press("#prompt","Enter")
+        assert response.value.ok
+        assert response.value.request.post_data_json["simulation"]=={"asset_id":"AAPL","amount_usd":100,"funding":"additional"}
+        assert response.value.json()["tools"]["simulation"]["status"]=="success"
+        has(page,"Warunkowa symulacja inwestycji")
+        route(page,"positions")
+        has(page,"$250.00")
+        assert page.locator(".holdingCard").count()==1
         route(page,"info")
         page.get_by_text("Wersja aplikacji",exact=True).click()
         click(page,"Sprawdź wersję serwera")
