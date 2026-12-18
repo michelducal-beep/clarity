@@ -76,7 +76,7 @@ def _migrate(conn, pg):
 
 
 @contextmanager
-def database():
+def database(*, serialized=False):
     url = os.getenv("DATABASE_URL")
     if url:
         import psycopg
@@ -87,6 +87,14 @@ def database():
         conn.execute("PRAGMA foreign_keys=ON")
     with closing(conn), conn:
         _migrate(conn, bool(url))
+        # Optional serialization for a read/compute/write revision sequence.
+        # PostgreSQL callers share a transaction-scoped lock; SQLite begins
+        # a write transaction before reading the current revision heads.
+        if serialized:
+            if url:
+                conn.execute("SELECT pg_advisory_xact_lock(737218830)")
+            elif not conn.in_transaction:
+                conn.execute("BEGIN IMMEDIATE")
 
         def execute(sql, params=(), *, many=False):
             statement = sql.replace("?", "%s") if url else sql

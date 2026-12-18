@@ -23,12 +23,12 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Wiadomości i wpływ | P1 | 1/1/1/½/0 | 50% | 70% | Start/Wpływ odczytują archiwum w kontekście widocznych pozycji; test ekspozycji 39,68%. Samo zasilanie i kwalifikacja AI nadal do odbioru. |
 | Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Potrzebne niezależne dane. |
 | Clarity AI | P0 | 1/1/1/1/0 | 70% | 80% | 126 przypadków regresyjnych, integracja czatu i zmiany portfela. Realna jakość, VRAM, RTX 3070 otwarte. |
-| Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; widok Integracje. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
+| Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; widok Integracje; zachowanie kolejności wersji i równoległych rewizji sprawdzone na SQLite i PostgreSQL. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
 | Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, testy delivery; brak pełnego połączenia aktualnego UI i odbioru iOS. |
 | Trwałość, kopie, migracje | P0 | 1/1/1/1/0 | 70% | 80% | SQLite, kopia przeglądarki end-to-end, PostgreSQL backup/restore w CI 7291822. Test retencji poprawiony po błędzie Windows. |
 | Diagnostyka i limity API | P1 | 1/1/1/½/0 | 70% | 70% | test_usage, test_live_doctor, status i wersja. Rzeczywiste limity, metryki GPU i dostawcy niepotwierdzeni. |
 | Windows i uruchomienie | P0 | 1/1/1/½/0 | 60% | 70% | Skrypt uruchomienia, pełny CI Windows Python i frontend PASS dla d3bd808. Dodano natywny check .ps1 w CI (PENDING); rzeczywisty serwer/Ollama pozostają do odbioru na urządzeniu właściciela. |
-| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Linux/Compose i Windows PASS dla d3bd808 i 927a005. Nowy test launcher i najnowszy build czekają na CI. |
+| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Linux/Compose i Windows PASS dla d3bd808 i 927a005. deb471d: Linux PASS, Windows wykazał kolizję rewizji. Poprawka, nowy test launcher i najnowszy build czekają na CI. |
 
 ## Ocena wydania
 

@@ -223,10 +223,17 @@ def test_market_model_and_overlap():
     assert abnormal_returns(y, x, entries[:4])["status"] == "insufficient_evidence"
 
 
-def test_verified_findings_revisions_and_overlap(client):
+def test_verified_findings_revisions_and_overlap(client, monkeypatch):
     import findings
 
-    start = datetime.now(UTC) - timedelta(days=80)
+    # Exercise multiple writes within one wall-clock tick deterministically.
+    tick = datetime(2026,1,1,tzinfo=UTC)
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return tick
+    monkeypatch.setattr(findings,"datetime",Frozen)
+    start = tick - timedelta(days=80)
     rows = []
     for i in range(12):
         t = start + timedelta(days=3 * i)
@@ -254,7 +261,7 @@ def test_verified_findings_revisions_and_overlap(client):
     rows.append(rows[0].model_copy(update={"event_id": "overlap"}))
     assert findings.compile_rows(rows) == 1
     assert findings.compile_rows(rows) == 0
-    before = datetime.now(UTC)
+    before = tick
     hit = findings.retrieve(before, ["AAA"], "rates", "high", 0.7, "fixture")[0]
     assert (
         hit["sample"] == 12
@@ -264,8 +271,26 @@ def test_verified_findings_revisions_and_overlap(client):
     assert not findings.retrieve(start)
     assert not findings.retrieve(before, quality=0.9)
     assert findings.compile_rows(rows[:4]) == 1
-    assert not findings.retrieve(datetime.now(UTC))
+    assert not findings.retrieve(tick+timedelta(microseconds=1))
     assert findings.retrieve(before)[0] == hit
+    assert len(findings.store.records(findings.ARCHIVE)) == 2
+    # Backward wall-clock adjustment must not destroy earlier revisions.
+    tick -= timedelta(seconds=1)
+    assert findings.compile_rows(rows) == 1
+    assert findings.retrieve(before)[0] == hit
+    assert not findings.retrieve(before+timedelta(microseconds=1))
+    assert findings.retrieve(before+timedelta(microseconds=2))[0]["sample"] == 12
+    assert len(findings.store.records(findings.ARCHIVE)) == 3
+    from concurrent.futures import ThreadPoolExecutor
+    changed = [[r.model_copy(update={"asset_return":ret}) for r in rows] for ret in (.04,.05)]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(findings.compile_rows,changed)) == [1,1]
+    revisions=findings.store.records(findings.ARCHIVE)
+    assert len(revisions)==5
+    assert len({r["available"] for r in revisions})==5
+    assert findings.retrieve(before)[0]==hit
+    assert findings.retrieve(before+timedelta(microseconds=4))[0]["median"] in (pytest.approx(.03),pytest.approx(.04))
+
 
 
 def test_schedule_survives_pause_and_preserves_budget(client, monkeypatch):

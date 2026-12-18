@@ -19,7 +19,6 @@ def compile_rows(rows):
     for row in rows:
         if row.verified and row.quality > 0:
             groups[(*row.group(), row.regime)].append(row)
-    stamp = datetime.now(UTC)
     updates = {}
     active = set()
     for key, sample in groups.items():
@@ -37,9 +36,6 @@ def compile_rows(rows):
         revision = digest([r.model_dump(mode="json") for r in unique.values()])
         group = digest(key)
         active.add(group)
-        latest = store.get_record("finding_heads", group)
-        if latest and latest["revision"] == revision:
-            continue
         item = dict(
             group=group,
             revision=revision,
@@ -50,7 +46,6 @@ def compile_rows(rows):
             horizon=horizon,
             regime=regime,
             method="nonoverlap_excess_v1",
-            available=stamp.isoformat(),
             end=last.isoformat(),
             start=min(r.entry for r in unique.values()).isoformat(),
             sample=len(values),
@@ -65,22 +60,27 @@ def compile_rows(rows):
             limits=["selection_bias", "not_causal", "not_forecast"],
         )
         updates[group] = item
-    with store.database() as sql:
-        for group, prior in sql(
+    # Commit each batch against the same locked set of revision heads.
+    # A clock tick can be shared by multiple revisions (notably on Windows),
+    # and wall clocks can move backwards. Never reuse an archive UID or
+    # permit a later revision to sort before an earlier one.
+    with store.database(serialized=True) as sql:
+        heads = {group:json.loads(prior) for group,prior in sql(
             "SELECT uid,payload FROM archive WHERE kind=?", ("finding_heads",)
-        ).fetchall():
-            row = json.loads(prior)
-            if (
-                group not in updates
-                and not row.get("withdrawn")
-                and group not in active
-            ):
-                updates[group] = dict(
-                    group=group,
-                    withdrawn=True,
-                    available=stamp.isoformat(),
-                    revision=None,
-                )
+        ).fetchall()}
+        updates = {group: row for group,row in updates.items()
+                   if heads.get(group,{}).get("revision") != row["revision"]}
+        for group, row in heads.items():
+            if group not in active and not row.get("withdrawn"):
+                updates[group] = dict(group=group, withdrawn=True, revision=None)
+        if not updates:
+            return 0
+        stamp = datetime.now(UTC)
+        if heads:
+            last = max(datetime.fromisoformat(row["available"]) for row in heads.values())
+            stamp = max(stamp, last + timedelta(microseconds=1))
+        for row in updates.values():
+            row["available"] = stamp.isoformat(timespec="microseconds")
         store.archive_in(sql, "finding_heads", updates)
         store.archive_in(
             sql, ARCHIVE, {k + ":" + r["available"]: r for k, r in updates.items()}
@@ -94,7 +94,7 @@ def retrieve(at, assets=None, category=None, regime=None, quality=0, q="", limit
         group = item["group"]
         if datetime.fromisoformat(item["available"]) > at:
             continue
-        if group not in latest or item["available"] > latest[group]["available"]:
+        if group not in latest or datetime.fromisoformat(item["available"]) > datetime.fromisoformat(latest[group]["available"]):
             latest[group] = item
     hits = []
     for row in latest.values():
