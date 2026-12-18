@@ -27,8 +27,8 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, testy delivery; brak pełnego połączenia aktualnego UI i odbioru iOS. |
 | Trwałość, kopie, migracje | P0 | 1/1/1/1/0 | 70% | 80% | SQLite, kopia przeglądarki end-to-end, PostgreSQL backup/restore w CI 7291822. Test retencji poprawiony po błędzie Windows. |
 | Diagnostyka i limity API | P1 | 1/1/1/½/0 | 70% | 70% | test_usage, test_live_doctor, status i wersja. Rzeczywiste limity, metryki GPU i dostawcy niepotwierdzeni. |
-| Windows i uruchomienie | P0 | 1/1/1/½/0 | 60% | 70% | Skrypt uruchomienia, pełny CI Windows Python i frontend PASS dla d3bd808. Dodano natywny check .ps1 w CI (PENDING); rzeczywisty serwer/Ollama pozostają do odbioru na urządzeniu właściciela. |
-| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Linux/Compose i Windows PASS dla d3bd808 i 927a005. deb471d: Linux PASS, Windows wykazał kolizję rewizji. Poprawka, nowy test launcher i najnowszy build czekają na CI. |
+| Windows i uruchomienie | P0 | 1/1/1/½/0 | 60% | 70% | Skrypt uruchomienia, pełny CI Windows Python i frontend PASS dla d3bd808. Natywny live.ps1 -Mode Check PASS dla a8bb885, local_status=ok. Rzeczywisty serwer/Ollama pozostają do odbioru na urządzeniu właściciela. |
+| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Linux/Compose i Windows PASS dla d3bd808 i 927a005. a8bb885: pełny Linux + Windows PASS, natywny launcher, Compose i PWA; przebieg 50301332202. Dwa wyścigi zegara Windows rozwiązane. |
 
 ## Ocena wydania
 

@@ -15,7 +15,7 @@ Poprzedni etap miał 279 testów Python, 24 Node, 126/126 kontrolowanych przypad
 - DONE: historyczny test tests/browser.py oczekiwał wycofanego UI. Plik tests/browser.py pozostaje bez zmian jako historyczny scenariusz; aktywna kontrola CI używa tests/release_browser.py i zachowanych tests/chat_browser.py. Aktualny scenariusz testuje 18 widoków, nawigację, profil, transakcję, kopię/odtworzenie, Research Lab, import, prywatne API, modelowy i rzeczywisty wynik ryzyka na fixture, wiadomości i czat. Osiem konfiguracji online oraz osiem po zatrzymaniu serwera także na najnowszym lokalnym buildzie. Zachowane testy backendu pokrywają operacje dawnej księgi, korekty, split, spin-off, push, benchmarki i inne kontrakty. Dawnej regresji wizualnej względem starej makiety nie przedstawiamy jako nowego wyniku. Dodano oddzielny krok backendu na Windows.
 - DONE: Linux CI dla 7291822 (50298047754) — testy backendu, audyt zależności, obie przeglądarki, Compose, kopia/odtworzenie PostgreSQL i pomiary. Windows wykazał 284 PASS i 1 FAIL: test retencji porównywał dwa kolejne odczyty zegara. Ustalono deterministyczną datę rewizji, zachowując produkcyjną blokadę nieprzeszłych dat. Windows dla d3bd808 (50299137194) PASS, pełny Python i frontend.
 - DONE: CI deb471d (50300509851) wykazał drugi wyścig zegara Windows w research_findings. Rewizje z identycznym znacznikiem mogły mieć ten sam UID archiwum i naruszyć odtwarzanie stanu historycznego. Aktualizacja głów i rewizji jest teraz serializowana w transakcji (SQLite BEGIN IMMEDIATE lub PostgreSQL advisory lock); daty kolejnych zmian są ściśle rosnące także przy cofnięciu zegara. Test identycznych znaczników, cofnięcia zegara, dwóch równoległych zapisów i odczytu stanu punktowego PASS na SQLite i świeżej lokalnej instancji PostgreSQL. Nie odtwarzano ewentualnych starych danych użytkownika.
-- DONE: live_doctor sprawdza główny dokument app.js bez autoryzacji oraz odrzuca przekierowanie lub stronę logowania zamiast aplikacji. Lokalny smoke rzeczywistego FastAPI PASS (SQLite i zabezpieczone API). Dodano do Windows CI natywne .ps1 -Mode Check z blokadą wersji zależności, bez probe i bez modelu. Wynik tej nowej próby jeszcze PENDING.
+- DONE: live_doctor sprawdza główny dokument app.js bez autoryzacji oraz odrzuca przekierowanie lub stronę logowania zamiast aplikacji. Lokalny smoke rzeczywistego FastAPI PASS (SQLite i zabezpieczone API). Dodano do Windows CI natywne .ps1 -Mode Check z blokadą wersji zależności, bez probe i bez modelu. Natywny Windows .ps1 -Mode Check PASS dla a8bb885, raport local_status=ok, port_available=true. Dostawcy i modele nie były odpytywane.
 - DONE: skrypt uruchomienia i podstawowa dokumentacja wskazują aktualny adres bez logowania. Nie przywrócono starego UI i nie zmieniono boundary.py.
 
 ## P1 / integracja analityczna
@@ -57,13 +57,13 @@ Poprzedni etap miał 279 testów Python, 24 Node, 126/126 kontrolowanych przypad
 | CI d3bd808 | Linux i Windows PASS przebieg 50299137194 |
 | CI 927a005 | Linux i Windows PASS przebieg 50299608482 |
 | CI deb471d | Linux/Compose PASS, Windows 297/298 FAIL (wyścig wersjonowania; poprawka lokalna PASS), nowy launcher nie osiągnięty |
-| CI najnowszego commitu | PENDING potwierdzenie po wysłaniu zmian |
+| CI a8bb885 (ostatni commit kodu) | PASS Linux, Windows (w tym natywny launcher), Compose, PWA, audyt, kopia/odtworzenie i pomiary. [Przebieg 50301332202](https://github.com/michelducal-beep/clarity/actions/runs/50301332202) |
 | Ollama, rzeczywiste API, iOS i RTX 3070 | BLOCKED brak urządzenia/modelu/konfiguracji w środowisku roboczym |
 | Walidacja finansowa na niezależnych danych | NOT TESTED |
 
 Podczas prac testy wykazały błąd wyodrębnienia zmiennej positions i współdzielenie limitu HTTP przez niezależne testy; usunięto te przyczyny. Limit aplikacji pozostaje bez zmian. WebKit zgłaszał błąd wewnętrzny przy sztucznym set_offline; końcowe próby odłączają rzeczywisty serwer, aby sprawdzić cache service workera.
 
-**RELEASE_READY = nie.** Przyczyną są otwarte ścieżki integracyjne oraz brak pełnego odbioru realnej infrastruktury i niezależnej jakości finansowej. Odbiór kontrolowany nie zastępuje testu na urządzeniu właściciela. Wznowienie od najnowszego commitu develop i CI dla tego SHA, według macierzy. Gdy zabraknie dostępu do realnego środowiska, nie zmieniać statusów BLOCKED na PASS.
+**RELEASE_READY = nie.** Przyczyną są otwarte ścieżki integracyjne oraz brak pełnego odbioru realnej infrastruktury i niezależnej jakości finansowej. Odbiór kontrolowany nie zastępuje testu na urządzeniu właściciela. Wznowienie od najnowszego commitu develop i ostatniego zielonego CI dla kodu a8bb885, według macierzy. Końcowy commit wyłącznie dokumentacyjny zapisuje ten wynik bez ponowienia identycznej regresji. Gdy zabraknie dostępu do realnego środowiska, nie zmieniać statusów BLOCKED na PASS.
 
 ## Powtórzenie
 
