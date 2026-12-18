@@ -72,6 +72,9 @@ async def smoke(app, probe):
             raise RuntimeError("authentication")
         if (await client.get("/version.json")).status_code != 200:
             raise RuntimeError("frontend")
+        index = await client.get("/")
+        if index.status_code != 200 or "app.js" not in index.text:
+            raise RuntimeError("frontend_entry")
         client.headers["Authorization"] = "Bearer " + os.environ["CLARITY_TOKEN"]
         response = await client.get("/status")
         if response.status_code != 200 or response.json().get("storage") not in (

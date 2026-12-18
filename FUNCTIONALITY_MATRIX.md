@@ -13,10 +13,11 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Księga serwerowa | P1 | 1/1/1/0/0 | 60% | 60% | test_live_book, test_live; dawne ekrany Live wycofane. Integracja API zachowana. |
 | Notowania i wycena USD | P0 | 1/1/1/1/0 | 70% | 80% | Realny adapter i cache z kontrolowanym transportem, poprawne $31 500. Komplet cen dostawców otwarty. |
 | Historia instrumentu | P1 | 1/1/1/½/0 | 60% | 70% | Skorygowane ceny do zwrotów, surowe close do wykresu. Historia całego portfela nie jest połączona w DemoApp. |
-| Ryzyko, korelacje i koncentracja | P1 | 1/1/1/½/0 | 60% | 70% | dashboard-risk w istniejącym porównaniu Ledoit–Wolf, osobne demo. Główne karty i mapa nadal modelowe. |
+| Struktura i koncentracja kapitału | P1 | 1/1/1/1/0 | 60% | 80% | Bieżące pełne ceny USD, udziały i HHI z wszystkich widocznych jednostek, brak syntetycznych podstawień. |
+| Ryzyko i korelacje | P1 | 1/1/1/½/0 | 60% | 70% | dashboard-risk w istniejącym porównaniu Ledoit–Wolf, osobne demo. Rozwinięte porównanie i stres cenowy mają wynik historyczny dostawców; główne karty i mapa nadal modelowe. |
 | Dywersyfikacja i ETF | P1 | 1/1/1/½/0 | 70% | 70% | test_knowledge, test_live_features, lookthrough. Historyczny import SPY, nie nowy odbiór źródeł. |
 | Symulator i optymalizacja | P1 | 1/1/1/½/0 | 70% | 70% | API symulacji i minimum wariancji, wynik przed/po, docelowe wagi, jawne finansowanie także w czacie. Gotówka USD, koszty i ograniczenia optymalizacji nadal otwarte. |
-| Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap aktualnych wobec równych wag na historii dostawców, 500 ścieżek, P10/P50/P90. Główne karty stresu i zaawansowane scenariusze nadal modelowe. Walidacja niezależna otwarta. |
+| Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap aktualnych wobec równych wag na historii dostawców, 500 ścieżek, P10/P50/P90. Odczyt historycznego stresu dostawców w UI. Mapa stresu i zaawansowane scenariusze nadal modelowe. Walidacja niezależna otwarta. |
 | Makro i benchmarki | P1 | 1/1/1/½/0 | 70% | 70% | test_live_features, porównanie SPY, regimes. Brak odbioru świeżych źródeł. |
 | Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% | 70% | SEC, profile, aliasy, test jawnego identyfikatora. Faktyczne pokrycie dostawców otwarte. |
 | Wiadomości i wpływ | P1 | 1/1/1/½/0 | 50% | 70% | Start/Wpływ odczytują archiwum w kontekście widocznych pozycji; test ekspozycji 39,68%. Samo zasilanie i kwalifikacja AI nadal do odbioru. |
@@ -26,8 +27,8 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, testy delivery; brak pełnego połączenia aktualnego UI i odbioru iOS. |
 | Trwałość, kopie, migracje | P0 | 1/1/1/1/0 | 70% | 80% | SQLite, kopia przeglądarki end-to-end, PostgreSQL backup/restore w CI 7291822. Test retencji poprawiony po błędzie Windows. |
 | Diagnostyka i limity API | P1 | 1/1/1/½/0 | 70% | 70% | test_usage, test_live_doctor, status i wersja. Rzeczywiste limity, metryki GPU i dostawcy niepotwierdzeni. |
-| Windows i uruchomienie | P0 | 1/1/1/½/0 | 60% | 70% | Skrypt uruchomienia, pełny CI Windows Python i frontend PASS dla d3bd808. Natywny odbiór .ps1/Ollama pozostaje otwarty. |
-| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Linux/Compose PASS dla 7291822. Windows ujawnił test retencji; poprawka i pełny CI Windows PASS dla d3bd808. |
+| Windows i uruchomienie | P0 | 1/1/1/½/0 | 60% | 70% | Skrypt uruchomienia, pełny CI Windows Python i frontend PASS dla d3bd808. Dodano natywny check .ps1 w CI (PENDING); rzeczywisty serwer/Ollama pozostają do odbioru na urządzeniu właściciela. |
+| CI / regresja i offline | P0 | 1/1/1/1/0 | 60% | 80% | Aktualny scenariusz PWA plus osobny test czatu. Linux/Compose i Windows PASS dla d3bd808 i 927a005. Nowy test launcher i najnowszy build czekają na CI. |
 
 ## Ocena wydania
 

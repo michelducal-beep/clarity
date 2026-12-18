@@ -84,4 +84,14 @@ jobs:
       - run: python -m pip install -r backend/requirements-test.txt -c backend/linux-py312.lock
       - run: python -m pytest -q
         working-directory: backend
+      - name: Native Windows launcher check (no provider probes)
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $env:PIP_CONSTRAINT = (Resolve-Path "backend/linux-py312.lock").Path
+          .\live.ps1 -Mode Check
+          $report = Get-Content ".venv/live-diagnostic.json" -Raw | ConvertFrom-Json
+          if ($report.local_status -ne "ok" -or $report.frontend -ne "built") {
+            throw "Local launcher diagnostics failed."
+          }
 

@@ -64,6 +64,28 @@ export function xirr(flows) {
   return Math.expm1((lo + hi) / 2);
 }
 
+// Only mark instrument weights as current when every held instrument has
+// a verified USD quote. A stale/demo price may explain a labeled valuation
+// but must not drive live concentration or attribution.
+export function marketValuation(held, quotes) {
+  const values = held.map(x => {
+    const quote = quotes[x.id];
+    const v = x.quantity * quote?.price_usd;
+    return quote && ["success","stale","demo"].includes(quote.status) &&
+      Number.isFinite(quote.price_usd) && quote.price_usd > 0 &&
+      Number.isFinite(v) && v > 0 ? v : null;
+  });
+  const sumValue = values.every(v => v !== null) ? values.reduce((a,b)=>a+b,0) : null;
+  const value = Number.isFinite(sumValue) ? sumValue : null;
+  const stale = held.some(x => quotes[x.id]?.status === "stale");
+  const demo = held.some(x => quotes[x.id]?.status === "demo");
+  const weights = value && held.every(x=>quotes[x.id]?.status==="success")
+    ? Object.fromEntries(held.map((x,i)=>[x.id,values[i]/value]))
+    : {};
+  const capitalHhi = Object.keys(weights).length ? sum(Object.values(weights).map(w=>w*w)) : null;
+  return {value,complete:value!==null,stale,demo,weights,capitalHhi};
+}
+
 export function portfolio(trades, now = Date.now()) {
   check(
     Array.isArray(trades) && trades.length <= 10000,

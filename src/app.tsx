@@ -36,7 +36,7 @@ import {
   sum,
   market,
 } from "./risk.js";
-import { read, portfolio, selectedKey, bookKey, pln } from "./portfolio.js";
+import { read, portfolio, marketValuation, selectedKey, bookKey, pln } from "./portfolio.js";
 import { api, authenticate } from "./services.js";
 import "./styles.css";
 import {
@@ -424,17 +424,15 @@ function useMarketValuation(p: Position) {
     return () => {active=false;clearTimeout(timer);};
   }, [ids]);
   const held = p.instruments.map((asset,i)=>({id:asset.id,quantity:p.units[i]})).filter(x=>x.quantity>0);
-  const complete = held.every(x=>Number.isFinite(quotes[x.id]?.price_usd) && (quotes[x.id]?.price_usd ?? 0)>0);
-  const value = complete ? held.reduce((total,x)=>total+x.quantity*(quotes[x.id].price_usd ?? 0),0) : null;
-  const stale = held.some(x=>quotes[x.id]?.status==="stale");
-  const demo = held.some(x=>quotes[x.id]?.status==="demo");
+  const {value,complete,stale,demo,weights,capitalHhi}=marketValuation(held,quotes);
   const formatted = value===null ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
-  return {held, complete, stale, demo, formatted, quotes};
+  return {held, complete, stale, demo, formatted, quotes, weights, capitalHhi};
 }
 function Home({ p }: { p: Position }) {
   const [hide, toggle] = useState(false);
-  const { r, div } = model(p);
-  const {held, complete, stale, demo, formatted, quotes} = useMarketValuation(p);
+  const { r } = model(p);
+  const {held, complete, stale, demo, formatted, quotes,capitalHhi} = useMarketValuation(p);
+  const div = capitalHhi===null ? null : Math.round(100*(1-capitalHhi));
   const score = diversity(p.w).score;
   const [low, mid, high] = scenarios(r.daily, 63);
   const rangePosition = high > low ? Math.max(0, Math.min(100, (mid-low)/(high-low)*100)) : 50;
@@ -483,8 +481,8 @@ function Home({ p }: { p: Position }) {
       <div className="three clarityHomeMetrics">
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Rozproszenie</span>
-          <strong>{div}<small> /100</small></strong><div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div))} 100`}/></svg></div>
-          <small>1 − HHI · demo</small>
+          <strong>{div??"—"}<small> /100</small></strong><div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div??0))} 100`}/></svg></div>
+          <small>{div===null?"Brak danych USD":"1 − HHI · USD"}</small>
         </button>
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Dywersyfikacja</span><strong>{score ?? "—"}<small className="metricUnit"> /100</small></strong>
@@ -544,14 +542,9 @@ function Overview({
   p: Position;
   analysis?: boolean;
 }) {
-  const { r, weights } = model(p);
-  const {formatted,complete,stale,demo,held} = useMarketValuation(p);
-  const data = diversity(p.w),
-    sector = data.breakdown[0];
-  const sectors = {
-    ...sector.groups,
-    ...(sector.coverage < 0.999 ? { unknown: 1 - sector.coverage } : {}),
-  };
+  const {formatted,complete,stale,demo,held,weights,capitalHhi} = useMarketValuation(p);
+  const data = diversity(p.w);
+  const largest = Object.keys(weights).length ? Math.max(...Object.values(weights)) : null;
   return (
     <div className="focus">
       <div className="tabs">
@@ -581,11 +574,9 @@ function Overview({
             {data.score === null ? "—" : <Dial value={data.score} />}
             <span>
               <span className="facts">
-                <span>Efektywne pozycje · {r.effective.toFixed(2)}</span>
-                <span>
-                  Największa waga · {Math.round(Math.max(...p.w) * 100)}%
-                </span>
-                <span>Pokrycie · {pct(data.coverage)}</span>
+                <span>Efektywne pozycje · {capitalHhi? (1/capitalHhi).toFixed(2):"—"}</span>
+                <span>Największa waga · {largest===null?"—":pct(largest)}</span>
+                <span>Scoring demo · pokrycie {pct(data.coverage)}</span>
               </span>
             </span>
           </div>
@@ -597,10 +588,10 @@ function Overview({
             <strong>{formatted}</strong>
             <small>{!held.length ? "Brak pozycji" : !complete ? "Brak pełnych notowań" : demo ? "Wycena przykładowa · USD" : stale ? "Ostatnie dostępne notowania" : "Notowania dostawców · USD"}</small>
           </div>
-          <small>Historia i struktura modelowa nie są jeszcze zweryfikowane.</small>
+          <small>Struktura na podstawie aktualnych notowań USD, bez gotówki i rozwinięcia składu ETF.</small>
         </>
       )}
-      <Donut weights={weights} sectors={sectors} />
+      <Donut weights={weights}/>
       {analysis ? (
         <>
           <Bars weights={weights} />
@@ -628,13 +619,17 @@ function Overview({
           <Shortcut
             icon={2}
             title="Koncentracja pozycji"
-            note={"Największa waga · " + pct(Math.max(...p.w))}
+            note={"Największa waga · " + (largest===null?"—":pct(largest))}
             open={() => go("breakdown")}
           />
         </>
       )}
     </div>
   );
+}
+function LiveStructure({p}:{p:Position}) {
+  const {weights}=useMarketValuation(p);
+  return <Donut weights={weights}/>;
 }
 let pendingAsset = 0;
 window.addEventListener("pickasset", (e) => {
@@ -1635,7 +1630,7 @@ function DemoApp() {
       "Dywersyfikacja",
       <>
         <Mix w={p.w} />
-        <Donut weights={model(p).weights} />
+        <LiveStructure p={p}/>
         <Analyze p={p} />
       </>,
     ],
@@ -1655,7 +1650,7 @@ function DemoApp() {
         <Analyze p={p} />
       </>,
     ],
-    stress: ["Stres cenowy", <Stress w={p.w} />],
+    stress: ["Stres cenowy", <Stress w={p.w} positions={visiblePositions(p)} />],
     research: ["Badania", <Research />],
     sim: [
       "Symulator",

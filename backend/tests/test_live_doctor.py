@@ -55,6 +55,11 @@ def test_api_sanitized_offline_smoke(monkeypatch, tmp_path):
     def version():
         return Response("ok")
 
+    @app.get("/")
+    def index():
+        return Response('<script src="/app.js"></script>', media_type="text/html")
+
+
     from fastapi import Request
 
     @app.get("/status")
@@ -95,3 +100,28 @@ def test_no_traceback_in_report(monkeypatch, tmp_path, capsys):
     data = (tmp_path / ".venv/live-diagnostic.json").read_text()
     assert "nonpublic" not in data + capsys.readouterr().out
     assert json.loads(data)["failed_stage"] == "frontend"
+
+
+@pytest.mark.parametrize("code,page", [(307,""),(200,"Zaloguj się do Clarity")])
+def test_local_diagnostic_rejects_missing_app_entry(code,page):
+    from fastapi import FastAPI, Response
+    app=FastAPI()
+
+    @app.get("/health")
+    def health():
+        return {"status":"ok"}
+
+    @app.get("/status")
+    def status():
+        return Response(status_code=401)
+
+    @app.get("/version.json")
+    def version():
+        return Response("ok")
+
+    @app.get("/")
+    def index():
+        return Response(page,status_code=code)
+
+    with pytest.raises(RuntimeError,match="frontend_entry"):
+        asyncio.run(live_doctor.smoke(app,False))

@@ -47,7 +47,7 @@ export function Mix({w}:{w:number[]}){
  const d=diversity(w), r=stats(w)
  let offset=0
  return <button className="mix" onClick={()=>location.hash="analysis"}>
- <span className="row"><b>Dywersyfikacja</b><span>Analiza →</span></span>
+ <span className="row"><b>Dywersyfikacja · demo</b><span>Analiza →</span></span>
  <span className="mixbody">
  <svg viewBox="0 0 120 120" aria-label="Alokacja i wynik dywersyfikacji">
  {w.map((v,i)=>{const start=offset;offset+=v*100;return v>0&&<circle key={i} transform="rotate(-90 60 60)" cx="60" cy="60" r="52" pathLength="100" stroke={colors[i]} strokeWidth="10" strokeDasharray={Math.max(.05,v*100-1)+" 100"} strokeDashoffset={-start} fill="none"/>})}

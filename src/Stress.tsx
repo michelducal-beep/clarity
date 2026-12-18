@@ -1,6 +1,7 @@
 import {useMemo,useState} from "react";
 import {catalog,market} from "./risk.js";
 import {pressure} from "./stress-utils.js";
+import {api} from "./services.js";
 import "./stress.css";
 
 type Props={w:number[]};
@@ -35,7 +36,26 @@ export function Pulse({w}:Props){
     <Trace rows={data.slice(-42)}/><span aria-hidden="true">›</span>
   </button>
 }
-export function Stress({w}:Props){
+function ProviderStress({positions}:{positions:Record<string,number>}){
+  const [busy,setBusy]=useState(false),[result,setResult]=useState("");
+  async function check(){
+    setBusy(true);setResult("");
+    try{
+      const data=await api("live/dashboard-risk",{visible_positions:positions});
+      const score=data.metrics?.stress_score;
+      if(data.status!=="success"||typeof score!=="number"||!Number.isFinite(score)){
+        setResult("Brak aktualnej, wystarczająco długiej historii do wyznaczenia stresu.");
+      }else{
+        const sources=Array.from(new Set(Object.values(data.sources??{}).map(v=>(v as {source?:string}).source).filter(Boolean))).join(", ");
+        setResult("Stres cenowy na danych dostawców: "+score.toFixed(1)+"/100 · "+data.observations+" obserwacji · "+data.as_of+" · "+sources+
+          ". Ranga 21-sesyjnego ryzyka spadków względem maksymalnie 252 wcześniejszych okien (co najmniej 60, remisy z wagą ½). Bieżące stałe wagi USD. Nie oznacza prawdopodobieństwa spadku ani emocji inwestorów.");
+      }
+    }catch{setResult("Brak połączenia z API rzeczywistych danych.")}
+    finally{setBusy(false)}
+  }
+  return <section><button className="full" disabled={busy} onClick={check}>{busy?"Pobieranie danych…":"Sprawdź stres na danych dostawców"}</button>{result&&<p role="status">{result}</p>}</section>;
+}
+export function Stress({w,positions}:Props&{positions:Record<string,number>}){
   const own=useMemo(()=>basket(w),[w]);
   const sets=[{name:"Portfel",data:own},...assets];
   const [idx,select]=useState(0);
@@ -70,6 +90,7 @@ export function Stress({w}:Props){
         return <i key={j} style={{opacity:.2+.008*value,background:tint(value)}}/>
       })}</span><b>{Math.round(data.at(-1)!.rank)}%</b>
     </button>)}
+    <ProviderStress key={JSON.stringify(positions)} positions={positions}/>
     <h2>Sentyment inwestorów</h2>
     <p>Brak pomiaru strachu i euforii. Same ceny nie pozwalają ustalić nastroju ani powiązać go z konkretnym wydarzeniem.</p>
     <button className="full" onClick={()=>location.hash="impact"}>Przejdź do wydarzeń →</button>

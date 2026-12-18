@@ -64,3 +64,23 @@ test("external trades, FX marks, sales and CSV stay separate from the demo model
     assert.throws(()=>portfolio([buy,{...mark,...change}]));
   assert.throws(()=>portfolio([mark]));
 });
+
+
+test("current USD composition uses every held instrument and never substitutes demo or stale values",()=>{
+  const {marketValuation}=require("../src/portfolio.js");
+  const held=[{id:"NVDA",quantity:2},{id:"SEC:OTHER",quantity:1}];
+  const quotes={NVDA:{price_usd:100,status:"success"},"SEC:OTHER":{price_usd:50,status:"success"}};
+  const r=marketValuation(held,quotes);
+  assert.equal(r.value,250);
+  assert.deepEqual(r.weights,{NVDA:.8,"SEC:OTHER":.2});
+  assert.ok(Math.abs(r.capitalHhi-.68)<1e-10);
+  for(const status of ["stale","demo","missing","invalid"]){
+    const degraded=marketValuation(held,{...quotes,"SEC:OTHER":{price_usd:50,status}});
+    assert.deepEqual(degraded.weights,{});
+    assert.equal(degraded.capitalHhi,null);
+    assert.equal(degraded.value,["stale","demo"].includes(status)?250:null);
+  }
+  assert.equal(marketValuation([],{}).value,0);
+  assert.equal(marketValuation(held,{NVDA:quotes.NVDA}).value,null);
+  assert.equal(marketValuation([{id:"NVDA",quantity:1e300}],{NVDA:{price_usd:1e300,status:"success"}}).value,null);
+});

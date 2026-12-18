@@ -109,6 +109,13 @@ def check(page, width, engine):
     assert not page.get_by_text("Zaloguj się do Clarity").count()
     page.wait_for_function("location.hash === '#home'")
     has(page, "$31,500.00")  # 100*125 + 40*250 + .1*90000
+    expect(page.locator(".clarityHomeMetrics>button").first).to_contain_text("66") # 100*(1-HHI)
+    expect(page.locator(".clarityHomeMetrics>button").first).to_contain_text("HHI · USD")
+    route(page,"portfolio")
+    expect(page.locator(".structure")).to_contain_text("39.7%")
+    expect(page.locator(".structure")).to_contain_text("31.7%")
+    expect(page.locator(".structure")).to_contain_text("28.6%")
+    route(page,"home")
     has(page, "NVDA earnings update")
     page.get_by_text("NVDA earnings update", exact=True).first.click()
     page.locator('[data-page="impact"]').wait_for()
@@ -170,6 +177,12 @@ def check(page, width, engine):
         assert result["status"]=="success", result
         assert result["initial_usd"]==31500 and result["paths"]==500
         has(page,"Porównanie historycznych ścieżek")
+        route(page,"stress")
+        with page.expect_response(lambda r:r.url.endswith("/live/dashboard-risk"),timeout=20000) as response:
+            click(page,"Sprawdź stres na danych dostawców")
+        result=response.value.json()
+        assert result["status"]=="success" and 0<=result["metrics"]["stress_score"]<=100
+        has(page,"Stres cenowy na danych dostawców")
         route(page,"ai")
     def switch_to_empty_book():
         route(page,"positions")
