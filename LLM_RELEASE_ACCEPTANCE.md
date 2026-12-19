@@ -8,7 +8,7 @@
 | 50 actual analyses | BLOCKED_EXTERNAL | 0/50; local Qwen configuration missing |
 | 100 extended analyses | BLOCKED_EXTERNAL | 0/100 |
 | Independent ≥90/100 | BLOCKED_EXTERNAL | no outputs/reviewer |
-| Zero critical errors | PARTIAL | concrete four reproductions fixed; 62 new regression cases; narrative semantics not formally validated |
+| Zero critical errors | PARTIAL | concrete four reproductions fixed; 63 new regression cases; narrative semantics not formally validated |
 | Completeness ≥95% | BLOCKED_EXTERNAL | no actual denominator |
 | Unjustified fallback <3% | BLOCKED_EXTERNAL | no actual denominator |
 | Truncation <2% | BLOCKED_EXTERNAL | no actual synthesis |
@@ -36,3 +36,5 @@ Identity, source consistency, annual periods, units, missing data, mechanisms, p
 Controlled replay median 7.74 ms, peak process RSS 152137728 bytes; retrieval latency in LLM_BENCHMARK_EVIDENCE.json. These are Python fixture measurements, NOT Qwen latency. Actual median/p95, time-to-first-token, TPS, VRAM/RAM, timeouts/OOM/fallback/truncation remain BLOCKED_EXTERNAL. No provider or paid call made; no private data exported. Source check: OLLAMA_MODEL unset, loopback :11434 ConnectError, nvidia-smi absent, provider credentials absent. Existing non-streaming transport cannot measure TTFT accurately. No model or frontend change. No training.
 
 **2/29 (6.9%) VERIFIED;** §89 metrics separately NOT_TESTED/BLOCKED_EXTERNAL. This is coverage of the specific V5 acceptance gates, NOT project readiness percentage. V1–V4 denominators unchanged. There are open P0/P1 (including retrieval misses, full semantic claim analysis, empirical data, independent review, real generation).
+
+Windows CI initial failure: two tests rejected CRLF checkout of unchanged frozen corpus; fixed canonical newline verification, final CI required.

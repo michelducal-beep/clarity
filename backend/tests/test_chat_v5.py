@@ -192,3 +192,12 @@ def test_real_model_acceptance_reserve_counts_completed_synthesis_only(monkeypat
     assert result["attempted"]==51 and result["evaluated"]==50
     assert len({c["question"] for c in result["cases"]})==51
     assert result["status"]=="requires_independent_review"
+
+
+def test_frozen_hash_portable_crlf_not_label_changes():
+    from pathlib import Path
+    from chat_rag_benchmark import verified_corpus
+    raw=(Path(__file__).parents[1]/"chat_rag_cases.json").read_bytes().replace(b"\r\n",b"\n")
+    assert verified_corpus(raw)==verified_corpus(raw.replace(b"\n",b"\r\n"))
+    with pytest.raises(ValueError,match="Frozen retrieval labels changed"):
+        verified_corpus(raw.replace(b'"micro"',b'"other"',1))

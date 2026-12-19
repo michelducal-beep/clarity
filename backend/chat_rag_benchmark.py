@@ -10,11 +10,17 @@ import chat_library
 FROZEN_SHA256="8f30f2c4aea1eaeb53f52f2377fa23103adca98aff63c754979ec0c190a53665"
 
 
-def evaluate():
-    raw=Path(__file__).with_name("chat_rag_cases.json").read_bytes()
-    if hashlib.sha256(raw).hexdigest()!=FROZEN_SHA256:
+def verified_corpus(raw):
+    # Git on Windows can materialize identical UTF-8 content with CRLF.
+    # Canonicalize ONLY line endings; content and annotations are still frozen.
+    canonical=raw.replace(b"\r\n",b"\n")
+    if hashlib.sha256(canonical).hexdigest()!=FROZEN_SHA256:
         raise ValueError("Frozen retrieval labels changed")
-    corpus=json.loads(raw)
+    return json.loads(canonical)
+
+
+def evaluate():
+    corpus=verified_corpus(Path(__file__).with_name("chat_rag_cases.json").read_bytes())
     cases=[(q,d,"development" if i<5 else "holdout")
            for d,queries in corpus["domains"].items() for i,q in enumerate(queries)]
     if len(cases)+len(corpus["negatives"])!=200 or len({q for q,_,_ in cases})!=len(cases):

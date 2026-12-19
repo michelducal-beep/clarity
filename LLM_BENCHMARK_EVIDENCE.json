@@ -7,7 +7,7 @@
   },
   "results": {
     "python": {
-      "passed": 674,
+      "passed": 675,
       "failed": 0
     },
     "node": {
@@ -1396,6 +1396,14 @@
       "target_completed_syntheses": 50,
       "max_unique_attempts": 60,
       "deliberate_pre_synthesis_block_not_counted": true
+    },
+    "windows_first_ci": {
+      "run": 50530057761,
+      "job": 155914335645,
+      "status": "failure",
+      "failed_tests": 2,
+      "cause": "CRLF checkout changed raw-byte hash",
+      "fix": "canonicalize only CRLF to LF and verify identical frozen hash; test label tampering rejected"
     }
   },
   "acceptance_exit_code": 2
