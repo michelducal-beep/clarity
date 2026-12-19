@@ -179,3 +179,5 @@ Wznowienie z develop 7f5b4d41ec0f41d13f07bb5c7183ac39d204f4db, main c6f0c145 bez
 - V5 follow-up: actual model acceptance previously had exactly 50 cases including a deliberate pre-synthesis block; now 10 distinct reserves, max 60 attempts, stop after 50 actual completed synthesis receipts. Controlled mocked counting test 51 attempts/50 completions; mock test is not an actual generation. Real report still 0/50 with exit 2.
 
 - CI 50530057761 Windows failed exactly two V5 tests on CRLF checkout; diagnosed from job 155914335645. Fixed canonical LF hash (unchanged frozen corpus/labels), added CRLF and tamper regression. Final local 675/675, 25/25 Node unchanged, critical Ruff PASS; final Windows CI awaiting confirmation.
+
+- VERIFIED final code commit 154a12242134fda7e863cc710285067642dd6a70: CI 50530479739 completed success, both checks and windows jobs success (pytest, PWA/private API, Compose, measurements, Windows launcher). Main c6f0c145 unchanged. Following commit is documentation-only; no code changes. Real model and empirical release gates remain open.

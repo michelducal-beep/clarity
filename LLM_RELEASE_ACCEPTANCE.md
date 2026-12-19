@@ -38,3 +38,5 @@ Controlled replay median 7.74 ms, peak process RSS 152137728 bytes; retrieval la
 **2/29 (6.9%) VERIFIED;** §89 metrics separately NOT_TESTED/BLOCKED_EXTERNAL. This is coverage of the specific V5 acceptance gates, NOT project readiness percentage. V1–V4 denominators unchanged. There are open P0/P1 (including retrieval misses, full semantic claim analysis, empirical data, independent review, real generation).
 
 Windows CI initial failure: two tests rejected CRLF checkout of unchanged frozen corpus; fixed canonical newline verification, final CI required.
+
+Final code regression VERIFIED: commit 154a12242134fda7e863cc710285067642dd6a70, CI [50530479739](https://github.com/michelducal-beep/clarity/actions/runs/50530479739), Linux and Windows success. No code change in this confirmation. RELEASE_READY remains false.
