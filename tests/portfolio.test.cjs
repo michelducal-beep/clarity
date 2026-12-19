@@ -84,3 +84,35 @@ test("current USD composition uses every held instrument and never substitutes d
   assert.equal(marketValuation(held,{NVDA:quotes.NVDA}).value,null);
   assert.equal(marketValuation([{id:"NVDA",quantity:1e300}],{NVDA:{price_usd:1e300,status:"success"}}).value,null);
 });
+
+test("seeded example has no visible positions, including saved/edited demo and legacy",()=>{
+  const {loadBook,visiblePositions,demoSeed,modeKey,bookKey}=require("../src/portfolio.js");
+  const storage=new Map();
+  global.localStorage={getItem:k=>storage.get(k)??null};
+  const fresh=loadBook();
+  assert.equal(fresh.mode,"demo");
+  assert.deepEqual(visiblePositions(portfolio(fresh.trades,Date.now(),fresh.mode)),{});
+  storage.set(bookKey(""),JSON.stringify(demoSeed.slice(0,1)));
+  assert.equal(loadBook().mode,"demo");
+  storage.set(modeKey(""),"demo");
+  storage.set(bookKey(""),"[]");
+  assert.equal(loadBook().mode,"demo");
+  storage.set(bookKey("owned"),JSON.stringify([{...demoSeed[0],at:"2026-01-03T12:00:00.000Z"}]));
+  const owned=loadBook("owned");
+  assert.equal(owned.mode,"local");
+  assert.deepEqual(visiblePositions(portfolio(owned.trades,Date.now(),owned.mode)),{NVDA:100});
+  storage.clear();storage.set("clarity.demo.positions.v1",'[{"id":"GLD","quantity":1}]');
+  assert.equal(loadBook().mode,"demo");
+});
+
+test("historical NAV uses dated units, actual FX, cash and no forward-fill",()=>{
+  const {historicalLedgerNAV}=require("../src/portfolio.js");
+  const trade={id:"NVDA",kind:"trade",quantity:2,price:100,currency:"USD",fx:4,at:"2026-01-01T10:00:00.000Z"};
+  const sale={...trade,quantity:-1,price:120,fx:4.2,at:"2026-01-03T10:00:00.000Z"};
+  const marks={status:"success",series:{NVDA:{"2026-01-01":100,"2026-01-03":120}},fx:{"2026-01-01":4,"2026-01-02":4.1,"2026-01-03":4.2}};
+  const r=historicalLedgerNAV([trade,sale],marks,Date.parse("2026-01-04T00:00:00Z"));
+  assert.deepEqual(r.points.map(x=>[x.at,x.value,x.net]),[["2026-01-01",800,800],["2026-01-03",1008,800]]);
+  assert.deepEqual(r.missing.map(x=>x.at),["2026-01-02"]);
+  assert.equal(r.status,"partial");assert.equal(r.twr,null);
+  assert.equal(historicalLedgerNAV([{id:"NVDA",quantity:1}],marks).status,"insufficient_evidence");
+});

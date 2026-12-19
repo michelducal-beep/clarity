@@ -40,7 +40,7 @@ async def quote(asset):
 async def bars(source, symbol, start, end):
     from datetime import date, timedelta
     day = date.fromisoformat(end)
-    return {str(day-timedelta(days=i)): {"price":100+i%7+(i%11 if source=="CoinGecko" else 0)}
+    return {str(day-timedelta(days=i)): {"price":100+i%7+(i%11 if source=="CoinGecko" else 0),"close":100+i%7+(i%11 if source=="CoinGecko" else 0)}
             for i in range(120,0,-1)}
 
 
@@ -115,15 +115,49 @@ def has(page,text):
     expect(page.locator("body")).to_contain_text(text, timeout=10000)
 
 
+def wait_js(page, expression, seconds=15):
+    # Evaluate an actual function instead of Playwright's string-eval polling;
+    # strict CSP is preserved, including when service-worker takes control.
+    deadline=time.monotonic()+seconds
+    while time.monotonic()<deadline:
+        if page.evaluate(expression):
+            return
+        time.sleep(.1)
+    raise AssertionError("Browser state did not become ready: "+expression)
+
+
 def check(page, width, engine):
-    # Fresh browser / isolated storage. Existing approved seed data.
-    page.goto(base+"/#live")
+    # First launch: explicitly demo, with no manufactured holdings in analytics.
+    with page.expect_request(lambda r:r.url.endswith("/live/dashboard-news"),timeout=20000) as request:
+        page.goto(base+"/#live")
+    assert request.value.post_data_json["visible_positions"]=={}
+    has(page,"Portfel demonstracyjny")
+    # Controlled owned-book fixture. A different date distinguishes this
+    # integration test from historical automatically seeded demo rows.
+    page.evaluate("""() => localStorage.setItem('clarity.trades.v2',JSON.stringify([
+      {id:'NVDA',kind:'trade',quantity:100,price:130,currency:'USD',fx:4,at:'2026-01-03T12:00:00.000Z'},
+      {id:'AAPL',kind:'trade',quantity:40,price:222.5,currency:'USD',fx:4,at:'2026-01-03T12:00:00.000Z'},
+      {id:'BTC',kind:'trade',quantity:.1,price:95000,currency:'USD',fx:4,at:'2026-01-03T12:00:00.000Z'}
+    ]))""")
+    page.reload()
     page.locator('[data-page="home"]').wait_for()
     assert not page.get_by_text("Zaloguj się do Clarity").count()
-    page.wait_for_function("location.hash === '#home'")
+    wait_js(page,"() => location.hash === '#home'")
     has(page, "$31,500.00")  # 100*125 + 40*250 + .1*90000
     expect(page.locator(".clarityHomeMetrics>button").first).to_contain_text("66") # 100*(1-HHI)
     expect(page.locator(".clarityHomeMetrics>button").first).to_contain_text("HHI · USD")
+    if width==390:
+        page.get_by_text("Historia i okresy",exact=True).click()
+        with page.expect_response(lambda r:r.url.endswith("/live/dashboard-history-marks"),timeout=20000) as response:
+            click(page,"Oblicz historię wyceny")
+        assert set(response.value.request.post_data_json)=={"ids"}
+        assert response.value.json()["basis"]=="raw_historical_marks_not_account_nav"
+        has(page,"Pokrycie:")
+    route(page,"risk")
+    has(page,"Ryzyko · historia USD")
+    has(page,"Udział w ryzyku (Euler)")
+    route(page,"correlations")
+    has(page,"Korelacja Pearsona")
     route(page,"portfolio")
     expect(page.locator(".structure")).to_contain_text("39.7%")
     expect(page.locator(".structure")).to_contain_text("31.7%")
@@ -150,7 +184,7 @@ def check(page, width, engine):
     click(page,"Start")
     page.locator('[data-page="home"]').wait_for()
     has(page,"NVDA earnings update")
-    page.wait_for_function("navigator.serviceWorker.controller !== null")
+    wait_js(page,"() => navigator.serviceWorker.controller !== null")
     page.locator(".ticker").first.scroll_into_view_if_needed()
     page.locator(".ticker").first.click()
     expect(page.locator("dialog[open]")).to_be_visible(timeout=12000)
@@ -260,6 +294,7 @@ def check(page, width, engine):
         click(page,"Odtwórz ostatnią kopię")
         has(page,"$250.00")
         route(page,"metrics")
+        page.get_by_text("Modele demonstracyjne · dane syntetyczne",exact=True).click()
         click(page,"Porównaj z Ledoit–Wolf · API")
         has(page,"Spearman")
         has(page,"Ryzyko na danych dostawców")

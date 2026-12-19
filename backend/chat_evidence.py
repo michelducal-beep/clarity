@@ -140,7 +140,7 @@ def fundamental_trends(profile):
     """Compare only consecutive, available annual SEC disclosures with matched definitions.
     The returned changes are conditional accounting evidence, not a price forecast.
     """
-    if profile.get("status")!="success" or profile.get("method")!="us_gaap_annual_usd_v2":
+    if profile.get("status") not in ("success","partial") or profile.get("method")!="us_gaap_annual_usd_v2":
         return {}
     history=profile.get("history") or []
     if len(history)<2:
@@ -178,9 +178,42 @@ def fundamental_trends(profile):
     if changes.get("net_income",{}).get("direction")=="up" and changes.get("operating_cash_flow",{}).get("direction")=="down":
         if all(r["metrics"]["net_income"]["start"]==r["metrics"]["operating_cash_flow"]["start"] for r in (old,new)):
             signals.append("earnings_up_operating_cash_down")
+    for field in ("long_term_debt","current_debt","cash","current_assets","current_liabilities","shares_outstanding"):
+        a,b=(r.get("metrics",{}).get(field,{}) for r in (old,new))
+        unit="shares" if field=="shares_outstanding" else "USD"
+        if (a.get("unit")==b.get("unit")==unit and a.get("quality")==b.get("quality")=="reported"
+            and a.get("tag") and a["tag"]==b.get("tag") and not a.get("start") and not b.get("start")
+            and finite(a.get("value")) and finite(b.get("value")) and min(a["value"],b["value"])>=0):
+            changes[field]=dict(before=a["value"],after=b["value"],unit=unit,
+                                direction="up" if b["value"]>a["value"] else "down" if b["value"]<a["value"] else "flat")
+    details=[]
+    def signal(rule,fields,meaning,limit):
+        signals.append(rule)
+        details.append(dict(rule=rule,compared_metrics=fields,periods=[old["end"],new["end"]],
+                            observed_difference={k:changes[k] for k in fields},source=profile.get("source"),
+                            possible_interpretations=meaning,limitations=limit))
+    debt=changes.get("long_term_debt",{})
+    op=changes.get("operating_income",{})
+    if debt.get("direction")=="up" and op.get("direction") in ("down","flat"):
+        signal("noncurrent_debt_up_operating_income_not_up",["long_term_debt","operating_income"],
+               "Higher reported noncurrent debt without higher operating income",
+               "Financing mix, refinancing and acquisition effects may explain the change; no solvency verdict.")
+    shares=changes.get("shares_outstanding",{})
+    if shares.get("before",0)>0 and shares["after"]/shares["before"]-1>=.10:
+        signal("reported_shares_increase_ge_10pct",["shares_outstanding"],
+               "Reported share count increased at least ten percent",
+               "Stock splits, restructurings and issuance are not distinguished; does not establish shareholder dilution.")
+    if all(k in changes for k in ("current_assets","current_liabilities")):
+        a,b=changes["current_assets"],changes["current_liabilities"]
+        if min(b["before"],b["after"])>0:
+            before,after=a["before"]/b["before"],a["after"]/b["after"]
+            changes["current_ratio"]=dict(before=before,after=after,unit="ratio")
+            if after<before:
+                signal("current_ratio_down",["current_ratio"],"Lower reported current assets relative to current liabilities",
+                       "Sector accounting, seasonality and working capital composition matter.")
     return dict(status="success",source=profile.get("source"),asset_id=profile.get("asset_id"),
                 periods=[old["end"],new["end"]],available_at=[old["available_at"],new["available_at"]],
-                changes=changes,signals=signals,limitations="Annual matched reported tags; no consensus, cash-flow quality verdict or forecast.") if changes else {}
+                changes=changes,signals=signals,anomaly_details=details,limitations="Annual matched reported tags; no consensus, cash-flow quality verdict or forecast.") if changes else {}
 
 
 def findings(facts):

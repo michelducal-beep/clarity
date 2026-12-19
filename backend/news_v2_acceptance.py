@@ -172,12 +172,12 @@ async def execute(args):
                 with GPUSampler() as sampler:
                     result["quantitative_model"]=await qa.model_examples()
                 result["gpu_during_quantitative_model"]=sampler.report()
-        if args.intelligence or args.intelligence_model:
+        if args.intelligence or args.intelligence_model or args.v6_model:
             import intelligence_acceptance as ia
             result["intelligence"]=ia.controlled()
-            if args.intelligence_model:
+            if args.intelligence_model or args.v6_model:
                 with GPUSampler() as sampler:
-                    result["intelligence_model"]=await ia.model_examples()
+                    result["intelligence_model"]=await ia.model_examples(target=100,all_attempts=True) if args.v6_model else await ia.model_examples()
                 result["gpu_during_intelligence_model"]=sampler.report()
         import news_events
         result["queue"]=news_events.queue_report()
@@ -194,6 +194,7 @@ def main():
     parser.add_argument("--quantitative-model",action="store_true")
     parser.add_argument("--intelligence",action="store_true")
     parser.add_argument("--intelligence-model",action="store_true")
+    parser.add_argument("--v6-model",action="store_true",help="Attempt the fixed 120-question V6 suite; require 100 complete local syntheses")
     parser.add_argument("--report",type=Path,help="Save the same report as UTF-8 JSON")
     args=parser.parse_args()
     load_dotenv(Path(__file__).with_name(".env"))
@@ -207,7 +208,7 @@ def main():
     print(encoded)
     if (args.model and report["local_model"]["status"] in ("blocked","insufficient_cases")) or (args.quantitative_model and report["quantitative_model"]["status"] in ("blocked","insufficient_cases")):
         raise SystemExit(2)
-    if args.intelligence_model and report["intelligence_model"]["status"] in ("blocked","insufficient_cases"):
+    if (args.intelligence_model or args.v6_model) and report["intelligence_model"]["status"] in ("blocked","insufficient_cases"):
         raise SystemExit(2)
 
 if __name__=="__main__":

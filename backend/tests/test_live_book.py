@@ -194,9 +194,9 @@ def test_history_converts_native_close_only_with_same_day_fx(monkeypatch):
     async def history(source, symbol, day, span):
         assert span == 366
         if symbol == "EURUSD.FOREX":
-            return dict(bars={d: dict(close=1.2)}), False
+            return dict(source=source,symbol=symbol,retrieved=str(today),bars={d: dict(close=1.2,price=1.2)}), False
         assert symbol == "ABC.XETRA"
-        return dict(bars={d: dict(close=100), other: dict(close=140)}), False
+        return dict(source=source,symbol=symbol,retrieved=str(today),bars={d: dict(close=100,price=90), other: dict(close=140,price=120)}), False
 
     monkeypatch.setattr(live_nav.features, "history", history)
     entry = trade("buy", asset_id="ABC", quantity=1, at=d + "T00:00:00Z")

@@ -1,5 +1,8 @@
 """V5 acceptance through the existing news entrypoint; no paid services or private data."""
 import math
+import json
+from pathlib import Path
+from collections import Counter
 import os
 import statistics
 import time
@@ -112,22 +115,38 @@ def controlled():
             "scope":"internally authored controlled fixtures; not actual model or economic evaluation"}
 
 
-async def model_examples():
+def v6_cases():
+    # Fixed expansion, not derived from final model performance or the RAG holdout.
+    extra=tuple((category,q,tuple(expected)) for category,q,expected in json.loads(
+        Path(__file__).with_name("v6_acceptance_cases.json").read_text(encoding="utf-8")))
+    cases=CASES+RESERVE_CASES+extra
+    assert len({q for _,q,_ in cases})==len(cases) and len(cases)>=100
+    return cases
+
+
+async def model_examples(target=50, *, all_attempts=False):
+    cases=v6_cases() if target==100 else CASES+RESERVE_CASES
+    if target not in (50,100):
+        raise ValueError("Unsupported acceptance target")
+    blocked={"evaluated":0,"target_cases":target,"attempted":0,"max_attempts":len(cases),
+             "fallback_rate":None,"truncation_rate":None,"median_ms":None,"p95_ms":None,
+             "tokens_per_second_median":None,"reviewer_score":None}
+
     model=os.getenv("OLLAMA_MODEL")
     if not model or not model.lower().startswith("qwen3:8b"):
-        return dict(status="blocked",reason="Configured local Qwen3 8B required",evaluated=0,target_cases=50)
+        return dict(status="blocked",reason="Configured local Qwen3 8B required",**blocked)
     try:
         async with httpx.AsyncClient(timeout=5,trust_env=False) as client:
             response=await client.get(providers.model_url()+"/api/tags")
             response.raise_for_status()
             if model not in {m["name"] for m in response.json()["models"]}:
-                return dict(status="blocked",reason="Local model not installed",evaluated=0,target_cases=50)
+                return dict(status="blocked",reason="Local model not installed",**blocked)
     except (ValueError,httpx.HTTPError,KeyError,TypeError,providers.IntegrationUnavailable):
-        return dict(status="blocked",reason="Local service unavailable",evaluated=0,target_cases=50)
+        return dict(status="blocked",reason="Local service unavailable",**blocked)
 
     rows=[]
-    for i,(category,q,expected) in enumerate(CASES+RESERVE_CASES):
-        if sum(r["actual_synthesis"] for r in rows)>=50:
+    for i,(category,q,expected) in enumerate(cases):
+        if not all_attempts and sum(r["actual_synthesis"] for r in rows)>=target:
             break
         facts={"portfel_interfejsu":{"snapshot_id":"controlled-v5","weights":WEIGHTS},
                "data_scope":"Controlled fictional test inputs; never real prices or investor holdings."}
@@ -140,10 +159,27 @@ async def model_examples():
         actual=synthesis.get("status")=="complete" and (synthesis.get("generated_tokens") or 0)>0
         rows.append(dict(case=i,category=category,question=q,expected_tools=expected,elapsed_ms=(time.perf_counter()-started)*1000,
                          actual_synthesis=actual,synthesis=synthesis,response=reply["answer"],status=reply["status"],
+                         outcome=trace.get("outcome","unclassified"),inference=trace.get("inference",[]),
                          tool_trace=trace["tools"],validation=trace["validation"],review={"score":None,"critical_error":None,"status":"awaiting_independent_review"}))
     complete=[r for r in rows if r["actual_synthesis"]]
     timing=sorted(r["elapsed_ms"] for r in complete)
-    return dict(status="requires_independent_review" if len(complete)>=50 else "insufficient_cases",
-                target_cases=50,max_attempts=len(CASES+RESERVE_CASES),attempted=len(rows),evaluated=len(complete),median_ms=statistics.median(timing) if timing else None,
+    speeds=[r["synthesis"]["tokens_per_second"] for r in complete if r["synthesis"].get("tokens_per_second") is not None]
+    counts=Counter(r["synthesis"].get("status","not_started") for r in rows)
+    # Denominators are explicit: all submitted questions vs actual synthesis
+    # stops. A blocked safety case cannot inflate the completed-generation count.
+    fallback=sum(r["outcome"]=="fallback" or (r["outcome"]=="unclassified" and r["status"]!="unverified_interpretation") for r in rows)
+    abstentions=sum(r["outcome"]=="safety_abstention" for r in rows)
+    truncated=sum(r["synthesis"].get("status")=="partial" or r["synthesis"].get("stop")=="length" for r in rows)
+    started=sum(r["synthesis"].get("status") in ("complete","partial","error","cancelled","failed") for r in rows)
+    # Failed syntheses may be absent from the primary receipt; count all attempts conservatively.
+    unclassified_inference=sum(r["outcome"]=="fallback" and not r["synthesis"] for r in rows)
+    started+=unclassified_inference
+    return dict(status="requires_independent_review" if len(complete)>=target else "insufficient_cases",
+                target_cases=target,max_attempts=len(cases),attempted=len(rows),evaluated=len(complete),
+                synthesis_status_counts=dict(counts),fallback_count=fallback,fallback_denominator=len(rows),safety_abstentions=abstentions,
+                fallback_rate=fallback/len(rows) if rows else None,
+                truncation_count=truncated,truncation_denominator=started,truncation_rate=truncated/started if started else None,
+                tokens_per_second_median=statistics.median(speeds) if speeds else None,
+                median_ms=statistics.median(timing) if timing else None,
                 p95_ms=timing[math.ceil(.95*len(timing))-1] if timing else None,cases=rows,
                 reviewer_score=None,rubric={"math_facts":25,"economic_reasoning":25,"tools":20,"personalization":15,"communication":10,"sources_uncertainty":5})

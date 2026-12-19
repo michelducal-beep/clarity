@@ -651,6 +651,7 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             issues = evidence_checks(facts_clean) + chat_evidence.checks(facts_clean)
             if issues:
                 trace["validation"].append("inconsistent_data")
+                trace["outcome"]="safety_abstention"
                 return dict(answer="Wstrzymano interpretację z powodu niespójności danych. " + ". ".join(issues), sources={}, status="partial_data")
             evidence = compact(chat_evidence.project(facts_clean))
             risk_table = canonical_risk(facts_clean)
@@ -685,7 +686,13 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
                 payload.pop("library",None)
                 payload.pop("evidence_receipts",None)
                 payload["facts"]=evidence=compact(chat_evidence.project(facts_clean),budget=5500)
-            raw = await providers.local_completion(providers.config("OLLAMA_MODEL"),prompt,payload,None)
+            pre_synthesis=providers.ollama_trace.get()
+            try:
+                raw = await providers.local_completion(providers.config("OLLAMA_MODEL"),prompt,payload,None)
+            except (ValueError,TypeError,TimeoutError,providers.IntegrationUnavailable):
+                attempted=providers.ollama_trace.get()
+                trace["synthesis"]=dict(attempted[-1]) if attempted!=pre_synthesis else {"status":"not_started"}
+                raise
             inference=providers.ollama_trace.get()
             trace["synthesis"] = dict(inference[-1]) if inference else {"status":"not_measured"}
             partial = bool(inference and inference[-1]["status"]=="partial")
@@ -729,6 +736,7 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             problems.append("incomplete")
         if problems:
             trace["validation"].extend(problems)
+            trace["outcome"]="fallback"
             return safe_summary(facts_clean, "Nie udało się potwierdzić pełnej interpretacji. Pokazuję tylko wyniki obliczeń.")
         if risk_table:
             sources.update({k:v for k,v in facts_clean.items() if k.startswith("tool_portfolio_risk_")})
@@ -738,10 +746,12 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
         coverage = "Ograniczone dane lub skrócony kontekst — " + ", ".join(limited) + "." if limited else ""
         if findings:
             sources.update({k:v for k,v in facts_clean.items() if k in ("wagi","portfel_interfejsu","valuation_scenario") or k.startswith("tool_optimization_")})
+        trace["outcome"]="partial_synthesis" if partial else "completed_synthesis"
         return dict(answer="\n\n".join(x for x in (answer_text, findings, risk_table, simulation_table, coverage) if x),
                     sources=sources,status="partial_data" if partial else "unverified_interpretation")
     except (ValueError, TypeError, TimeoutError, providers.IntegrationUnavailable) as exc:
         trace["validation"].append(type(exc).__name__)
+        trace["outcome"]="fallback"
         if str(exc) == "unknown_source":
             return dict(answer=None, sources={}, status="partial_data")
         return safe_summary(chat_evidence.clean(facts), "Pełna interpretacja jest niedostępna.")

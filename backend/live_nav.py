@@ -21,6 +21,7 @@ def reconstruct(rows, series, today):
     state = ledger.State()
     points = []
     missing = 0
+    missing_dates = []
     net = Decimal(0)
     with localcontext() as ctx:
         ctx.prec = 64
@@ -43,6 +44,7 @@ def reconstruct(rows, series, today):
                         raise ValueError("Invalid mark")
                 except (InvalidOperation, ValueError, TypeError):
                     missing += 1
+                    missing_dates.append({"at":str(day),"missing_asset":key})
                     break
                 value += units * mark
             else:
@@ -61,17 +63,36 @@ def reconstruct(rows, series, today):
                     )
                 )
             day += timedelta(days=1)
-    return dict(points=points, missing=missing, first=str(first))
+    return dict(points=points, missing=missing, missing_dates=missing_dates, first=str(first), as_of=points[-1]["at"] if points else None, basis="historical_transactions", currency="USD")
 
 
-async def build(rows, registry):
-    today = datetime.now(UTC).date()
-    ids = sorted({r["asset_id"] for r in rows} - {"CASH"})
+def raw_marks(record, source, symbol, today, *, shift_crypto=True):
+    # Reuse the canonical provenance validator, but use UNADJUSTED closes
+    # to reconstruct actual units/cash; adjusted returns belong to risk.
+    features.history_series(record, source, symbol, today)
+    marks = {}
+    crypto = source == "CoinGecko"
+    for day, bar in record["bars"].items():
+        raw = bar.get("price" if crypto else "close")
+        if type(raw) not in (int, float):
+            continue
+        value = Decimal(str(raw))
+        if not value.is_finite() or not 0 < value <= Decimal("1e18"):
+            continue
+        date_key = str(datetime.fromisoformat(day).date() - timedelta(days=int(crypto and shift_crypto)))
+        marks[date_key] = value
+    return marks
+
+
+async def instrument_marks(ids, registry, today):
+    """Read-only raw USD marks for canonical instrument IDs, never ledger rows."""
+    ids = sorted(set(ids))
     if len(ids) > 50:
         raise HTTPException(422, "Maximum 50 historical instruments")
     series = {}
     unavailable = []
     rates = {}
+    sources = {}
     for key in ids:
         try:
             item = registry[key]
@@ -100,19 +121,16 @@ async def build(rows, registry):
             if stale:
                 unavailable.append(key)
             # A midnight observation ends the preceding UTC day.
-            marks = {
-                str(
-                    datetime.fromisoformat(d).date() - timedelta(days=int(crypto))
-                ): bar.get("price" if crypto else "close")
-                for d, bar in record["bars"].items()
-            }
+            marks = raw_marks(record, source, symbol, today)
             if fx is not None:
-                marks = {
-                    d: Decimal(str(v)) * Decimal(str(fx["bars"][d]["close"]))
-                    for d, v in marks.items()
-                    if v is not None and fx["bars"].get(d, {}).get("close")
-                }
+                fx_marks = raw_marks(fx, "EODHD", currency + "USD.FOREX", today)
+                marks = {d: v * fx_marks[d] for d, v in marks.items() if d in fx_marks}
+            if not marks and key not in unavailable:
+                unavailable.append(key)
             series[key] = marks
+            sources[key] = dict(source=source,symbol=symbol,retrieved=record["retrieved"],stale=stale,
+                                close_basis="previous_utc_day" if crypto else "unadjusted_close",
+                                fx_source=fx["source"] if fx else None,fx_symbol=fx["symbol"] if fx else None)
         except (
             ValueError,
             TypeError,
@@ -122,4 +140,13 @@ async def build(rows, registry):
             providers.IntegrationUnavailable,
         ):
             unavailable.append(key)
-    return dict(**reconstruct(rows, series, today), unavailable=unavailable)
+    return series, sources, unavailable
+
+
+async def build(rows, registry):
+    today = datetime.now(UTC).date()
+    ids = sorted({r["asset_id"] for r in rows} - {"CASH"})
+    series, sources, unavailable = await instrument_marks(ids, registry, today)
+    result = reconstruct(rows, series, today)
+    return dict(result, sources=sources, unavailable=unavailable, status="partial" if unavailable or result["missing"] else "success" if result["points"] else "insufficient_evidence")
+

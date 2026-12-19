@@ -29,8 +29,8 @@ export async function connect(value, secret) {
   server = target;
   token = secret;
 }
-export async function api(path, body) {
-  if (token && !server && !localServer())
+export async function api(path, body, signal = undefined) {
+  if (!server && !localServer() && (token || body !== undefined || path.startsWith("live/")))
     throw Error("Najpierw połącz prywatny serwer w sekcji Rynek USD.");
   const credential = token;
   const res = await fetch(server + "/" + path, {
@@ -43,7 +43,7 @@ export async function api(path, body) {
     body: JSON.stringify(body),
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(path.split("?")[0] === "live/chat" ? 420000 : 125000),
+    signal: signal ?? AbortSignal.timeout(path.split("?")[0] === "live/chat" ? 420000 : 125000),
   });
   if ([502, 503, 504].includes(res.status))
     window.dispatchEvent(

@@ -2,6 +2,28 @@ import { catalog, sum } from "./risk.js";
 export const key = "clarity.trades.v2";
 export const selectedKey = key + ".selected";
 export const bookKey = (name) => (name ? key + ".book." + name : key);
+export const modeKey = (name) => "clarity.portfolio.mode.v1:" + name;
+export const demoSeed = [
+  {id:"NVDA",kind:"trade",quantity:100,price:130,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
+  {id:"AAPL",kind:"trade",quantity:40,price:222.5,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
+  {id:"BTC",kind:"trade",quantity:0.1,price:95000,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"}
+];
+// Old browser installations may already have saved the automatically seeded rows.
+// An edited demo remains demo; only a separate, explicitly created book is local.
+export function isSeeded(trades) {
+  return trades.some(t => demoSeed.some(seed => Object.entries(seed).every(([k,v])=>t[k]===v)));
+}
+export function loadBook(name = "") {
+  const saved = localStorage.getItem(bookKey(name));
+  const legacy = !name && saved === null && localStorage.getItem("clarity.demo.positions.v1") !== null;
+  const fresh = !name && saved === null && !legacy;
+  const trades = fresh ? demoSeed.map(t=>({...t})) : read(name);
+  return {trades, mode: fresh || legacy || isSeeded(trades) || localStorage.getItem(modeKey(name)) === "demo" ? "demo" : "local"};
+}
+export function visiblePositions(p) {
+  if (p.mode === "demo") return {};
+  return Object.fromEntries(p.instruments.map((a,i)=>[a.id,p.units[i]]).filter(([,units])=>typeof units==="number"&&units>0));
+}
 export const pln = (n) =>
   new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(
     n,
@@ -86,7 +108,7 @@ export function marketValuation(held, quotes) {
   return {value,complete:value!==null,stale,demo,weights,capitalHhi};
 }
 
-export function portfolio(trades, now = Date.now()) {
+export function portfolio(trades, now = Date.now(), mode = "local") {
   check(
     Array.isArray(trades) && trades.length <= 10000,
     "Maksymalnie 10 000 operacji.",
@@ -259,6 +281,7 @@ export function portfolio(trades, now = Date.now()) {
       : null;
   const mwr = dated ? xirr([...flows, [now, equity]]) : null;
   return {
+    mode,
     units,
     values,
     total,
@@ -332,4 +355,40 @@ export function fromCSV(text) {
   });
   portfolio(trades);
   return trades;
+}
+
+// Reuse the validated cash/flow ledger. Only exact completed-day price and FX
+// observations are eligible. No current prices, adjusted closes or forward fill.
+export function historicalLedgerNAV(trades,marks,now=Date.now()) {
+  const ledger=portfolio(trades, now);
+  if (!trades.length || trades.some(t=>!t.kind||!Number.isFinite(Date.parse(t.at))))
+    return {status:"insufficient_evidence",points:[],missing:[],reason:"dated_transactions_required"};
+  const today=Math.floor(now/dayMs)*dayMs, first=Math.floor(Date.parse(trades[0].at)/dayMs)*dayMs;
+  const start=Math.max(first,today-366*dayMs);
+  let index=0,cash=0,net=0;
+  const units={}, points=[],missing=[];
+  for(let day=start;day<today;day+=dayMs) {
+    while(index<trades.length&&Date.parse(trades[index].at)<day+dayMs) {
+      const t=trades[index], line=ledger.timeline[index++];
+      if(t.kind==="trade")units[t.id]=Number(((units[t.id]??0)+t.quantity).toFixed(6));
+      cash=line.cash;net+=line.flow;
+    }
+    const at=new Date(day).toISOString().slice(0,10), fx=marks.fx?.[at];
+    const held=Object.entries(units).filter(([,n])=>n>0);
+    const absent=held.filter(([id])=>!Number.isFinite(marks.series?.[id]?.[at])||marks.series[id][at]<=0).map(([id])=>id);
+    const validFX=Number.isFinite(fx)&&fx>0;
+    if(absent.length||(!validFX&&held.length)) {
+      missing.push({at,assets:absent,fxMissing:!validFX});continue;
+    }
+    const invested=held.reduce((total,[id,n])=>total+n*marks.series[id][at],0);
+    const value=held.length?cash+invested*fx:cash;
+    if(!Number.isFinite(value)){missing.push({at,assets:[],fxMissing:!validFX});continue;}
+    points.push({at,value,net,profit:value-net,usd:validFX?value/fx:null});
+  }
+  const last=points.at(-1);
+  // XIRR is computed only to the last observed NAV, including dated cash
+  // flows through that day. Unverified intraday flow-adjusted TWR is omitted.
+  const flows=last?trades.flatMap((t,i)=>Date.parse(t.at)<Date.parse(last.at)+dayMs&&ledger.timeline[i].flow?[[Date.parse(t.at),-ledger.timeline[i].flow]]:[]):[];
+  const mwr=last?xirr([...flows,[Date.parse(last.at)+dayMs-1,last.value]]):null;
+  return {status:points.length?(missing.length||marks.status!=="success"?"partial":"success"):"insufficient_evidence",points,missing,mwr,twr:null};
 }

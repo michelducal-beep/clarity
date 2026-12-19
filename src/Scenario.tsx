@@ -1,3 +1,4 @@
+import {visiblePositions} from "./portfolio.js";
 import {Info} from "./Explain";
 import { api } from "./services.js";
 import { useState, useMemo, useRef } from "react";
@@ -218,7 +219,7 @@ function RealSimulation({payload}:{payload:SimulationRequest}) {
   const metrics:[string,string,"pct"|"hhi"|"score"][]=[["Zmienność roczna","volatility","pct"],["Koncentracja HHI","capital_hhi","hhi"],["Dywersyfikacja","diversification_score","score"]];
   const format=(v:unknown,kind:string)=>typeof v==="number"&&Number.isFinite(v)?kind==="pct"?pc(v):v.toFixed(kind==="hhi"?4:1):"—";
   return <section>
-    <button className="primary" disabled={!valid||busy} onClick={check}>{busy?"Pobieranie danych…":"Sprawdź na danych dostawców"}</button>
+    <button className="primary" disabled={!valid||busy||!Object.keys(payload.visible_positions).length} onClick={check}>{busy?"Pobieranie danych…":"Sprawdź na danych dostawców"}</button>
     {error&&<p role="alert">{error}</p>}
     {result&&<div role="status">
       <b>Symulacja na danych dostawców</b>
@@ -249,7 +250,7 @@ function BrowserAnalytics({positions,kind}:{positions:Record<string,number>;kind
     finally{setBusy(false)}
   }
   return <section>
-    <button className="card full" disabled={busy} onClick={check}>{busy?"Pobieranie danych…":title}</button>
+    <button className="card full" disabled={busy||!Object.keys(positions).length} onClick={check}>{busy?"Pobieranie danych…":title}</button>
     {error&&<p role="alert">{error}</p>}
     {result&&<div role="status">
       <b>{future?"Porównanie historycznych ścieżek":"Wariant minimalnej wariancji"}</b>
@@ -310,7 +311,7 @@ export function Scenario({
   const amount = Math.max(0, Math.min(limit, entered || 0));
   const funding:Funding = (["additional","cash","rebalance"] as const)[source];
   const simulationPayload:SimulationRequest = {
-    visible_positions:Object.fromEntries(p.instruments.map((a,i)=>[a.id,p.units[i]]).filter(([,units])=>typeof units==="number"&&units>0)),
+    visible_positions:visiblePositions(p),
     simulation:{asset_id:id,amount_usd:entered,funding}
   };
   const weight = amount / (base + (source === 2 ? 0 : amount));

@@ -34,6 +34,8 @@ import quant_lab
 import research_lab
 import numpy as np
 import quant_validation
+import analysis_contract
+import live_nav
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -407,10 +409,9 @@ async def dashboard_history(id: str, days: int = 365):
         today = datetime.now(UTC).date()
         record, stale = await live_features.history(source, symbol, today)
         start = (today - timedelta(days=days)).isoformat()
-        points = [
-            {"at": day + "T00:00:00Z", "price": bar["price"] if source == "CoinGecko" else bar.get("close", bar["price"])}
-            for day, bar in sorted(record["bars"].items()) if day >= start
-        ]
+        marks = live_nav.raw_marks(record, source, symbol, today, shift_crypto=False)
+        points = [{"at": day + "T00:00:00Z", "price": float(price)}
+                  for day, price in sorted(marks.items()) if day >= start]
         if len(points) < 2:
             raise ValueError("Insufficient history")
         return {"points": points, "source": source, "stale": stale}
@@ -418,9 +419,43 @@ async def dashboard_history(id: str, days: int = 365):
         raise HTTPException(503, "History unavailable")
 
 
+class BrowserHistoryMarks(Request):
+    ids: list[Annotated[str, Field(min_length=1,max_length=100,pattern=r"^[a-zA-Z0-9._:/-]+$")]] = Field(max_length=50)
+
+
+@router.post("/dashboard-history-marks")
+async def browser_history_marks(req: BrowserHistoryMarks):
+    """Only public instrument IDs are sent to the private API; ledger stays local."""
+    today = datetime.now(UTC).date()
+    available = browser_registry(await asyncio.to_thread(market.registry))
+    try:
+        async with asyncio.timeout(90):
+            series, sources, unavailable = await live_nav.instrument_marks(req.ids, available, today)
+            fx, fx_stale = await live_features.history("EODHD", "USDPLN.FOREX", today, 366)
+            rates = live_nav.raw_marks(fx, "EODHD", "USDPLN.FOREX", today)
+            return dict(status="partial" if unavailable or fx_stale or not rates else "success",
+                        as_of=str(today-timedelta(days=1)), currency="USD", fx_currency="PLN_per_USD",
+                        series={k:{d:float(v) for d,v in rows.items()} for k,rows in series.items()},
+                        sources=sources, unavailable=unavailable,
+                        fx={d:float(v) for d,v in rates.items()}, fx_source=dict(source="EODHD",symbol="USDPLN.FOREX",
+                        retrieved=fx["retrieved"],stale=fx_stale), basis="raw_historical_marks_not_account_nav")
+    except (TimeoutError, KeyError, ValueError, TypeError, live_features.providers.IntegrationUnavailable):
+        return dict(status="provider_unavailable",series={},fx={},unavailable=req.ids)
+
+
 @router.get("/profile")
 async def profile(asset_id: str):
     return await live_profiles.profile(listing(asset_id))
+
+
+@router.get("/dashboard-profile")
+async def dashboard_profile(id: str):
+    available = browser_registry(await asyncio.to_thread(market.registry))
+    asset = available.get(id)
+    if not asset:
+        raise HTTPException(404, "Unknown listing")
+    row = await live_profiles.profile(asset)
+    return dict(row, annual_comparison=portfolio_chat.chat_evidence.fundamental_trends(row))
 
 
 @router.get("/portfolio")
@@ -554,6 +589,7 @@ def visible_valuation(visible_positions, quotes):
         snapshot_id=snapshot_id, basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total,
         weight_basis="invested_instruments_only", cash_status="not_supplied_by_browser",
         weights=weights, capital_hhi=sum(w*w for w in weights.values()) if weights else None,
+        data_status="available" if weights else "empty" if not positions else "insufficient_evidence",
         stale=any(v["status"] == "stale" for v in positions.values()), missing=missing,
     )
 
@@ -698,7 +734,7 @@ async def browser_optimization(req: BrowserOptimization):
         async with asyncio.timeout(90):
             available, valuation = await browser_snapshot(req.visible_positions)
             result = await optimize_weights(valuation["weights"], available,min_weight=req.min_weight,max_weight=req.max_weight,max_turnover=req.max_turnover,cost_bps=req.cost_bps)
-            return dict(result, basis="browser_weights",snapshot_id=valuation["snapshot_id"],weight_basis="invested_instruments_only")
+            return analysis_contract.attach(result, valuation["snapshot_id"], "optimization", extra=req.model_dump(exclude={"visible_positions"}))
     except TimeoutError:
         return dict(status="provider_unavailable", basis="browser_weights")
 
@@ -770,7 +806,7 @@ async def browser_future(req: BrowserPositions):
         async with asyncio.timeout(90):
             available, valuation = await browser_snapshot(req.visible_positions)
             result = await project_weights(valuation["weights"], valuation["total_usd"], available)
-            return dict(result, basis="browser_weights",snapshot_id=valuation["snapshot_id"],weight_basis="invested_instruments_only")
+            return analysis_contract.attach(result, valuation["snapshot_id"], "future")
     except TimeoutError:
         return dict(status="provider_unavailable", basis="browser_weights")
 
@@ -855,9 +891,9 @@ async def browser_risk(req: BrowserPositions):
         async with asyncio.timeout(90):
             available, valuation = await browser_snapshot(req.visible_positions)
             if not valuation["weights"]:
-                return dict(status="insufficient_evidence", missing=valuation["missing"], basis="browser_weights",snapshot_id=valuation["snapshot_id"])
+                return analysis_contract.attach(dict(status="insufficient_evidence", missing=valuation["missing"]), valuation["snapshot_id"], "portfolio_risk")
             result = await live_features.analyze(valuation["weights"], available)
-            return dict(result, basis="browser_weights",snapshot_id=valuation["snapshot_id"],weight_basis="invested_instruments_only")
+            return analysis_contract.attach(result, valuation["snapshot_id"], "portfolio_risk")
     except TimeoutError:
         return dict(status="provider_unavailable", basis="browser_weights")
 
@@ -1057,7 +1093,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             if not weights or len(weights)>50 or not set(weights)<=set(available):
                 return {"status": "insufficient_evidence"}
             result = await live_features.analyze(weights, available)
-            return {**{k: result.get(k) for k in ("status", "assets", "metrics", "as_of", "observations", "methodology", "sources", "missing", "sensitivity", "replay", "quality", "individual", "sentiment_groups")},
+            return {**{k: result.get(k) for k in ("status", "assets", "metrics", "as_of", "observations", "methodology", "sources", "missing", "sensitivity", "replay", "quality", "individual", "sentiment_groups", "input_id", "computed_at", "start", "annualization")},
                     "snapshot_id":facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"],
                     "weight_basis":"invested_instruments_only", "cash_usd":None if visible else p.get("cash_usd")}
         if name == "macro":
@@ -1170,6 +1206,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         row = await dispatch_tool(name, assets)
         if isinstance(row,dict) and name in {"portfolio_risk","optimization","future","benchmark","lookthrough",
                  "risk_model_validation","allocation_validation","monte_carlo_validation"}:
+            if visible and name in {"portfolio_risk","optimization","future"}:
+                return analysis_contract.attach(row, facts.get("portfel_interfejsu",{}).get("snapshot_id"), name)
             row.setdefault("snapshot_id",facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"])
             row.setdefault("weight_basis","invested_instruments_only")
         return row

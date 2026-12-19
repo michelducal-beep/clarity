@@ -1,3 +1,6 @@
+import {MacroIntel} from "./MacroIntel";
+import {LedgerHistory} from "./LedgerHistory";
+import {useLiveRisk,LiveRisk,RiskStatus,riskScore} from "./LiveRisk";
 import { Scenario, PairChart, type Trial } from "./Scenario";
 import { Glyph } from "./Clarity";
 import { diversity } from "./diversification.js";
@@ -6,7 +9,6 @@ import { Dock, Horizon, Curve, Structure as Donut } from "./Clarity";
 import {
   RiskCheck,
   QuotePrice,
-  loadMarketQuotes,
   Asset,
   Mark,
   Mix,
@@ -36,7 +38,7 @@ import {
   sum,
   market,
 } from "./risk.js";
-import { read, portfolio, marketValuation, selectedKey, bookKey, pln } from "./portfolio.js";
+import { loadBook, modeKey, isSeeded, visiblePositions, portfolio, marketValuation, selectedKey, bookKey, pln } from "./portfolio.js";
 import { api, authenticate } from "./services.js";
 import "./styles.css";
 import {
@@ -48,9 +50,6 @@ import {
 } from "./Ledger";
 type Position = ReturnType<typeof portfolio>;
 type Props = { p: Position };
-function visiblePositions(p: Position) {
-  return Object.fromEntries(p.instruments.map((a,i)=>[a.id,p.units[i]]).filter(([,units])=>typeof units==="number"&&units>0));
-}
 
 const pct = (x: number) =>
   Number.isFinite(x) ? (100 * x).toFixed(2).replace(".", ",") + "%" : "—";
@@ -246,7 +245,7 @@ function Conversation({
         ? "Scenariusz warunkowy. Aktywo "+selectedTrial.id+", kwota "+selectedTrial.amount+" USD, finansowanie: "+({additional:"nowe środki",cash:"gotówka",rebalance:"proporcjonalne przeniesienie"}[selectedTrial.funding])+". "
         : context ? "Wybrane aktywo "+context+". " : "";
       const result = await api("live/chat", {
-        question:scope+q,revision:"browser",visible_positions:visiblePositions(p),
+        question:(p.mode==="demo"?"Tryb demonstracyjny; brak rzeczywistych pozycji portfela. ":"")+scope+q,revision:"browser",visible_positions:visiblePositions(p),
         ...(eventContext && !context ? {event_id:eventContext} : {}),
         ...(selectedTrial && Number.isFinite(selectedTrial.amount) && selectedTrial.amount>0 && selectedTrial.amount<=1e12 ? {simulation:{asset_id:selectedTrial.id,amount_usd:selectedTrial.amount,funding:selectedTrial.funding}} : {}),
         previous:turns.slice(-4).map(t=>t.question.slice(0,600)),
@@ -421,24 +420,28 @@ function useMarketValuation(p: Position) {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
-      try { const rows = await loadMarketQuotes(ids); if(active) setQuotes(rows); }
+      try { const rows:typeof quotes={}; const batch=ids.split(","); for(let i=0;i<batch.length;i+=50){Object.assign(rows,(await api("live/dashboard-quotes?ids="+encodeURIComponent(batch.slice(i,i+50).join(",")))).quotes);} if(active) setQuotes(rows); }
       catch { if(active) setQuotes({}); }
       finally { if(active) timer=setTimeout(refresh,300000); }
     }
+    if(p.mode==="demo") {setQuotes({});return;}
     void refresh();
     return () => {active=false;clearTimeout(timer);};
-  }, [ids]);
+  }, [ids,p.mode]);
   const held = p.instruments.map((asset,i)=>({id:asset.id,quantity:p.units[i]})).filter(x=>x.quantity>0);
-  const {value,complete,stale,demo,weights,capitalHhi}=marketValuation(held,quotes);
+  const marks = p.mode==="demo" ? Object.fromEntries(p.instruments.map(x=>[x.id,{price_usd:x.price/4,status:"demo"}])) : quotes;
+  const {value,complete,stale,demo,weights,capitalHhi}=marketValuation(held,marks);
+  const example = p.mode==="demo" && value ? Object.fromEntries(held.map(x=>[x.id,x.quantity*marks[x.id].price_usd!/value])) : null;
+  const displayWeights = example ?? weights;
   const formatted = value===null ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value);
-  return {held, complete, stale, demo, formatted, quotes, weights, capitalHhi};
+  return {held, complete, stale, demo, formatted, quotes, weights:displayWeights, capitalHhi:example ? sum(Object.values(example).map(w=>w*w)) : capitalHhi};
 }
-function Home({ p }: { p: Position }) {
+function Home({ p,risk,trades }: { p: Position;risk:ReturnType<typeof useLiveRisk>;trades:Trade[] }) {
   const [hide, toggle] = useState(false);
   const { r } = model(p);
   const {held, complete, stale, demo, formatted, quotes,capitalHhi} = useMarketValuation(p);
   const div = capitalHhi===null ? null : Math.round(100*(1-capitalHhi));
-  const score = diversity(p.w).score;
+  const score = p.mode==="demo"?diversity(p.w).score:riskScore(risk);
   const [low, mid, high] = scenarios(r.daily, 63);
   const rangePosition = high > low ? Math.max(0, Math.min(100, (mid-low)/(high-low)*100)) : 50;
   const order = active(p.w).sort((a, b) => p.w[b] - p.w[a]);
@@ -470,7 +473,7 @@ function Home({ p }: { p: Position }) {
       `}</style>
       <Horizon
         caption="Twój portfel dziś"
-        title="Wycena rynkowa Twoich pozycji"
+        title={p.mode==="demo"?"Przykładowa wycena portfela":"Wycena rynkowa Twoich pozycji"}
       />
       <article className="compact clarityHomeValue">
         <button
@@ -487,11 +490,11 @@ function Home({ p }: { p: Position }) {
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Rozproszenie</span>
           <strong>{div??"—"}<small> /100</small></strong><div className="homeDial"><svg viewBox="0 0 110 64" aria-hidden="true"><defs><linearGradient id="homeDialGradient"><stop stopColor="#168d9c"/><stop offset="1" stopColor="#38d5b1"/></linearGradient></defs><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="#284658" strokeWidth="6" strokeLinecap="round"/><path d="M8 55 A47 47 0 0 1 102 55" fill="none" stroke="url(#homeDialGradient)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,div??0))} 100`}/></svg></div>
-          <small>{div===null?"Brak danych USD":"1 − HHI · USD"}</small>
+          <small>{div===null?"Brak danych USD":p.mode==="demo"?"1 − HHI · demo":"1 − HHI · USD"}</small>
         </button>
         <button onClick={() => go("analysis")}>
           <span className="metricLabel">Dywersyfikacja</span><strong>{score ?? "—"}<small className="metricUnit"> /100</small></strong>
-          <span className="homeSegments" role="meter" aria-label="Dywersyfikacja" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score ?? undefined}>{Array.from({length:10},(_,i)=><i key={i}><i style={{width:`${Math.max(0,Math.min(100,((score??0)-i*10)*10))}%`}}/></i>)}</span><small>Model demo</small>
+          <span className="homeSegments" role="meter" aria-label="Dywersyfikacja" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score ?? undefined}>{Array.from({length:10},(_,i)=><i key={i}><i style={{width:`${Math.max(0,Math.min(100,((score??0)-i*10)*10))}%`}}/></i>)}</span><small>{p.mode==="demo"?"Model demo":risk.status==="success"?"Historia USD":risk.status==="loading"?"Pobieranie…":"Brak danych"}</small>
         </button>
         <button onClick={() => go("sim")}>
           <span className="metricLabel">Symulacja kwartalna · demo</span>
@@ -506,9 +509,10 @@ function Home({ p }: { p: Position }) {
           </small>
         </button>
       </div>
+      {p.mode!=="demo"&&<RiskStatus report={risk}/>}
       <h2>
         <button onClick={() => go("events")}>
-          Kluczowe wydarzenia dla Twojego portfela <span>›</span>
+          {p.mode==="demo"?"Kluczowe wydarzenia rynkowe":"Kluczowe wydarzenia dla Twojego portfela"} <span>›</span>
         </button>
       </h2>
       <Feed p={p} limit={2} />
@@ -521,12 +525,8 @@ function Home({ p }: { p: Position }) {
       {order.map((i) => (
         <Asset key={i} i={i} p={p} />
       ))}
-      <details>
-        <summary>Historia i okresy</summary>
-        <small>Historia rzeczywistych wycen nie jest jeszcze dostępna.</small>
-      </details>
-      <Mix w={p.w} />
-      <Pulse w={p.w} />
+      <LedgerHistory key={JSON.stringify(trades)} trades={trades} mode={p.mode}/>
+      <details open={p.mode==="demo"}><summary>Modele demonstracyjne · dane syntetyczne</summary><Mix w={p.w} /><Pulse w={p.w} /></details>
       <div className="quick">
         {["Transakcja", "Badania", "Analiza"].map((x, i) => (
           <button
@@ -542,13 +542,14 @@ function Home({ p }: { p: Position }) {
 }
 function Overview({
   p,
-  analysis = false,
+  analysis = false,risk,
 }: {
-  p: Position;
+  p: Position;risk:ReturnType<typeof useLiveRisk>;
   analysis?: boolean;
 }) {
   const {formatted,complete,stale,demo,held,weights,capitalHhi} = useMarketValuation(p);
   const data = diversity(p.w);
+  const score=p.mode==="demo"?data.score:riskScore(risk);
   const largest = Object.keys(weights).length ? Math.max(...Object.values(weights)) : null;
   return (
     <div className="focus">
@@ -576,12 +577,12 @@ function Overview({
         <article className="rating">
           <h2>Clarity Diversification Score</h2>
           <div>
-            {data.score === null ? "—" : <Dial value={data.score} />}
+            {score === null ? "—" : <Dial value={score} />}
             <span>
               <span className="facts">
                 <span>Efektywne pozycje · {capitalHhi? (1/capitalHhi).toFixed(2):"—"}</span>
                 <span>Największa waga · {largest===null?"—":pct(largest)}</span>
-                <span>Scoring demo · pokrycie {pct(data.coverage)}</span>
+                <span>{p.mode==="demo"?"Scoring demo · pokrycie "+pct(data.coverage):<RiskStatus report={risk}/>}</span>
               </span>
             </span>
           </div>
@@ -600,6 +601,7 @@ function Overview({
       {analysis ? (
         <>
           <Bars weights={weights} />
+          <MacroIntel/>
           <Shortcut
             icon={2}
             title="Test odporności portfela"
@@ -631,6 +633,10 @@ function Overview({
       )}
     </div>
   );
+}
+function KnowledgeView({p}:{p:Position}) {
+  const {weights}=useMarketValuation(p);
+  return <Knowledge p={p} weights={weights}/>;
 }
 function LiveStructure({p}:{p:Position}) {
   const {weights}=useMarketValuation(p);
@@ -1311,7 +1317,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
   useEffect(()=>{if(!chatOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setChatOpen(false)};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close)},[chatOpen]);
   const visible=items.slice(0,12);
   const event=visible.find(x=>x.id===selected);
-  async function ask(){if(!draft.trim()||busy)return;setLastQuestion(draft.trim());setBusy(true);setAnswer("");try{const r=await api("live/chat",{question:draft.trim(),revision:"browser",visible_positions:visiblePositions(p),...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
+  async function ask(){if(!draft.trim()||busy)return;setLastQuestion(draft.trim());setBusy(true);setAnswer("");try{const r=await api("live/chat",{question:(p.mode==="demo"?"Tryb demonstracyjny; brak rzeczywistych pozycji portfela. ":"")+draft.trim(),revision:"browser",visible_positions:visiblePositions(p),...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
   if(event && !ai)return <div className="focus">
     <button className="card full" onClick={()=>select("")}>‹ Wszystkie wydarzenia</button>
     <div className="eventCover">
@@ -1553,19 +1559,11 @@ function DemoApp() {
   const [page, route] = useState(location.hash === "#live" ? "home" : location.hash.slice(1) || "home");
   const [error, warn] = useState("");
   const [book, setBook] = useState(selectedBook);
-  const [trades, update] = useState<Trade[] | null>(() => {
-    try {
-      const saved = read(book);
-      if (saved.length || localStorage.getItem(bookKey(book)) !== null) return saved;
-      return [
-        {id:"NVDA",kind:"trade",quantity:100,price:130,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
-        {id:"AAPL",kind:"trade",quantity:40,price:222.5,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"},
-        {id:"BTC",kind:"trade",quantity:0.1,price:95000,currency:"USD",fx:4,at:"2026-01-02T12:00:00.000Z"}
-      ];
-    } catch {
-      return null;
-    }
+  const [loaded, setLoaded] = useState<{trades:Trade[];mode:string}|null>(() => {
+    try { return loadBook(book); } catch { return null; }
   });
+  const trades = loaded?.trades ?? null;
+  const mode = loaded?.mode ?? "demo";
   useLayoutEffect(() => {
     const change = () => {
       route(location.hash === "#live" ? "home" : location.hash.slice(1) || "home");
@@ -1575,28 +1573,31 @@ function DemoApp() {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
-  const p = useMemo(() => portfolio(trades || []), [trades]);
+  const p = useMemo(() => portfolio(trades || [], Date.now(), mode), [trades,mode]);
   useLayoutEffect(() => {
     updateThreads({ active: [], past: [] });
     remember(undefined);
   }, [book]);
   function switchBook(name: string) {
     try {
-      const next = read(name);
+      const next = loadBook(name);
       localStorage.setItem(selectedKey, name);
       setBook(name);
-      update(next);
+      setLoaded(next);
       warn("");
     } catch {
       warn("Nie udało się odczytać tego portfela.");
     }
   }
-  const inbox = useInbox(book, p.w, !!p.modelTotal);
+  const risk=useLiveRisk(p,book,["home","portfolio","analysis","breakdown","risk","correlations","metrics"].includes(page));
+  const inbox = useInbox(book, p.w, p.mode==="demo"&&!!p.modelTotal);
   function save(t: Trade[]) {
     try {
       portfolio(t);
+      const nextMode = mode === "demo" || isSeeded(t) ? "demo" : "local";
+      if(nextMode==="demo") localStorage.setItem(modeKey(book),"demo");
       localStorage.setItem(bookKey(book), JSON.stringify(t));
-      update(t);
+      setLoaded({trades:t,mode:nextMode});
       warn("");
       go("positions");
     } catch (err) {
@@ -1616,8 +1617,8 @@ function DemoApp() {
       </p>
     );
   const screens: Record<string, [string, ReactNode]> = {
-    home: ["Clarity", <Home p={p} />],
-    portfolio: ["Portfel", <Overview p={p} />],
+    home: ["Clarity", <Home p={p} risk={risk} trades={trades} />],
+    portfolio: ["Portfel", <Overview p={p} risk={risk} />],
     positions: [
       "Portfel",
       <Book
@@ -1630,17 +1631,17 @@ function DemoApp() {
       "Transakcja",
       <Book key={book} {...{ p, trades, save, book, switchBook }} search />,
     ],
-    analysis: ["Analiza portfela", <Overview p={p} analysis />],
+    analysis: ["Analiza portfela", <Overview p={p} risk={risk} analysis />],
     breakdown: [
       "Dywersyfikacja",
       <>
-        <Mix w={p.w} />
         <LiveStructure p={p}/>
-        <Analyze p={p} />
+        {p.mode!=="demo"&&<LiveRisk report={risk}/>}
+        <details open={p.mode==="demo"}><summary>Modele demonstracyjne · dane syntetyczne</summary><Mix w={p.w} /><Analyze p={p}/></details>
       </>,
     ],
-    risk: ["Ryzyko", <><Atlas w={p.w} initial={4}/><Shortcut title="Test odporności portfela" note="Scenariusze stresowe" open={()=>go("stress")}/></>],
-    correlations: ["Korelacje", <><Atlas w={p.w} initial={5}/><Shortcut title="Pełna analiza" note="Modele ryzyka, skład i dane historyczne" open={()=>go("metrics")}/></>],
+    risk: ["Ryzyko", <>{p.mode==="demo"?<Atlas w={p.w} initial={4}/>:<LiveRisk report={risk}/>}<Shortcut title="Test odporności portfela" note="Scenariusze stresowe" open={()=>go("stress")}/></>],
+    correlations: ["Korelacje", <>{p.mode==="demo"?<Atlas w={p.w} initial={5}/>:<LiveRisk report={risk} correlations/>}<Shortcut title="Pełna analiza" note="Modele ryzyka, skład i dane historyczne" open={()=>go("metrics")}/></>],
     metrics: [
       "Analiza",
       <>
@@ -1650,9 +1651,8 @@ function DemoApp() {
         <button className="card full" onClick={() => go("knowledge")}>
           Profil aktywa i skład ETF →
         </button>
-        <Atlas w={p.w} />
-        <Quant w={p.w} />
-        <Analyze p={p} />
+        {p.mode!=="demo"&&<LiveRisk report={risk}/>}
+        <details open={p.mode==="demo"}><summary>Modele demonstracyjne · dane syntetyczne</summary><Atlas w={p.w} /><Quant w={p.w} /><Analyze p={p} /></details>
       </>,
     ],
     stress: ["Stres cenowy", <Stress w={p.w} positions={visiblePositions(p)} />],
@@ -1687,7 +1687,7 @@ function DemoApp() {
         <News p={p} alerts />
       </>,
     ],
-    knowledge: ["Rejestr", <Knowledge p={p} />],
+    knowledge: ["Rejestr", <KnowledgeView p={p} />],
     info: [
       "Integracje",
       <>
@@ -1800,20 +1800,14 @@ function DemoApp() {
           </span>
         </header>
       )}
-      {page !== "ai" && (
+      {(
         <div className="demo">
-          Dane rynkowe · modele ryzyka demo
+          {p.mode==="demo" ? "Portfel demonstracyjny · przykładowe pozycje, nie dane rzeczywiste" : "Portfel lokalny · dane dostawców według dostępności"}
         </div>
       )}
       {page !== "ai" && p.total > p.modelTotal && (
         <p className="card">
-          Portfel uwzględnia własne wyceny. Wykres, ryzyko, wpływ, alerty i
-          symulacje dotyczą{" "}
-          {p.modelTotal
-            ? "wyłącznie pozycji demo (" +
-              pct(p.modelTotal / p.total) +
-              " wartości instrumentów)."
-            : "portfela przykładowego."}
+          Narzędzia oznaczone jako demo nie obejmują wszystkich instrumentów. Analizy na danych dostawców korzystają z pełnych, potwierdzonych pozycji albo odmawiają obliczenia.
         </p>
       )}
       {error && (
@@ -1822,6 +1816,7 @@ function DemoApp() {
         </p>
       )}
       <section className="surface" data-page={page} key={page}>
+        {p.mode==="demo" && page==="home" && <button className="card full" onClick={()=>go("positions")}>Utwórz nowy portfel lokalny →</button>}
         {content}
       </section>
       <Dock

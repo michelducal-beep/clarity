@@ -135,3 +135,21 @@ Same K/T/I/U/R rubric; no increase based solely on controlled tests. V4 final re
 | News | 1/1/1/1/½ | 90% → 90% | unchanged real coverage; no real Qwen or dedup cure |
 
 V5 gates (separate denominator, detailed LLM_RELEASE_ACCEPTANCE.md): LLM 0/10 (0%), RAG 2/9 (22.2%), Asset Intelligence 0/10 (0%), total 2/29 (6.9%). Performance §89 actual model NOT_TESTED/BLOCKED_EXTERNAL. No change in other modules; no readiness claim.
+
+## 2026-12-19 — V6 controlled integration milestone
+Same 5-part K/T/I/U/R rubric; no increase in real-provider R based on fixture. V6 changes documented by package in V6_IMPLEMENTATION_PROGRESS.md. Controlled validation scoped to implemented paths.
+| Module | K/T/I/U/R | V5 → V6 | Evidence / limitation |
+|---|---|---:|---|
+| Start/navigation | 1/1/1/1/0 | 80% → 80% | No login wall; explicit illustrative mode, controlled mobile/desktop |
+| Authorization/privacy | 1/1/1/1/0 | 80% → 80% | Reject unconnected public API payloads, local private boundary retained |
+| Browser ledger/quotes | 1/1/1/1/0 | 80% → 80% | Demo migration and exact-day NAV path, no owner account acceptance |
+| History | 1/1/1/1/0 | 70% → 80% | Active Home history with raw marks/FX, controlled browser; historical actions/real data outstanding |
+| Risk/correlations | 1/1/1/1/0 | 70% → 80% | Active risk cards, matrices, real engine with controlled transport, receipts; no empirical acceptance |
+| Asset intelligence | 1/1/1/½/0 | 70% → 70% | Added actual provider profile UI and matched balance signals; other asset/valuation fields incomplete |
+| Macro | 1/1/1/½/0 | 70% → 70% | Added active macro panel and paired rules; no PIT or calibration |
+| ETF/knowledge | 1/1/1/½/0 | 70% → 70% | Actual USD weights or manual hypothetical basket; independent constituents absent |
+| Optimization and Future | 1/1/1/½/0 | 70% → 70% | Receipt and same-scope isolation; real acceptance/constraints incomplete |
+| Clarity AI | 1/1/1/1/0 | 80% → 80% | V6 suite 120 fixed questions, actual 0/100; no score inflation |
+| Other modules | unchanged | unchanged | Prior controlled implementation retained, no new real validation |
+
+RAG V6 holdout @3=88.89%, @5=90.74% versus required 95%; no independent precision or adequate negative evaluation. No new actual-model or provider acceptance credited. NOT_RELEASE_READY.

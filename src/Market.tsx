@@ -1,3 +1,4 @@
+import {FundamentalsIntel} from "./FundamentalsIntel";
 import {api} from "./services.js";
 import {useEffect} from "react";
 import {useId,useState,useRef} from "react"
@@ -116,7 +117,8 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  <h1 className="assetPrice">{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(quote.price_usd):"—"}</h1>
  <small>{quote?.source||"Brak notowania"}{quote?.observed_at?" · "+new Date(quote.observed_at).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}{quote?.status==="stale"?" · ostatnie notowanie":""}</small>
  <AssetHistory id={a.id} quote={quote}/>
- {own&&<section className="assetPosition"><small>Twoja pozycja · USD</small><h2>{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</h2><div className="assetStats"><div><small>Liczba jednostek</small><b>{p.units[i]} {a.id}</b></div><div><small>Udział w portfelu</small><b>—</b><div style={{height:5,borderRadius:4,background:"#25384b"}} aria-label="Brak pełnej wyceny"/></div></div></section>}
+ <FundamentalsIntel id={a.id}/>
+ {own&&<section className="assetPosition"><small>{p.mode==="demo"?"Pozycja przykładowa · USD":"Twoja pozycja · USD"}</small><h2>{quote?.price_usd!=null?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(p.units[i]*quote.price_usd):"—"}</h2><div className="assetStats"><div><small>Liczba jednostek</small><b>{p.units[i]} {a.id}</b></div><div><small>Udział w portfelu</small><b>—</b><div style={{height:5,borderRadius:4,background:"#25384b"}} aria-label="Brak pełnej wyceny"/></div></div></section>}
  <details className="assetRiskCard"><style>{`
 .assetProfile .assetRiskCard{border:1px solid #263d52;border-radius:16px;padding:14px;margin:12px 0;background:linear-gradient(145deg,#13283b,#0c1c2b)}
 .assetProfile .assetRiskCard>summary{display:block!important;width:100%!important;max-width:none!important;list-style:none;padding:0!important;color:#e8f1ff;cursor:pointer}
@@ -152,7 +154,7 @@ export function Asset({i,p,onChoose}:{i:number,p:Position,onChoose?:()=>void}){
  `}</style>
  <h3 className="deepHeading">Poznaj ryzyko i potencjał</h3>
  {[
- {title:"Analizuj aktywo z AI",note:"Poznaj potencjał, zagrożenia i znaczenie dla Twojego portfela.",path:"M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z M19 3v4 M17 5h4",open:()=>window.dispatchEvent(new CustomEvent("clarity-analyze-asset",{detail:"Przeanalizuj "+a.name+" ("+a.id+") w kontekście mojego portfela. "+(quote?.price_usd!=null?"Ostatnia dostępna cena: "+quote.price_usd+" USD, źródło: "+(quote.source||"nieznane")+", czas: "+(quote.observed_at||"nieznany")+". ":"Brak potwierdzonej ceny. ")+(own?"Posiadam "+p.units[i]+" jednostek. ":"")+"Oceń potencjał, ryzyka, wydarzenia i dywersyfikację. Oddziel fakty od hipotez, nie wymyślaj danych ani prognoz."}))},
+ {title:"Analizuj aktywo z AI",note:"Poznaj potencjał, zagrożenia i znaczenie dla Twojego portfela.",path:"M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z M19 3v4 M17 5h4",open:()=>window.dispatchEvent(new CustomEvent("clarity-analyze-asset",{detail:"Przeanalizuj "+a.name+" ("+a.id+") w kontekście mojego portfela. "+(quote?.price_usd!=null?"Ostatnia dostępna cena: "+quote.price_usd+" USD, źródło: "+(quote.source||"nieznane")+", czas: "+(quote.observed_at||"nieznany")+". ":"Brak potwierdzonej ceny. ")+(own&&p.mode!=="demo"?"Posiadam "+p.units[i]+" jednostek. ":"")+"Oceń potencjał, ryzyka, wydarzenia i dywersyfikację. Oddziel fakty od hipotez, nie wymyślaj danych ani prognoz."}))},
  {title:"Wydarzenia i analogie",note:"Sprawdź, jak podobne sytuacje wpływały na rynek.",path:"M3 5h18v14H3z M7 9h10 M7 13h6 M7 16h8",open:()=>location.hash="impact"},
  {title:"Stres rynkowy i sentyment",note:"Zrozum zmienność i sygnały presji rynkowej.",path:"M3 17a9 9 0 0 1 18 0 M12 17l5-6 M5 17h2 M17 17h2",open:()=>location.hash="stress"},
  {title:"Wpływ na Twój portfel",note:"Zbadaj zmianę alokacji, ryzyka i dywersyfikacji.",path:"M4 20V12h4v8 M10 20V7h4v13 M16 20V3h4v17",open:()=>{window.dispatchEvent(new CustomEvent("pickasset",{detail:i}));location.hash="sim"}}
@@ -182,9 +184,7 @@ export function RiskCheck({w,id}:{w:number[],id:string}){
    const timer=setTimeout(async()=>{
     const deadline=setTimeout(()=>controller.abort(),8000)
     try{
-     const response=await fetch("/risk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({weights:key.split(",").map(Number),returns:market}),signal:controller.signal,redirect:"error"})
-     if(!response.ok)throw Error()
-     const r=await response.json()
+     const r=await api("risk",{weights:key.split(",").map(Number),returns:market},controller.signal)
      if(!Number.isFinite(r.annualized_volatility))throw Error()
      if(!controller.signal.aborted)set("Zmienność po zmianie · "+pct(r.annualized_volatility).replace("+","")+" · API · "+r.observations+" sesje demo")
     }catch{if(!disposed)set("Brak potwierdzenia API. Obliczenia lokalne pozostają dostępne.")}

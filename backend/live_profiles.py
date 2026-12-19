@@ -33,9 +33,13 @@ BALANCE = {
     "liabilities": ("Liabilities",),
     "equity": ("StockholdersEquity",),
     "long_term_debt": ("LongTermDebtNoncurrent",),
+    "current_assets": ("AssetsCurrent",),
+    "current_liabilities": ("LiabilitiesCurrent",),
+    "current_debt": ("LongTermDebtCurrent",),
+    "shares_outstanding": ("CommonStockSharesOutstanding",),
     "cash": ("CashAndCashEquivalentsAtCarryingValue",),
 }
-UNITS = {"eps_diluted":"USD/shares","dividend_per_share":"USD/shares","weighted_average_diluted_shares":"shares"}
+UNITS = {"eps_diluted":"USD/shares","dividend_per_share":"USD/shares","weighted_average_diluted_shares":"shares","shares_outstanding":"shares"}
 COIN = {
     "price": "current_price",
     "market_cap": "market_cap",
@@ -87,7 +91,7 @@ def sec_history(doc, cik, as_of):
                 except (KeyError, ValueError, TypeError):
                     continue
                 value = row.get("val")
-                if not number(value) or (key in {"capex","depreciation_amortization","interest_expense","dividend_per_share","weighted_average_diluted_shares"} and value < 0):
+                if not number(value) or (key in {"capex","depreciation_amortization","interest_expense","dividend_per_share","weighted_average_diluted_shares","shares_outstanding","current_assets","current_liabilities","current_debt","long_term_debt","cash"} and value < 0):
                     continue
                 rank = (filed, -priority)
                 bucket = by_period.setdefault(end, {})
@@ -138,6 +142,12 @@ def sec_history(doc, cik, as_of):
                     available = max(
                         available, date.fromisoformat(old["filed"]) + timedelta(days=1)
                     )
+        if "current_assets" in m and "current_liabilities" in m and m["current_liabilities"]["value"]>0:
+            m["current_ratio"]=metric(m["current_assets"]["value"]/m["current_liabilities"]["value"],"ratio","derived",
+                                      basis="reported current assets / reported current liabilities at fiscal year end")
+        if "current_debt" in m and "long_term_debt" in m:
+            m["reported_long_term_debt_total"]=metric(m["current_debt"]["value"]+m["long_term_debt"]["value"],"USD","derived",
+                                                     basis="current and noncurrent portions of reported long-term debt; excludes other debt")
         if (
             "operating_cash_flow" in m
             and "capex" in m
@@ -293,7 +303,7 @@ async def profile(asset: dict):
             metrics = latest["metrics"]
             available, end = latest["available_at"], latest["end"]
             stale = (now.date() - date.fromisoformat(end)).days > 550
-            expected = set(ANNUAL) | set(BALANCE)
+            expected = set(ANNUAL) | (set(BALANCE)-{"current_assets","current_liabilities","current_debt","shares_outstanding"})
         if not metrics:
             raise ValueError("Missing measurements")
     except (

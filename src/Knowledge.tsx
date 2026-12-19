@@ -40,7 +40,7 @@ async function encode(file: File) {
     reader.readAsDataURL(file);
   });
 }
-export function Knowledge({ p }: { p: ReturnType<typeof portfolio> }) {
+export function Knowledge({ p, weights }: { p: ReturnType<typeof portfolio>;weights:Record<string,number> }) {
   const [query, filter] = useState(""),
     [found, list] = useState<Listing[]>([]);
   const [active, select] = useState("NVDA");
@@ -51,10 +51,6 @@ export function Knowledge({ p }: { p: ReturnType<typeof portfolio> }) {
   const [summary, report] = useState<Overview | null>(null);
   const [file, pick] = useState<File | null>(null);
   const [percent, scale] = useState(false);
-  const weights = Object.fromEntries(p.instruments.flatMap((x,i) => {
-    const weight = p.total ? p.values[i]/p.total : p.w[i];
-    return weight > 0 ? [[x.id, weight]] : [];
-  }));
   const [basket, edit] = useState(JSON.stringify(weights));
   const [useBook, applyBook] = useState(false);
   const [date, asOf] = useState("");
@@ -336,9 +332,9 @@ export function Knowledge({ p }: { p: ReturnType<typeof portfolio> }) {
           )}
         </details>
         <h2>Ekspozycja przez fundusze</h2>
-        <p>{p.total ? "Bieżące wagi instrumentów bez gotówki, w tym własne wyceny." : "Przykładowy koszyk demo."} Data dotyczy składu funduszy.</p>
-        <button className="card full" onClick={() => {edit(JSON.stringify(weights)); report(null);}}>
-          Przywróć wagi {p.total ? "portfela" : "przykładu"}
+        <p>{p.mode==="demo"?"Przykładowy koszyk demo (hipotetyczna alokacja).":Object.keys(weights).length?"Wagi z aktualnych potwierdzonych cen USD, bez gotówki.":"Brak kompletnych bieżących wag; możesz podać jawnie hipotetyczny koszyk ręcznie."} Data dotyczy składu funduszy.</p>
+        <button className="card full" disabled={!Object.keys(weights).length} onClick={() => {edit(JSON.stringify(weights)); report(null);}}>
+          Przywróć wagi {p.mode==="demo"?"przykładu":"portfela"}
         </button>
         <label>
           Wagi według ID · suma 1
@@ -410,7 +406,7 @@ export function Knowledge({ p }: { p: ReturnType<typeof portfolio> }) {
             Jedna waluta i ceny skorygowane. Format w docs/knowledge.md.
             Wczytanie poprawnego pliku zapisuje raport o podanej nazwie.
           </p>
-          {p.total > 0 && <label>
+          {p.mode!=="demo" && Object.keys(weights).length>0 && <label>
             <input type="checkbox" checked={useBook} onChange={e => applyBook(e.target.checked)}/>
             Użyj bieżących wag portfela zamiast wag pliku. Wymaga pełnego zestawu serii w PLN. Wynik pokazuje historyczne zachowanie obecnego koszyka.
           </label>}
@@ -425,6 +421,7 @@ export function Knowledge({ p }: { p: ReturnType<typeof portfolio> }) {
                   if (f.size > 10000000) throw Error("Limit 10 MB");
                   const input = JSON.parse(await f.text());
                   if (useBook) {
+                    if(!Object.keys(weights).length)throw Error("Brak bieżących potwierdzonych wag.");
                     if (input.currency !== "PLN") throw Error("Przelicz wszystkie szeregi na PLN.");
                     input.weights = weights;
                   }

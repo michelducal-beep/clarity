@@ -181,3 +181,6 @@ Wznowienie z develop 7f5b4d41ec0f41d13f07bb5c7183ac39d204f4db, main c6f0c145 bez
 - CI 50530057761 Windows failed exactly two V5 tests on CRLF checkout; diagnosed from job 155914335645. Fixed canonical LF hash (unchanged frozen corpus/labels), added CRLF and tamper regression. Final local 675/675, 25/25 Node unchanged, critical Ruff PASS; final Windows CI awaiting confirmation.
 
 - VERIFIED final code commit 154a12242134fda7e863cc710285067642dd6a70: CI 50530479739 completed success, both checks and windows jobs success (pytest, PWA/private API, Compose, measurements, Windows launcher). Main c6f0c145 unchanged. Following commit is documentation-only; no code changes. Real model and empirical release gates remain open.
+
+## 2026-12-19 — V6 engineering milestone
+Verified V5 develop f13b03a / CI 50530943325. Implemented scoped demo/local ledger, private call gate, actual risk/correlation in active UI, additive browser/chat receipts, actual historical mark path with local accounting, matched SEC balance signals and current-vintage macro indicators. Added fixed 120-question V6 actual-model suite and no-model preflight rather than counting transport mocks. V6 source audit, package register, UI matrix, empirical evidence, performance and release decisions are in the V6_* documents. See docs/evidence for executable results. Main unchanged. RELEASE_READY = NO.

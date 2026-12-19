@@ -149,6 +149,80 @@ async def update(code):
     store.archive("macro_v1", {code: row})
 
 
+def regime_diagnostics(rows):
+    """Transparent current-vintage indicator rules, not a recession forecast.
+
+    The rules are descriptive thresholds and require multiple relevant series.
+    Do not substitute stale observations, interpolate months, or infer consensus.
+    """
+    def change(code, days, tolerance, relative=False):
+        row=rows.get(code,{})
+        if row.get("status")!="success":
+            return None
+        try:
+            last=date.fromisoformat(row["observed"])
+            target=last-timedelta(days=days)
+            candidates=[(date.fromisoformat(d),v) for d,v in row["values"].items()
+                        if target-timedelta(days=tolerance)<=date.fromisoformat(d)<=target]
+            if not candidates:
+                return None
+            previous,value=max(candidates)
+            current=row["value"]
+            if not (math.isfinite(current) and math.isfinite(value)) or relative and value<=0:
+                return None
+            return dict(series=code,from_date=str(previous),to_date=str(last),value=current/value-1 if relative else current-value,
+                        unit="fraction" if relative else "percentage_points",source="FRED")
+        except (ValueError,TypeError,KeyError):
+            return None
+    signals={}
+    conflicts=[]
+    inputs={}
+    def paired(name, a,b, thresholds, directions, alternatives):
+        inputs[name]=[x for x in (a,b) if x]
+        if a is None or b is None:
+            signals[name]="insufficient_evidence"
+            return
+        av,bv=a["value"]*directions[0],b["value"]*directions[1]
+        left,right=thresholds
+        if av>=left and bv>=right:
+            signals[name]=alternatives[0]
+        elif av<=-left and bv<=-right:
+            signals[name]=alternatives[1]
+        else:
+            signals[name]="mixed_conditions"
+            if av*bv<0:
+                conflicts.append(name)
+    paired("rates",change("DFF",90,7),change("DGS2",90,7),(.25,.25),(1,1),
+           ("rising_rate_environment","falling_rate_environment"))
+    # Higher industrial output and lower unemployment are mutually supporting
+    # growth signals. One alone does not classify an economy-wide regime.
+    paired("activity",change("INDPRO",180,35,True),change("UNRATE",180,35),(.01,.2),(1,-1),
+           ("economic_acceleration","economic_slowdown"))
+    cpi=rows.get("CPIAUCSL",{})
+    inflation=None
+    if cpi.get("status")=="success":
+        try:
+            last=date.fromisoformat(cpi["observed"])
+            def month_back(n):
+                y,m=divmod(last.year*12+last.month-1-n,12)
+                return str(date(y,m+1,1))
+            values=cpi["values"]
+            if all(values.get(month_back(n),0)>0 for n in (0,6,12,18)):
+                now=values[month_back(0)]/values[month_back(12)]-1
+                before=values[month_back(6)]/values[month_back(18)]-1
+                inflation=dict(series="CPIAUCSL",from_date=month_back(6),to_date=month_back(0),
+                               value=(now-before)*100,unit="percentage_points",source="FRED",
+                               basis="change in 12-month CPI inflation over six months")
+        except (ValueError,TypeError,KeyError):
+            pass
+    paired("inflation",inflation,change("T10YIE",180,7),(.3,.15),(1,1),
+           ("accelerating_inflation","disinflation"))
+    return dict(method="current_vintage_multisignal_v1",states=signals,indicators=inputs,
+                contradictory=conflicts,thresholds={"rates_pp":[.25,.25],"activity":[.01,.2],"inflation_pp":[.3,.15]},
+                limitations=["descriptive rules; thresholds not independently calibrated", "breakeven inflation is an expectations proxy",
+                             "latest revised vintage, not historical point-in-time", "no recession probability or market direction inferred"])
+
+
 def panel(include_history=False):
     rows = {code: latest(code, store.get_record("macro_v1", code)) for code in SERIES}
     curve = yoy = None
@@ -161,6 +235,7 @@ def panel(include_history=False):
         prev = cpi["values"].get(str(date(stamp.year - 1, stamp.month, 1)))
         if prev:
             yoy = cpi["value"] / prev - 1
+    diagnostic = regime_diagnostics(rows)
     if not include_history:
         for item in rows.values():
             item.pop("values", None)
@@ -175,6 +250,7 @@ def panel(include_history=False):
         curve_10y_2y_pp=curve,
         cpi_yoy_fraction=yoy,
         vintage="latest_only",
+        regime=diagnostic,
         coverage=ok / len(rows),
         as_of=datetime.now(UTC).isoformat(),
     )
