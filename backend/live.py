@@ -33,7 +33,7 @@ import findings
 import quant_lab
 import research_lab
 import numpy as np
-from scipy.optimize import minimize
+import quant_validation
 
 Book = Annotated[str, Query(pattern=r"^[a-zA-Z0-9_-]{1,40}$")]
 UTC = timezone.utc
@@ -54,6 +54,18 @@ VisiblePositions = Annotated[dict[Annotated[str, Field(min_length=1,max_length=1
 
 class BrowserPositions(Request):
     visible_positions: VisiblePositions
+
+
+class BrowserOptimization(BrowserPositions):
+    min_weight: float = Field(default=0,ge=0,le=1)
+    max_weight: float = Field(default=1,ge=0,le=1)
+    max_turnover: float | None = Field(default=None,ge=0,le=1)
+    cost_bps: float | None = Field(default=None,ge=0,le=1000)
+
+
+class BrowserRiskValidation(BrowserPositions):
+    window: int = Field(default=120,ge=60,le=2000)
+    confidence: Literal[.95,.99] = .95
 
 
 class BrowserNews(BrowserPositions):
@@ -628,7 +640,7 @@ async def historical_panel(weights, available):
         return {"status": "insufficient_evidence"}
 
 
-async def optimize_weights(weights, available):
+async def optimize_weights(weights, available, *, min_weight=0., max_weight=1., max_turnover=None, cost_bps=None):
     if len(weights) < 2:
         return {"status": "insufficient_evidence", "reason":"at_least_two_assets"}
     panel = await historical_panel(weights, available)
@@ -637,18 +649,12 @@ async def optimize_weights(weights, available):
     ids = panel["assets"]
     data = np.asarray(panel["returns"])
     w = np.asarray([weights[k] for k in ids])
-    cov = live_features.LedoitWolf().fit(data).covariance_
-    def objective(x):
-        return float(x @ cov @ x) * 10000
-    def solve():
-        return minimize(objective, w, method="SLSQP", bounds=[(0,1)]*len(w), constraints=[{"type":"eq","fun":lambda x: x.sum()-1}], options={"ftol":1e-10,"maxiter":500})
-    fit = await asyncio.to_thread(solve)
-    if not fit.success or not np.isfinite(fit.x).all() or abs(fit.x.sum()-1)>1e-6 or min(fit.x)<-1e-8:
-        return {"status":"insufficient_evidence"}
-    target = np.maximum(fit.x,0)
-    target /= target.sum()
-    if objective(target)>objective(w)+1e-8:
-        return {"status":"insufficient_evidence", "reason":"optimization_not_improved"}
+    try:
+        fit = await asyncio.to_thread(quant_validation.minimum_variance,w,data,min_weight=min_weight,
+                                      max_weight=max_weight,max_turnover=max_turnover)
+    except (ValueError,ArithmeticError,np.linalg.LinAlgError) as exc:
+        return {"status":"insufficient_evidence","reason":str(exc)}
+    target = np.asarray(fit["target"])
     try:
         result = await asyncio.to_thread(live_features.compute_panel,panel,weights,dict(zip(ids,target.tolist())),available)
     except (ValueError,ArithmeticError,np.linalg.LinAlgError):
@@ -656,9 +662,9 @@ async def optimize_weights(weights, available):
     result.update(status="success",methodology=live_features.METHOD,sources=panel["sources"])
     before = result["metrics"]["volatility"]
     after = result["after"]["metrics"]["volatility"]
-    if after > before + 1e-8:
+    if fit["in_sample_improvement"] and after > before + 1e-8:
         return {"status":"insufficient_evidence", "reason":"optimization_not_improved"}
-    return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "panel_receipt":panel["panel_receipt"], "objective":"long-only minimum variance, existing assets, fully invested", "limitations":"in-sample estimate; no return target, taxes, costs or personal constraints; not a trade recommendation"}
+    return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "panel_receipt":panel["panel_receipt"], "objective":"long-only minimum variance, existing assets, fully invested", "solver":fit, "cost_bps":cost_bps, "estimated_cost_fraction":fit["gross_trade_fraction"]*cost_bps/10000 if cost_bps is not None else None, "limitations":"in-sample estimate; no return target, taxes or execution; not a trade recommendation"}
 
 
 async def project_weights(weights, total, available, *, cash_usd=0, cash_known=False):
@@ -687,14 +693,75 @@ async def project_weights(weights, total, available, *, cash_usd=0, cash_known=F
 
 
 @router.post("/dashboard-optimization")
-async def browser_optimization(req: BrowserPositions):
+async def browser_optimization(req: BrowserOptimization):
     try:
         async with asyncio.timeout(90):
             available, valuation = await browser_snapshot(req.visible_positions)
-            result = await optimize_weights(valuation["weights"], available)
+            result = await optimize_weights(valuation["weights"], available,min_weight=req.min_weight,max_weight=req.max_weight,max_turnover=req.max_turnover,cost_bps=req.cost_bps)
             return dict(result, basis="browser_weights",snapshot_id=valuation["snapshot_id"],weight_basis="invested_instruments_only")
     except TimeoutError:
         return dict(status="provider_unavailable", basis="browser_weights")
+
+
+@router.post("/dashboard-risk-validation")
+async def browser_risk_validation(req: BrowserRiskValidation):
+    try:
+        async with asyncio.timeout(90):
+            available, valuation = await browser_snapshot(req.visible_positions)
+            weights = valuation["weights"]
+            panel = await historical_panel(weights, available)
+            if panel["status"] != "success":
+                return panel
+            result = await asyncio.to_thread(quant_validation.risk_backtest,
+                [weights[k] for k in panel["assets"]],panel["returns"],window=req.window,confidence=req.confidence)
+            return dict(result,basis="browser_weights",snapshot_id=valuation["snapshot_id"],panel_receipt=panel["panel_receipt"],
+                        sources=panel["sources"],dates=panel["dates"],weight_basis="invested_instruments_only")
+    except TimeoutError:
+        return dict(status="provider_unavailable",basis="browser_weights")
+
+
+class BrowserOptimizationValidation(BrowserOptimization):
+    window: int = Field(default=120,ge=60,le=2000)
+    horizon: int = Field(default=21,ge=5,le=63)
+
+
+class BrowserSimulationValidation(BrowserPositions):
+    window: int = Field(default=120,ge=60,le=2000)
+    horizon: Literal[1,5,20] = 20
+    paths: int = Field(default=1000,ge=1000,le=5000)
+    block: int = Field(default=5,ge=1,le=20)
+    seed: int = Field(default=42,ge=0,le=2**32-1)
+
+
+async def dashboard_research(req,fn,**kwargs):
+    try:
+        async with asyncio.timeout(90):
+            available, valuation = await browser_snapshot(req.visible_positions)
+            weights = valuation["weights"]
+            panel = await historical_panel(weights,available)
+            if panel["status"]!="success":
+                return panel
+            if fn is quant_validation.optimization_backtest:
+                kwargs["annualization"]=365 if all(available[k].get("kind")=="crypto" for k in weights) else 252
+            result=await asyncio.to_thread(fn,[weights[k] for k in panel["assets"]],panel["returns"],**kwargs)
+            return dict(result,basis="browser_weights",snapshot_id=valuation["snapshot_id"],panel_receipt=panel["panel_receipt"],
+                        sources=panel["sources"],dates=panel["dates"],weight_basis="invested_instruments_only")
+    except TimeoutError:
+        return dict(status="provider_unavailable",basis="browser_weights")
+    except (ValueError,ArithmeticError,np.linalg.LinAlgError) as exc:
+        return dict(status="insufficient_evidence",reason=str(exc),basis="browser_weights")
+
+
+@router.post("/dashboard-optimization-validation")
+async def browser_optimization_validation(req: BrowserOptimizationValidation):
+    return await dashboard_research(req,quant_validation.optimization_backtest,window=req.window,horizon=req.horizon,
+                                   min_weight=req.min_weight,max_weight=req.max_weight,max_turnover=req.max_turnover,cost_bps=req.cost_bps)
+
+
+@router.post("/dashboard-simulation-validation")
+async def browser_simulation_validation(req: BrowserSimulationValidation):
+    return await dashboard_research(req,quant_validation.simulation_backtest,window=req.window,horizon=req.horizon,
+                                   paths=req.paths,block=req.block,seed=req.seed)
 
 
 @router.post("/dashboard-future")
@@ -726,7 +793,7 @@ def cached_event_panel(weights,registry):
             last=max(row["bars"])
             if (today-date.fromisoformat(last)).days>(2 if provider=="CoinGecko" else 5) or datetime.fromisoformat(row["retrieved"])>datetime.now(UTC):
                 raise ValueError()
-            series[k]={d:live_features.number(b["price"]) for d,b in row["bars"].items() if d<str(today)}
+            series[k]=live_features.history_series(row,provider,symbol,today)
             sources[k]=dict(source=provider,symbol=symbol,retrieved=row["retrieved"],last=last,
                             data_hash=hashlib.sha256(json.dumps(series[k],sort_keys=True).encode()).hexdigest())
         panel=live_features.aligned_returns(series,str(today-timedelta(days=1)))

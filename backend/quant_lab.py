@@ -168,3 +168,64 @@ def future(req: Plan):
         return project(req)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+
+
+class RiskValidation(Sample):
+    window: int = Field(default=120, ge=60, le=2000)
+    confidence: Literal[.95,.99] = .95
+
+
+class OptimizationValidation(Sample):
+    window: int = Field(default=120, ge=60, le=2000)
+    horizon: int = Field(default=21, ge=5, le=63)
+    annualization: Literal[252,365] = 252
+    min_weight: float = Field(default=0,ge=0,le=1)
+    max_weight: float = Field(default=1,ge=0,le=1)
+    max_turnover: float | None = Field(default=None,ge=0,le=1)
+    cost_bps: float | None = Field(default=None,ge=0,le=1000)
+
+
+@router.post("/risk-validation")
+def risk_validation(req: RiskValidation):
+    from quant_validation import risk_backtest
+    return risk_backtest(req.weights,req.returns,window=req.window,confidence=req.confidence)
+
+
+@router.post("/optimization-validation")
+def optimization_validation(req: OptimizationValidation):
+    from quant_validation import optimization_backtest
+    try:
+        return optimization_backtest(req.weights,req.returns,window=req.window,horizon=req.horizon,
+            annualization=req.annualization,min_weight=req.min_weight,max_weight=req.max_weight,
+            max_turnover=req.max_turnover,cost_bps=req.cost_bps)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc))
+
+
+class ValuationScenario(BaseModel, extra="forbid"):
+    method: Literal["dcf","ddm"]
+    assumptions: dict
+
+
+@router.post("/valuation-scenario")
+def valuation_scenario(req: ValuationScenario):
+    from finrobot_valuation import evaluate
+    try:
+        return evaluate(req.method,req.assumptions)
+    except (ValueError,TypeError,ArithmeticError) as exc:
+        raise HTTPException(422,str(exc))
+
+
+class SimulationValidation(Sample):
+    window: int = Field(default=120,ge=60,le=2000)
+    horizon: Literal[1,5,20] = 20
+    paths: int = Field(default=1000,ge=1000,le=5000)
+    block: int = Field(default=5,ge=1,le=20)
+    seed: int = Field(default=42,ge=0,le=2**32-1)
+
+
+@router.post("/simulation-validation")
+def simulation_validation(req: SimulationValidation):
+    from quant_validation import simulation_backtest
+    return simulation_backtest(req.weights,req.returns,window=req.window,horizon=req.horizon,
+                               paths=req.paths,block=req.block,seed=req.seed)

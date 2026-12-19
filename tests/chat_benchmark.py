@@ -45,6 +45,10 @@ TOPICS = {
     "offline": ("Sprawdź ryzyko {} bez modelu.", "portfolio_risk"),
     "forecast": ("Czy scenariusz dla {} jest pewny?", "future"),
     "valuation": ("DDM:{}", ""),
+    "tail_mass": ("Podaj VaR i ES ryzyka portfela dla {}.", "portfolio_risk"),
+    "tail_conflict": ("Sprawdź ryzyko ogona portfela z {}.", "portfolio_risk"),
+    "optimization": ("Optymalizacja alokacji portfela z {}.", "optimization portfolio_risk"),
+    "dcf": ("DCF:{}", ""),
 }
 
 
@@ -57,7 +61,21 @@ async def replay(chat, topic, i):
     inputs = dict(dividend_per_share=i+1, dividend_growth_rates=[0.0]*(i+1),
                   payout_ratio=.5, risk_free_rate=.04, beta=1,
                   equity_risk_premium=.06, terminal_growth_rate=0, current_price=10, shares_outstanding=1000)
-    question = query.format(json.dumps(inputs) if topic == "valuation" else asset)
+    if topic == "dcf":
+        inputs = dict(revenue_base=100*(i+1),revenue_growth_rates=[0,0],ebitda_margin=.2,
+                      capex_pct_revenue=.04,nwc_pct_revenue=0,da_pct_revenue=.04,tax_rate=.25,
+                      risk_free_rate=.04,beta=1,equity_risk_premium=.06,cost_of_debt=.05,debt_ratio=0,
+                      terminal_growth_rate=0,shares_outstanding=10,net_debt=0)
+    question = query.format(json.dumps(inputs) if topic in ("valuation","dcf") else asset)
+    if topic in ("tail_mass","tail_conflict","optimization"):
+        import numpy as np
+        import quant
+        from quant_validation import minimum_variance
+        r = np.random.default_rng(42+i).normal(0,[.03,.01],(61+i,2))
+        w = [weight,1-weight]
+        loss = quant.historical_tail(r@w)
+        solved = minimum_variance(w,r)
+        vol = quant.analyze(w,r)["volatility"]
     facts = {"wagi": {asset: weight, "BTC": 1-weight}}
     calls = []
     stamp = "2026-01-02"
@@ -80,6 +98,13 @@ async def replay(chat, topic, i):
             raise TimeoutError()
         if topic == "missing":
             return {"status": "missing"}
+        if tool == "optimization" and topic=="optimization":
+            return dict(status="success",as_of=stamp,observations=len(r),solver=solved,
+                        target=dict(zip([asset,"BTC"],solved["target"])),methodology="controlled solver")
+        if tool == "portfolio_risk" and topic in ("tail_mass","tail_conflict","optimization"):
+            return dict(status="success",as_of=stamp,observations=len(r),metrics=dict(volatility=vol,
+                        capital_hhi=hhi,effective_holdings=1/hhi,es=loss["var"]-.01 if topic=="tail_conflict" else loss["es"],
+                        var_95=loss["var"],loss_method=loss))
         if tool == "portfolio_risk":
             return dict(status="success", observations=252, as_of=stamp,
                         metrics=dict(volatility=vol, capital_hhi=hhi,
@@ -125,6 +150,17 @@ async def replay(chat, topic, i):
             criteria["hhi"] = f"{hhi:.4f}" in text
         if topic == "offline":
             criteria["degraded"] = status in ("partial_data", "provider_unavailable")
+    elif topic == "tail_mass":
+        criteria["tail_values"] = all(f"{loss[k]:.2%}" in answer.replace(",",".") for k in ("var","es"))
+        criteria["observation_unit"] = "wspólną obserwację" in answer
+    elif topic == "tail_conflict":
+        criteria["conflict_detected"] = status != "success"
+    elif topic == "optimization":
+        criteria["solver_evidence"] = any(row.get("solver",{}).get("in_sample_improvement") for k,row in facts.items() if k.startswith("tool_optimization") and isinstance(row,dict))
+        criteria["weight_sum"] = math.isclose(sum(solved["target"]),1)
+    elif topic == "dcf":
+        data=facts.get("valuation_scenario",{}).get("result",{})
+        criteria["dcf_reference"] = math.isclose(data.get("implied_price",-1),12*(i+1))
     elif topic == "valuation":
         data = facts.get("valuation_scenario", {}).get("result", {})
         criteria["perpetuity"] = math.isclose(data.get("equity_value_per_share", -1), 10*(i+1))

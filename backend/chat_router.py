@@ -16,7 +16,7 @@ _SPECS = {
     "lookthrough": ("Underlying exposures", "", "weights", "knowledge.lookthrough", "Incomplete holdings limit coverage", "local", "Skład ETF"),
     "research": ("Dated findings", "", "per finding", "findings.retrieve", "Not current quotes", "local", "Badania AAPL"),
     "event_research": ("Event analogues and channels", "event historical_data limitations", "per horizon", "live_context", "Not a causal event study", "panel", "Wpływ wydarzeń"),
-    "optimization": ("Minimum variance allocation", "target objective limitations", "weights", "live_features + SLSQP", "No costs or personal constraints", "panel", "Optymalizacja portfela"),
+    "optimization": ("Minimum variance allocation", "target objective limitations", "weights", "quant_validation + live_features", "Optional explicit weight/turnover limits; costs not assumed", "panel", "Optymalizacja portfela"),
     "future": ("Bootstrap scenarios", "method observations assumptions", "per scenario", "quant_lab.project", "Not a calibrated forecast", "panel", "Scenariusz portfela"),
     "stress": ("Historical stress episodes", "", "per episode", "historical_stress", "Not crisis prediction", "panel", "Stres BTC"),
     "research_validation": ("Walk-forward checks", "asset category validation", "fractions and counts", "research_lab", "Not proof of future accuracy", "panel", "Backtest NVDA"),

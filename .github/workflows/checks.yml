@@ -30,7 +30,7 @@ jobs:
           CLARITY_SHOTS=screenshots ENGINES=chromium,webkit python tests/release_browser.py
           ENGINES=chromium,webkit python tests/chat_browser.py
           python tests/chat_benchmark.py > chat-benchmark.json
-          python -c 'import json; d=json.load(open("chat-benchmark.json")); assert d["total"] == 126 and d["passed"] == d["total"]'
+          python -c 'import json; d=json.load(open("chat-benchmark.json")); assert d["total"] == 150 and d["passed"] == d["total"]'
       - name: Compose smoke test
         run: |
           sh setup.sh
