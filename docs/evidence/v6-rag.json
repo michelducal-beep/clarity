@@ -27,7 +27,7 @@
       "mrr": 0.37808641975308643
     },
     "negative_abstentions": 2,
-    "p50_ms": 0.13158499996279716,
+    "p50_ms": 0.1355350000267208,
     "misses_at_5": [
       {
         "index": 3,
@@ -546,7 +546,7 @@
       "mrr": 0.7901234567901234
     },
     "negative_abstentions": 2,
-    "p50_ms": 0.33657749986559793,
+    "p50_ms": 0.34146950019930955,
     "misses_at_5": [
       {
         "index": 5,
@@ -621,5 +621,24 @@
         "rank": null
       }
     ]
+  },
+  "delivered_context": {
+    "all": {
+      "n": 198,
+      "expected_domain_present": 0.9292929292929293,
+      "average_notes": 1.6717171717171717
+    },
+    "development": {
+      "n": 90,
+      "expected_domain_present": 0.9777777777777777,
+      "average_notes": 1.6
+    },
+    "holdout": {
+      "n": 108,
+      "expected_domain_present": 0.8888888888888888,
+      "average_notes": 1.7314814814814814
+    },
+    "negative_abstentions": 2,
+    "precision": "not measurable from single expected domain labels"
   }
 }

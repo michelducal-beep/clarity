@@ -44,6 +44,18 @@ def evaluate():
         metrics["p50_ms"]=statistics.median(times)
         metrics["misses_at_5"]=[{"index":i,"domain":d,"split":s,"rank":r} for i,(r,s,d) in enumerate(evaluated) if r is None or r>5]
         result[name]=metrics
+    # A rank-at-k result is not proof of what fits into the synthesis budget.
+    delivered=[]
+    for q,d,split in cases:
+        actual=[n["source"].rsplit("#",1)[-1] for n in chat_library.retrieve(q,[])["notes"]]
+        delivered.append((d in actual,split,len(actual)))
+    result["delivered_context"]={}
+    for split in ("all","development","holdout"):
+        subset=[(hit,count) for hit,s,count in delivered if split=="all" or split==s]
+        result["delivered_context"][split]={"n":len(subset),"expected_domain_present":sum(hit for hit,_ in subset)/len(subset),
+            "average_notes":statistics.mean(count for _,count in subset)}
+    result["delivered_context"]["negative_abstentions"]=sum(not chat_library.retrieve(q,[])["notes"] for q in corpus["negatives"])
+    result["delivered_context"]["precision"]="not measurable from single expected domain labels"
     return result
 
 

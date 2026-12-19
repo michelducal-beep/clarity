@@ -2,8 +2,8 @@
   "baseline": "f13b03a7e87ede3a6443a1a0401e35abd64edb7b",
   "scope": "local controlled implementation regression; no real providers or actual LLM",
   "python": {
-    "passed": 681,
-    "log_summary": "681 passed, 3 warnings in 16.82s"
+    "passed": 682,
+    "log_summary": "682 passed, 3 warnings in 15.89s"
   },
   "node": {
     "passed": 28,
@@ -53,5 +53,11 @@
     "chromium 390 unverified_interpretation",
     "chromium 430 unverified_interpretation",
     "chromium 1440 unverified_interpretation"
-  ]
+  ],
+  "rag_delivery_and_review_harness": "controlled tests pass in full Python regression",
+  "second_checkpoint": {
+    "commit": "eaec5de0c5c116416498ba4cbebf7c2447f444d2",
+    "ci_run": 50537788685,
+    "conclusion": "in_progress at evidence creation"
+  }
 }

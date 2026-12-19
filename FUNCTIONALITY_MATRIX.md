@@ -155,3 +155,5 @@ Same 5-part K/T/I/U/R rubric; no increase in real-provider R based on fixture. V
 RAG V6 holdout @3=88.89%, @5=90.74% versus required 95%; no independent precision or adequate negative evaluation. No new actual-model or provider acceptance credited. NOT_RELEASE_READY.
 
 Follow-up WP09/WP10: existing minimum/maximum weight, maximum net turnover and optional transaction cost now wired into Simulator, P05/P95 displayed from the same paired Future Lab paths, legacy quantiles preserved. Controlled browser and Python regression; rubric remains 70% → 70% for these two modules due missing full constraints, empirical data and R. No gate inflation.
+
+RAG follow-up: delivered expected domain 96/108 positive holdout, external pre-registered review harness added; no change to rank/held-out labels or percentage. Latest local full Python 682/682, no independent model score.

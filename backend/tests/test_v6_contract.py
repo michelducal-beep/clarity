@@ -87,3 +87,21 @@ def test_future_extended_quantiles_preserve_legacy_on_same_paths():
         for old,new in zip(period["real"],period["real_extended"]):
             assert new==sorted(new)
             assert old==pytest.approx(new[1:4])
+
+
+def test_reviewed_rag_harness_freeze_multilabel_precision_and_abstention():
+    import hashlib,json
+    import rag_review
+    rows=[
+        dict(case_id="development-1",question="DCF WACC valuation",relevant_domains=["valuation"],split="development",reviewer="test-fixture"),
+        dict(case_id="holdout-1",question="VaR Expected Shortfall and Pearson correlation",relevant_domains=["risk","quant"],split="holdout",reviewer="test-fixture"),
+        dict(case_id="holdout-2",question="purplish giraffe origami",relevant_domains=[],split="holdout",reviewer="test-fixture")]
+    raw=json.dumps(rows).encode()
+    report=rag_review.evaluate(raw,hashlib.sha256(raw).hexdigest())
+    assert report["groups"]["holdout"]["positive"]==report["groups"]["holdout"]["negative"]==1
+    assert report["groups"]["holdout"]["recall_at_5"]==1
+    assert report["groups"]["holdout"]["correct_abstention"]==1
+    assert 0<report["groups"]["holdout"]["delivered_precision"]<=1
+    assert report["review_status"]=="reviewer_declared_independence_not_verified"
+    with pytest.raises(ValueError,match="hash mismatch"):
+        rag_review.evaluate(raw,"bad")
