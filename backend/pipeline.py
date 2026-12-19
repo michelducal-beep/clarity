@@ -3,7 +3,7 @@ import hashlib
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from impact import classify, cluster, scenarios
+from impact import classify, cluster, scenarios, named_issuer_in_title
 from market_data import aligned_returns
 from providers import IntegrationUnavailable, assets, eod_history, news
 from quant import analyze
@@ -89,7 +89,7 @@ def mentions(text):
         s
         for s, a in assets.items()
         if re.search(r"(?<!\w)" + s + r"(?!\w)", text)
-        or a["name"].casefold() in text.casefold()
+        or named_issuer_in_title(a["name"], text)
     ]
 
 

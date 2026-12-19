@@ -99,6 +99,13 @@ TOPICS = {
     "liquidity": r"liquidity|płynnoś\w*",
     "geopolitics": r"war|conflict|invasion|wojn\w*|konflikt\w*",
     "commodities": r"crude|oil|gas|gold|copper|rop[aęy]|surowc\w*",
+    "trade": r"tariffs?|trade policy|export controls?|import dut(?:y|ies)|cł[oa]|kontrol\w* eksport\w*",
+    "technology": r"semiconductors?|artificial intelligence|chipmakers?|cybersecurity|półprzewodnik\w*",
+    "credit": r"credit spreads?|default risk|credit downgrade|bankruptcy|niewypłacalnoś\w*",
+    "valuation": r"valuation|price.to.earnings|wycen\w*",
+    "stability": r"financial stability|bank run|systemic risk|stabilnoś\w* finansow\w*",
+    "crypto_adoption": r"institutional adoption|spot bitcoin etf|digital asset custody",
+    "sentiment": r"investor sentiment|risk appetite|market sentiment|nastroj\w* rynkow\w*",
 }
 PATTERNS = [
     (name, re.compile(r"\b(?:" + pattern + r")\b", re.I))
@@ -109,6 +116,26 @@ PATTERNS = [
 @lru_cache(maxsize=4096)
 def classify(title):
     return next((name for name, regex in PATTERNS if regex.search(title)), "other")
+
+
+def categories(text):
+    labels = [name for name, regex in PATTERNS if regex.search(text)]
+    if "regulation" in labels and re.search(r"\b(?:crypto(?:currency)?|bitcoin|BTC|stablecoin)\b", text, re.I):
+        labels.append("crypto_regulation")
+    return labels or ["other"]
+
+
+def named_issuer_in_title(name, text):
+    """Conservative issuer-name evidence; ordinary-language names need
+    context. Explicit venue-qualified tickers remain separately resolved."""
+    if len(name) < 5 or not re.search(r"(?<!\w)"+re.escape(name)+r"(?!\w)", text, re.I):
+        return False
+    if name.casefold() == "apple":
+        # Agricultural/food uses are not evidence of Apple Inc. Marketaux
+        # explicit instrument tags are handled separately, not by this rule.
+        if re.search(r"\b(?:orchards?|harvests?|crops?|fruit|cider|juice|growers?|pomology|produce|apples)\b",text,re.I) and not re.search(r"\b(?:AAPL|Apple Inc|iPhone|iPad|MacBook|App Store)\b",text,re.I):
+            return False
+    return True
 
 
 def scenarios(category):
@@ -153,6 +180,29 @@ def cluster(items):
     return items
 
 
+def market_model_reaction(asset, benchmark, event_index, horizon, window=120):
+    """Individual conditional market-model residual; one return gap before
+    event window, no causal or statistical-significance claim."""
+    a,b=np.asarray(asset,dtype=float),np.asarray(benchmark,dtype=float)
+    i=event_index
+    if a.ndim != 1 or a.shape != b.shape or horizon not in (1,5,10,20,60) or window < 60 or i < window+1 or i+horizon>len(a):
+        return {"status":"insufficient_evidence","reason":"missing"}
+    x,y=b[i-window-1:i-1],a[i-window-1:i-1]
+    reaction_a,reaction_b=a[i:i+horizon],b[i:i+horizon]
+    values=np.r_[x,y,reaction_a,reaction_b]
+    if not np.isfinite(values).all() or np.min(values)<=-1:
+        return {"status":"insufficient_evidence","reason":"missing"}
+    centered=x-x.mean()
+    if centered@centered < 1e-14:
+        return {"status":"insufficient_evidence","reason":"flat"}
+    beta=float(centered@(y-y.mean())/(centered@centered))
+    alpha=float(y.mean()-beta*x.mean())
+    ar=reaction_a-alpha-beta*reaction_b
+    return dict(status="descriptive_only",method="ols-gap1-block-v1",window=window,horizon=horizon,
+                beta=beta,alpha=alpha,ar=ar.tolist(),car=float(ar.sum()),
+                market_adjusted=float((reaction_a-reaction_b).sum()))
+
+
 def abnormal_returns(asset, benchmark, entries, horizon=5, window=120):
     """Single asset and benchmark. Entry is a common close, followed by h returns."""
     a, b = np.asarray(asset, dtype=float), np.asarray(benchmark, dtype=float)
@@ -170,33 +220,11 @@ def abnormal_returns(asset, benchmark, entries, horizon=5, window=120):
         if i <= last:
             rejected["overlap"] += 1
             continue
-        if i < window + 1 or i + horizon > len(a):
-            rejected["missing"] += 1
+        row=market_model_reaction(a,b,i,horizon,window)
+        if row["status"]!="descriptive_only":
+            rejected[row["reason"]]+=1
             continue
-        sample = slice(i - window - 1, i - 1)
-        reaction = slice(i, i + horizon)
-        x, y = b[sample], a[sample]
-        values = np.r_[x, y, a[reaction], b[reaction]]
-        if not np.isfinite(values).all() or np.min(values) <= -1:
-            rejected["missing"] += 1
-            continue
-        centered = x - x.mean()
-        if centered @ centered < 1e-14:
-            rejected["flat"] += 1
-            continue
-        beta = float(centered @ (y - y.mean()) / (centered @ centered))
-        alpha = float(y.mean() - beta * x.mean())
-        ar = a[reaction] - alpha - beta * b[reaction]
-        accepted.append(
-            dict(
-                index=i,
-                beta=beta,
-                alpha=alpha,
-                ar=ar.tolist(),
-                car=float(ar.sum()),
-                market_adjusted=float((a[reaction] - b[reaction]).sum()),
-            )
-        )
+        accepted.append(dict(index=i,**{k:row[k] for k in ("beta","alpha","ar","car","market_adjusted")}))
         last = i + horizon - 1
     result = dict(
         method="ols-gap1-block-v1",

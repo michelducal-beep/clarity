@@ -4,3 +4,17 @@
 `python -m pytest backend/tests/test_news_events.py` from repository root with backend imports configured (or run from backend): durable ingest, duplicates and corrections, concurrent claims, retries, bad numeric claims, source provenance, no portfolio in model payload, 75 Decimal exposure cases, and 150-title taxonomy test.
 
 `python backend/news_acceptance.py --model` checks configured local Qwen3 8B, uses a disposable isolated DB and 50 distinct examples, records results requiring human assessment. It exits 2 when model/service unavailable. No cloud requests. This environment has no configured local Ollama/RTX 3070; completed real model cases: 0/50. No independent semantic economic score, real-world dedup/entity F1 or portfolio-event recall is asserted. For independent assessment, use a separately labeled real-event holdout and blind reviewers. 
+
+## Second iteration, 2026-12-19
+Offline controlled metrics via news_acceptance.py (current CI publishes news-acceptance.json):
+| Suite | Count | Before correction | After |
+|---|---:|---:|---:|
+| Clear taxonomy titles | 150 | Macro-F1 1.000 | Macro-F1 1.000 |
+| Development dedup pairs | 32 | F1 0.769 (TP10 FP0 FN6) | F1 1.000 (TP16 FP0 FN0) |
+| Development entity mapping | 30 | F1 1.000 | F1 1.000 (TP27 FP0 FN0) |
+| Held-out dedup paraphrases | 16 | F1 0.545 (TP3 FP0 FN5) | F1 0.545 — **FAIL target .95** |
+| Held-out entity cases | 12 | F1 0.941 (TP8 FP1 FN0) | 1.000 after correcting Apple fruit ambiguity; this is now a regression set for entity rule, not untouched entity holdout |
+
+The 16 dedup holdout cases were authored after aliases were defined, and were not used to tune the dedup algorithm; they are hypothetical and not independently labeled by a third party. The held-out entity false positive was fixed, so the post-fix number is NOT independent. More diverse real-world holdout still required. Models and market feeds were not simulated as real results. 75 independent Decimal exposure combinations remain passing; 50 actual Qwen completions: 0, BLOCKED_EXTERNAL.
+
+Real source smoke test separate from synthetic fixtures: Fed 20 + ECB 10 → articles 30, clusters 30, pending 30, metadata PASS (actual adapter and actual isolated SQLite, not a model benchmark). FRED HTTP 403. No real model inference on these reports.

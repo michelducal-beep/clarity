@@ -79,6 +79,7 @@ def _article(raw, official=False, provider=None):
         url=url,
         tags=tags,
         category=impact.classify(title),
+        categories=impact.categories(title),
     )
     return news_events.normalize(row, raw, provider)
 
@@ -130,9 +131,11 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
         if len(ids) != 1 or token.upper() in blocked:
             continue
         key = next(iter(ids))
+        if token.upper() == registry[key].get("name", "").upper() and token.upper() != registry[key].get("ticker","").upper() and not impact.named_issuer_in_title(registry[key].get("name",""),title):
+            continue
         if (
             token.upper() == registry[key].get("name", "").upper()
-            and len(token) >= 5
+            and impact.named_issuer_in_title(registry[key].get("name", ""),title)
             or term.startswith("$")
             or token.isupper()
             and len(token) >= 3
@@ -156,7 +159,7 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
         if len(candidates) != 1 or len(term) < 5 or term in blocked:
             continue
         key = next(iter(candidates))
-        if term == registry[key].get("name", "").upper() and re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", title, re.I):
+        if term == registry[key].get("name", "").upper() and impact.named_issuer_in_title(registry[key].get("name", ""),title):
             direct.setdefault(key, "headline_match")
     factors = {
         e["source"]
@@ -215,7 +218,13 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
         etf_coverage={k: fund_coverage.get(k) for k in weights if registry.get(k, {}).get("kind") == "etf"},
         direct=direct_weight if weights else None,
         indirect=indirect if weights else None,
+        relevance_status="valued_links" if weights and exposure else "no_documented_link" if weights else "valuation_unavailable",
         importance=importance,
+        impact_score_version="linked-capital-heuristic-v1",
+        importance_class=(None if importance is None else "very_high" if importance >= .8 else "high" if importance >= .6 else "moderate" if importance >= .4 else "low"),
+        economic_importance=None,
+        evidence_quality=row.get("evidence_status", row.get("quality")),
+        novelty="revised" if row.get("article_count", 1) > 1 or row.get("is_correction") else "single_report",
         direction=None,
         uncertainty="unquantified",
         urgency=None,
@@ -375,6 +384,49 @@ def _history(row, keys):
     return result
 
 
+def portfolio_risk_context(weights, registry, affected):
+    """Reuse the risk engine on cached same-date USD bars; no quote calls or
+    cross-book snapshots. Current portfolio risk is not event causality."""
+    from datetime import date
+    import live_features as lf
+    if not weights:
+        return {"status": "insufficient_evidence", "reason": "valuation_unavailable"}
+    series, sources, missing = {}, {}, []
+    today = instant().date()
+    for key in sorted(weights):
+        try:
+            provider, symbol = lf.mapping(registry[key])
+            row = store.get_record("live_bars", f"{lf.VERSION}:{provider}:{symbol}")
+            if not row or row.get("source") != provider or row.get("symbol") != symbol:
+                raise ValueError()
+            bars = row["bars"]
+            last = max(bars)
+            if (today - date.fromisoformat(last)).days > (2 if provider == "CoinGecko" else 5):
+                raise ValueError()
+            series[key] = {d: lf.number(bar["price"]) for d, bar in bars.items() if d < str(today)}
+            sources[key] = dict(source=provider, symbol=symbol, through=last, retrieved=row.get("retrieved"))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            missing.append(key)
+    if missing:
+        return {"status": "insufficient_evidence", "reason": "missing_or_stale_history", "missing": missing}
+    try:
+        report = lf.compute(series, weights, None, registry, today)
+    except (ValueError, TypeError, KeyError, ArithmeticError):
+        return {"status": "insufficient_evidence", "reason": "insufficient_aligned_history"}
+    metrics = report["metrics"]
+    contribution = metrics["contributions"]
+    volatile = metrics["volatility"]
+    selected = [k for k in report["assets"] if k in affected]
+    signed = {k: contribution[i] for i,k in enumerate(report["assets"]) if k in selected} if contribution is not None else {}
+    return dict(status="success", as_of=report["as_of"], observations=report["observations"], sources=sources,
+                annualization=report["annualization"], volatility=volatile,
+                affected_contributions=signed,
+                affected_risk_share=math.fsum(signed.values()) / volatile if contribution is not None and volatile > 0 else None,
+                asset_order=report["assets"], correlation=metrics["correlation"],
+                downside_correlation=metrics["downside_correlation"], stress_correlations=metrics["stress_correlations"],
+                expected_shortfall=metrics["es"], method="current cached historical USD Ledoit-Wolf Euler risk; not causal attribution")
+
+
 def _context(uid, weights, registry):
     row = store.get_record(ARCHIVE, uid)
     if not row:
@@ -440,6 +492,7 @@ def _context(uid, weights, registry):
             for k in keys
         },
         portfolio_exposure=event["exposure"],
+        portfolio_risk=portfolio_risk_context(weights, registry, event["symbols"]),
         historical_data=history,
         asset_cards=known_cards,
         findings=[
@@ -450,6 +503,7 @@ def _context(uid, weights, registry):
             if not fact["stale"]
         ],
         observed_reactions=observed.summarize(row, keys),
+        outcome_validation=observed.event_outcomes(uid),
         current_macro=regimes.panel(),
         evidence_ids=[uid] + [r["article_id"] for r in row.get("article_evidence", [])],
         method=VERSION,
@@ -622,7 +676,7 @@ async def explain(uid, weights, registry, mode="context"):
         + " Powiązanie z nagłówkiem nie określa kierunku ani skali zmiany ceny. Sprawdź źródło i warunki scenariuszy."
     )
     if mode == "context":
-        response["analysis"] = event.get("semantic")
+        response["semantic"] = event.get("semantic")
         return response
     try:
         if mode == "local":

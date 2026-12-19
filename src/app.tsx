@@ -1126,9 +1126,9 @@ function exposure(p: Position, e: (typeof events)[number]) {
     share: sum(p.w.filter((_: number, i: number) => links[i])),
   };
 }
-type BrowserHeadline = import("./Live").Item & {image_url?:string;ai_impact?:{title:string;summary:string;importance:number;direction:string;rationale?:string};analysis_status?:string;article_count?:number;sources?:string[];lookthrough_exposure?:number|null;article_evidence?:{article_id:string;title:string;source:string;url?:string;content_status:string}[];semantic?:{claims:{article_id:string;quote:string;statement:string;kind:string;mechanism:string;direction:string}[];status:string}|null};
-const semanticStatus=(item:BrowserHeadline)=>item.semantic?"Hipotezy AI · niezweryfikowane":item.analysis_status==="failed"?"Analiza AI niedostępna":item.analysis_status?"Oczekuje na analizę AI":"Brak analizy AI";
-const newsScore = (item:BrowserHeadline) => typeof item.importance==="number" ? Math.round(100*item.importance) : null;
+type BrowserHeadline = import("./Live").Item & {image_url?:string;ai_impact?:{title:string;summary:string;importance:number;direction:string;rationale?:string};analysis_status?:string;relevance_status?:string;last_published?:string;possible_conflicting_events?:string[];article_count?:number;sources?:string[];lookthrough_exposure?:number|null;article_evidence?:{article_id:string;title:string;source:string;url?:string;content_status:string}[];semantic?:{claims:{article_id:string;quote:string;statement:string;kind:string;mechanism:string;direction:string}[];status:string}|null};
+const semanticStatus=(item:BrowserHeadline)=>item.semantic?"Hipotezy AI · niezweryfikowane":item.analysis_status==="failed"||item.analysis_status==="waiting_model"?"Analiza AI niedostępna":item.analysis_status?"Oczekuje na analizę AI":"Brak analizy AI";
+const newsScore = (item:BrowserHeadline) => item.relevance_status==="no_documented_link" ? null : typeof item.importance==="number" ? Math.round(100*item.importance) : null;
 let pendingNewsId = "";
 
 function useBrowserNews(p:Position, enabled=true) {
@@ -1141,11 +1141,11 @@ function useBrowserNews(p:Position, enabled=true) {
       try {
         const r=await api("live/dashboard-news",{visible_positions:JSON.parse(snapshot)});
         const now=Date.now();
-        const items:BrowserHeadline[]=r.status==="success"&&Array.isArray(r.items)?r.items
-          .filter((x:BrowserHeadline)=>Number.isFinite(Date.parse(x.published))&&Date.parse(x.published)<=now&&now-Date.parse(x.published)<=7*86400000)
+        const items:BrowserHeadline[]=Array.isArray(r.items)?r.items
+          .filter((x:BrowserHeadline)=>Number.isFinite(Date.parse(x.last_published??x.published))&&Date.parse(x.last_published??x.published)<=now&&now-Date.parse(x.last_published??x.published)<=7*86400000)
           .map((x:BrowserHeadline)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]}))
-          .filter((x:BrowserHeadline)=>(newsScore(x)??0)>0)
-          .sort((a:BrowserHeadline,b:BrowserHeadline)=>(newsScore(b)??0)-(newsScore(a)??0)): [];
+          .filter((x:BrowserHeadline)=>(newsScore(x)??0)>0||["rates","inflation","monetary","gdp","jobs","fiscal","trade","stability"].includes(x.category)||x.symbols.some(k=>Object.hasOwn(JSON.parse(snapshot),k)))
+          .sort((a:BrowserHeadline,b:BrowserHeadline)=>(newsScore(b)??-1)-(newsScore(a)??-1)||Date.parse(b.last_published??b.published)-Date.parse(a.last_published??a.published)): [];
         if(alive)setState({scope:snapshot,items,error:r.status==="insufficient_evidence"?"Brak pełnej aktualnej wyceny do oceny ekspozycji.":""});
       }catch{if(alive)setState({scope:snapshot,items:[],error:"Oczekiwanie na połączenie z serwerem wiadomości."})}
       finally{if(alive)timer=setTimeout(load,60000)}
@@ -1171,7 +1171,7 @@ function Feed({ p, limit = 3 }: Props & { limit?: number }) {
             <small>{e.source} · {new Date(e.published).toLocaleString("pl-PL")}</small>
           </span>
           <em data-high={(newsScore(e)??0)>=70} aria-label={"Istotność "+(newsScore(e)??"—")+"/100"}>
-            {(newsScore(e)??0)>=70?"Wysoki":(newsScore(e)??0)>=35?"Średni":"Niski"}
+            {newsScore(e)==null?"Nieustalony":(newsScore(e)??0)>=70?"Wysoki":(newsScore(e)??0)>=35?"Średni":"Niski"}
           </em>
         </button>
       ))}
@@ -1321,7 +1321,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     </div>
     <p>{event.semantic?.claims.find(c=>c.kind==="hypothesis")?.statement??"Nagłówek źródłowy. "+semanticStatus(event)}{event.semantic?.claims.some(c=>c.kind==="hypothesis")?" (Hipoteza AI, nie prognoza.)":""}</p>
     <div className="eventStats"><span>Powiązane instrumenty<b>{event.symbols.length}</b></span><span>Ekspozycja<b>{pct(event.exposure??NaN)}</b></span><span>Istotność modelowa<b>{newsScore(event)??"—"}/100</b></span></div>
-    <details><summary>Jak wyliczono wpływ?</summary><p>Ekspozycja to udział powiązanych pozycji; istotność jest ważona siłą udokumentowanych powiązań, nie prognozuje ceny. {event.lookthrough_exposure!=null&&event.lookthrough_exposure>0?"Udział kapitału przez znane składy ETF: "+pct(event.lookthrough_exposure)+".":""}</p><p>{semanticStatus(event)}. {event.article_count??1} artykuł(y); niezależność źródeł niepotwierdzona.</p>{event.article_evidence?.map(a=><p key={a.article_id}>{a.source}: {a.url?<a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a>:a.title} ({a.content_status==="excerpt"?"fragment":"nagłówek"})</p>)}{event.semantic?.claims.map((c,i)=><p key={i}>{c.kind==="hypothesis"?"Hipoteza":"Cytat źródłowy"}: {c.statement} — {event.article_evidence?.find(a=>a.article_id===c.article_id)?.source??"źródło"}{c.kind==="hypothesis"?" · dowód: "+c.quote:""}</p>)}</details>
+    <details><summary>Jak wyliczono wpływ?</summary><p>Ekspozycja to udział powiązanych pozycji; istotność jest nieskalibrowaną heurystyką ważoną siłą udokumentowanych powiązań, nie prognozuje ceny. {event.lookthrough_exposure!=null&&event.lookthrough_exposure>0?"Udział kapitału przez znane składy ETF: "+pct(event.lookthrough_exposure)+".":""}</p><p>{semanticStatus(event)}. {event.article_count??1} artykuł(y); niezależność źródeł niepotwierdzona. {event.possible_conflicting_events?.length?"Wykryto potencjalnie rozbieżne doniesienia — potrzebna weryfikacja.":""}</p>{event.article_evidence?.map(a=><p key={a.article_id}>{a.source}: {a.url?<a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a>:a.title} ({a.content_status==="excerpt"?"fragment":"nagłówek"})</p>)}{event.semantic?.claims.map((c,i)=><p key={i}>{c.kind==="hypothesis"?"Hipoteza":"Cytat źródłowy"}: {c.statement} — {event.article_evidence?.find(a=>a.article_id===c.article_id)?.source??"źródło"}{c.kind==="hypothesis"?" · dowód: "+c.quote:""}</p>)}</details>
     <h2>Kierunek wpływu</h2><p>Nieustalony · hipotezy dotyczą mechanizmów, nie stopy zwrotu portfela.</p>
     <h2>Historyczne reakcje</h2>
     <Action name="Sprawdź zweryfikowane analogie" run={async()=>{const r:import("./Live").Detail=await api("live/dashboard-news",{event_id:event.id,visible_positions:visiblePositions(p)});const rows=Object.entries(r.context?.historical_data??{}).flatMap(([asset,h])=>Object.entries(h).filter(([,v])=>v.median!=null&&v.count>0).map(([days,v])=><p key={asset+days}>{asset} · {days} sesji · mediana {pct(v.median!)} · {v.count} obserwacji · względem {v.benchmark}</p>));return rows.length?rows:"Brak zweryfikowanych analogii dla tego kontekstu."}}/>
@@ -1340,7 +1340,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
       <span style={{width:68,height:68,overflow:"hidden",borderRadius:10,display:"block",position:"relative"}}><NewsCover url={x.image_url} category={x.category}/></span>
       <span style={{minWidth:0,display:"grid",gap:6}}><b style={{fontSize:14,lineHeight:1.35,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{x.ai_impact?.title??x.title}</b>
       <small style={{opacity:.75}}>{x.source} · {new Date(x.published).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small>
-      <small>{semanticStatus(x)}</small></span>
+      <small>{newsScore(x)==null?"Brak potwierdzonej oceny wpływu":semanticStatus(x)}</small></span>
       <span style={{display:"grid",justifyItems:"center",gap:3,minWidth:66}}><svg width="64" height="40" viewBox="0 0 64 40" role="img" aria-label={"Istotność "+(newsScore(x)??0)+" na 100"}><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke="#263d4c" strokeWidth="4" strokeLinecap="round" pathLength="100"/><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke={(newsScore(x)??0)>=80?"#e59b67":(newsScore(x)??0)>=60?"#e3bf73":"#77b6da"} strokeWidth="4" strokeLinecap="round" pathLength="100" strokeDasharray={String(newsScore(x)??0)+" 100"}/><text x="32" y="28" textAnchor="middle" fill="#e1edf5" fontSize="16" fontWeight="600">{newsScore(x)??"—"}</text><text x="32" y="39" textAnchor="middle" fill="#8ca7b9" fontSize="8">/100</text></svg><small style={{fontSize:10,color:"#b9cedb"}}>{newsScore(x)==null?"Brak danych":(newsScore(x)??0)>=80?"Krytyczny":(newsScore(x)??0)>=60?"Wysoki":(newsScore(x)??0)>=40?"Umiarkowany":"Niski"}</small></span>
     </button>)} </>}
     {!ai&&<button className="primary" aria-label="Otwórz Clarity AI" aria-expanded={chatOpen} onClick={()=>setChatOpen(true)} style={{position:"fixed",right:16,bottom:"calc(86px + env(safe-area-inset-bottom))",width:48,height:48,borderRadius:24,zIndex:30,padding:0,fontSize:23,boxShadow:"0 4px 20px #0005"}}>✦</button>}

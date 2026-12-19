@@ -158,3 +158,166 @@ def test_pipeline_archives_official_without_portfolio(db):
     assert event["article_evidence"][0]["content_status"] == "excerpt"
     assert "weights" not in event and "share" not in event
     assert len(store.records(ne.JOBS)) == 1
+
+
+def test_model_outage_preserves_queue_after_many_attempts(db, monkeypatch):
+    uid, = lc.archive_articles([article(db)])
+    event = store.get_record(ne.EVENTS, uid)
+    async def down(*args):
+        raise ne.providers.IntegrationUnavailable("private endpoint unavailable")
+    monkeypatch.setattr(ne.providers, "local_completion", down)
+    for _ in range(7):
+        assert run(ne.process_one("qwen3:8b"))
+        job = store.get_record(ne.JOBS, event["revision"])
+        assert job["status"] == "waiting_model"
+        assert "private endpoint" not in str(job)
+        store.archive(ne.JOBS, {job["id"]: dict(job, next_at=db.isoformat())})
+    async def restored(model, prompt, payload, schema):
+        proof = payload["articles"][0]
+        return json.dumps(dict(claims=[dict(article_id=proof["article_id"], quote="demand outlook",
+            kind="hypothesis", mechanism="demand", statement="Popyt może zmienić marże.", direction="uncertain"),
+            {"article_id":"invalid", "unexpected": True}], missing_data=[]))
+    monkeypatch.setattr(ne.providers, "local_completion", restored)
+    assert run(ne.process_one("qwen3:8b"))
+    output = store.get_record(ne.ANALYSES, event["revision"])
+    assert output["status"] == "partial_semantics" and output["discarded"] == 1
+
+
+def test_reclaim_after_restart(db):
+    import os
+    import subprocess
+    import sys
+    uid, = lc.archive_articles([article(db)])
+    leased, _ = ne.claim_job()
+    store.archive(ne.JOBS, {leased["id"]: dict(leased, next_at=db.isoformat())})
+    # A separate Python process reopens the same real SQLite database.
+    result = subprocess.run([sys.executable, "-c",
+        "import news_events as n,json; print(json.dumps(n.claim_job()[0]))"],
+        capture_output=True, text=True, timeout=30, check=True, env=os.environ.copy())
+    new = json.loads(result.stdout)
+    assert new["id"] == leased["id"] and new["lease"] != leased["lease"]
+    assert not ne.finish(leased, error="late")
+    assert ne.finish(new,error="retry")
+
+
+def test_multi_label_and_distinct_actor_order(db):
+    a=lc._article(article(db,"AAPL acquisition of NVDA"))
+    b=lc._article(article(db,"NVDA acquisition of AAPL",source="other"))
+    assert ne.similarity(a,b) == 0
+    a=lc._article(article(db,"Fed raises interest rates amid inflation and trade tariffs"))
+    assert set(a["categories"]) >= {"rates","inflation","monetary","trade"}
+    a=lc._article(article(db,"BTC regulation proposal advances"))
+    assert "crypto_regulation" in a["categories"]
+
+
+def test_matching_control_set():
+    from news_acceptance import matching_benchmark
+    result = matching_benchmark()
+    assert result["dedup"]["cases"] == 32 and result["dedup"]["f1"] >= .95
+    assert result["entity"]["cases"] == 30 and result["entity"]["f1"] >= .95
+
+
+def test_fred_current_vintage_parser(monkeypatch):
+    import providers
+    async def fetch(*args, **kwargs):
+        return b"observation_date,DFF\n2025-01-03,4.3\n2025-01-02,4.4\n2099-01-01,99\n"
+    monkeypatch.setattr(providers, "fetch", fetch)
+    result = run(providers.fred())
+    assert result["date"].isoformat()=="2025-01-03" and result["percent"]==4.3
+
+
+def test_risk_context_reference_and_missing(db):
+    import live_features as lf
+    import math
+    today = lc.instant().date()
+    # 100 common closes, identical series and equal weights -> equal Euler
+    # risk contributions by symmetry, independent of covariance estimator.
+    dates=[today-timedelta(days=i) for i in range(100,0,-1)]
+    values=[100]
+    for i in range(1,len(dates)):
+        values.append(values[-1]*(1+(.012 if i%2 else -.009)))
+    reg={k:dict(ticker=k,kind="equity",currency="USD",providers={"eod":f"{k}.US"}) for k in ("AAA","BBB")}
+    for k in reg:
+        store.archive("live_bars",{f"{lf.VERSION}:EODHD:{k}.US":dict(source="EODHD",symbol=f"{k}.US",
+            retrieved=lc.instant().isoformat(),bars={d.isoformat():dict(price=v) for d,v in zip(dates,values)})})
+    result=lc.portfolio_risk_context({"AAA":.5,"BBB":.5},reg,["AAA"])
+    assert result["status"]=="success" and result["observations"]==99
+    assert result["affected_risk_share"]==pytest.approx(.5,abs=1e-12)
+    assert result["affected_contributions"]["AAA"]==pytest.approx(result["volatility"]/2,abs=1e-12)
+    assert result["correlation"][0][1]==pytest.approx(1)
+    assert lc.portfolio_risk_context({"AAA":.5,"CCC":.5},reg,["AAA"])["status"]=="insufficient_evidence"
+
+
+def test_public_observations_is_not_bound_to_server_book(db, monkeypatch):
+    import observed
+    registry={"A":dict(kind="equity",currency="USD",providers={"eod":"A.US"})}
+    store.archive(observed.QUEUE,{"k":dict(uid="k",asset="A",symbol="A.US",benchmark="SPY.US",source="EODHD",
+        seen=(db-timedelta(days=10)).isoformat())})
+    seen=[]
+    async def history(source,symbol,today):
+        seen.append(symbol)
+        return {},False
+    monkeypatch.setattr(observed.lf,"history",history)
+    assert run(observed.daily({},registry))["series"] == 0
+    assert run(observed.daily({},registry,public_scope=True))["series"] == 2
+    assert sorted(seen)==["A.US","SPY.US"]
+
+
+def test_market_model_separates_expected_and_unexpected_returns():
+    import impact
+    import numpy as np
+    # True pre-event model: r_a=0.001+1.5*r_b, explicit shock .02
+    b=np.tile(np.array([-.012,.009,.005,-.002]),35)
+    a=.001+1.5*b
+    a[122:127]+=.02
+    x=impact.market_model_reaction(a,b,122,5)
+    assert x["status"]=="descriptive_only"
+    assert x["alpha"]==pytest.approx(.001,abs=1e-12)
+    assert x["beta"]==pytest.approx(1.5,abs=1e-12)
+    assert x["car"]==pytest.approx(.1,abs=1e-12)
+    assert impact.market_model_reaction(a,b,10,5)["status"]=="insufficient_evidence"
+    assert impact.market_model_reaction(a,np.zeros_like(b),122,5)["reason"]=="flat"
+
+
+def test_ordinary_language_issuer_not_portfolio_link(db):
+    import pipeline
+    reg={"AAPL":dict(ticker="AAPL",name="Apple",mic="XNAS",kind="equity")}
+    for title in ("Apple harvest delayed by bad weather","APPLE orchard suffers drought"):
+        raw=lc._article(dict(title=title,source="fixture",published_at=db.isoformat()))
+        row=lc._exposure(raw,{"AAPL":1},reg,lc._index(reg),[],[])
+        assert row["symbols"]==[] and "AAPL" not in pipeline.mentions(title)
+
+
+def test_scenario_reference_and_no_private_snapshot(db):
+    uid, = lc.archive_articles([article(db)])
+    reg={"NVDA":dict(ticker="NVDA",name="NVIDIA",mic="XNAS",kind="equity"),
+         "AAPL":dict(ticker="AAPL",name="Apple",mic="XNAS",kind="equity")}
+    store.archive("financial_snapshot_v1",{"private":dict(weights={"NVDA":.4,"AAPL":.6},secret="private_scope")})
+    ctx=lc._context(uid,{"NVDA":.4,"AAPL":.6},reg)
+    assert "private_scope" not in str(ctx)
+    assert [r["contribution"] for r in ctx["sensitivity"]]==pytest.approx([-.02,.02],abs=1e-12)
+    assert lc._context(uid,{},reg)["sensitivity"]==[]
+
+
+def test_observed_market_model_is_append_only(db):
+    import observed
+    import live_features as lf
+    today=lc.instant().date()
+    days=[today-timedelta(days=i) for i in range(150,0,-1)]
+    seen=today-timedelta(days=7)
+    values={"A.US":[100],"SPY.US":[100]}
+    for i,day in enumerate(days[1:],1):
+        benchmark=.01 if i%2 else -.009
+        asset=.001+1.5*benchmark+(.02 if day>seen+timedelta(days=1) else 0)
+        values["SPY.US"].append(values["SPY.US"][-1]*(1+benchmark))
+        values["A.US"].append(values["A.US"][-1]*(1+asset))
+    for k,v in values.items():
+        store.archive("live_bars",{f"{lf.VERSION}:EODHD:{k}":dict(bars={d.isoformat():dict(price=p) for d,p in zip(days,v)})})
+    store.archive(observed.QUEUE,{"k":dict(uid="k",asset="A",symbol="A.US",benchmark="SPY.US",source="EODHD",
+        seen=datetime.combine(seen,datetime.min.time(),timezone.utc).isoformat(),published=db.isoformat(),event="e",category="rates",event_revision="r")})
+    assert observed.settle()==2
+    outcome=store.get_record(observed.DONE,"k:5")
+    assert outcome["market_model"]["car"]==pytest.approx(.1,abs=1e-9)
+    assert outcome["validation_status"]=="observed_unverified" and outcome["event_revision"]=="r"
+    assert observed.settle()==0 and store.get_record(observed.DONE,"k:5")==outcome
+    assert len(observed.event_outcomes("e"))==2

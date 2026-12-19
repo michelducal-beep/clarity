@@ -55,6 +55,9 @@ async def model(model, prompt, payload, schema):
         if not await asyncio.to_thread(reply_release.wait, 20):
             raise AssertionError("reply gate was not released")
     await asyncio.sleep(.2)
+    if schema and "claims" in schema.get("properties", {}):
+        proof=payload["articles"][0]
+        return json.dumps({"claims":[{"article_id":proof["article_id"],"quote":proof["title"],"kind":"hypothesis","mechanism":"demand","statement":"Popyt może zmienić marże.","direction":"uncertain"}],"missing_data":[]})
     answer = "Dostępne dane wymagają sprawdzenia."
     return json.dumps({"corrected_answer": answer}) if schema else answer
 
@@ -64,13 +67,23 @@ live.market.request = quote
 live.live_features.fetch_history = bars
 providers.local_completion = model
 
-# An actual stored headline and actual exposure computation. No paid calls.
+# Real ingestion, persistent cluster and semantic validator; fixture model
+# transport and prices only. No paid calls or data from private portfolios.
 from datetime import UTC, datetime, timedelta
+import asyncio
+import news_events
 import store
-row=live.live_context._article(dict(title="NVDA earnings update",source="fixture",
-    published_at=(datetime.now(UTC)-timedelta(hours=1)).isoformat(),
-    entities=[dict(symbol="NVDA",exchange="NASDAQ")]))
-store.archive(live.live_context.ARCHIVE,{row["id"]:row})
+published=datetime.now(UTC)-timedelta(hours=1)
+news_uid,=live.live_context.archive_articles([
+    dict(title="NVDA earnings update",source="fixture",published_at=published.isoformat(),
+         entities=[dict(symbol="NVDA",exchange="NASDAQ")]),
+    dict(title="NVIDIA earnings update",source="fixture2",published_at=(published+timedelta(seconds=1)).isoformat(),
+         entities=[dict(symbol="NVDA",exchange="NASDAQ")])
+])
+assert asyncio.run(news_events.process_one("fixture"))
+event=store.get_record(news_events.EVENTS,news_uid)
+assert event["article_count"]==2
+assert store.get_record(news_events.ANALYSES,event["revision"])["claims"]
 
 # A browser session must not need the private server ledger.
 async def no_ledger(*args, **kwargs):
@@ -121,8 +134,19 @@ def check(page, width, engine):
     page.locator('[data-page="impact"]').wait_for()
     expect(page.get_by_text("NVDA earnings update",exact=True).first).to_be_visible()
     has(page,"39,68%")
+    has(page,"Popyt może zmienić marże.")
+    page.get_by_text("Jak wyliczono wpływ?",exact=True).click()
+    has(page,"2 artykuł(y)")
     click(page,"Sprawdź zweryfikowane analogie")
     has(page,"Brak zweryfikowanych analogii")
+    if width==390:
+        click(page,"Omów wydarzenie w Clarity AI")
+        page.locator('[data-page="ai"]').wait_for()
+        with page.expect_response(lambda r:r.url.endswith("/live/chat"),timeout=40000) as response:
+            page.press("#prompt","Enter")
+        assert response.value.ok
+        assert response.value.request.post_data_json["event_id"]==news_uid
+        assert response.value.json()["tools"]["event"]["semantic"]["claims"]
     click(page,"Start")
     page.locator('[data-page="home"]').wait_for()
     has(page,"NVDA earnings update")

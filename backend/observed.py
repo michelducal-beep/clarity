@@ -5,6 +5,7 @@ from statistics import median
 import hashlib
 import math
 import live_features as lf
+import impact
 import store
 
 QUEUE = "observed_pending_v1"
@@ -97,6 +98,16 @@ def settle():
             except (KeyError, TypeError, ValueError, ArithmeticError):
                 continue
             if math.isfinite(x - y):
+                # Same common closes; no post-event values enter estimation.
+                pre=sorted(d for d in a.keys() & b.keys() if d < days[0])[-122:]
+                window_days=pre+days[:n+1]
+                market_model={"status":"insufficient_evidence","reason":"missing_or_gapped_pre_event_window"}
+                if len(pre)>=121 and all((datetime.fromisoformat(v)-datetime.fromisoformat(u)).days<=5 for u,v in zip(window_days,window_days[1:])):
+                    try:
+                        aa,bb=([lf.number(t[v]["price"])/lf.number(t[u]["price"])-1 for u,v in zip(window_days,window_days[1:])] for t in (a,b))
+                        market_model=impact.market_model_reaction(aa,bb,len(pre),n)
+                    except (KeyError,ValueError,TypeError,ArithmeticError):
+                        pass
                 updates[key] = dict(
                     row,
                     horizon=n,
@@ -106,6 +117,9 @@ def settle():
                     asset_return=x,
                     benchmark_return=y,
                     excess=x - y,
+                    market_model=market_model,
+                    validation_status="observed_unverified",
+                    limitations=["non_causal", "other_concurrent_events_not_controlled"],
                 )
     written = 0
     if updates:
@@ -115,6 +129,10 @@ def settle():
                     store.archive_in(sql, DONE, {k: row})
                     written += 1
     return written
+
+
+def event_outcomes(event_id):
+    return [r for r in store.records(DONE,limit=5000) if r["event"]==event_id]
 
 
 def summarize(event, keys):
@@ -151,7 +169,7 @@ def summarize(event, keys):
     ]
 
 
-async def daily(weights, registry):
+async def daily(weights, registry, *, public_scope=False):
     """Refresh only eligible held assets with outstanding observations."""
     import asyncio
     import providers
@@ -161,7 +179,7 @@ async def daily(weights, registry):
     done = store.batch(DONE, [r["uid"] + ":60" for r in pending])
     required = set()
     for r in pending:
-        if r["asset"] not in weights or r["uid"] + ":60" in done:
+        if (not public_scope and r["asset"] not in weights) or r["uid"] + ":60" in done:
             continue
         if not 1 < (today - datetime.fromisoformat(r["seen"]).date()).days <= 180:
             continue
@@ -172,6 +190,14 @@ async def daily(weights, registry):
             continue
         required.update((r["source"], r[k]) for k in ("symbol", "benchmark"))
     failed = 0
+    # Finite budget for opt-in public monitoring. Never add private portfolio IDs.
+    deferred = 0
+    if public_scope and len(required) > 24:
+        # Rotate deterministic daily pages so the same symbols cannot starve the rest.
+        ordered = sorted(required)
+        offset = (today.toordinal() * 24) % len(ordered)
+        required = set((ordered + ordered)[offset:offset+24])
+        deferred = len(ordered) - len(required)
     for source, symbol in sorted(required):
         try:
             _, stale = await lf.history(source, symbol, today)
@@ -186,7 +212,8 @@ async def daily(weights, registry):
         ):
             failed += 1
     return dict(
-        status="partial" if failed else "success",
+        status="partial" if failed or deferred else "success",
+        deferred=deferred,
         closed=await asyncio.to_thread(settle),
         series=len(required),
         failed=failed,

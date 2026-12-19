@@ -522,3 +522,18 @@ def test_scheduled_news_independent_of_valuation(client, monkeypatch, count):
         asyncio.run(live.scheduled(15, 50))
     assert calls == [{}]
     assert store.get_record("live_schedule", "main")["news_status"] == "success"
+
+
+def test_cluster_alert_concurrent_update_without_second_push(client):
+    from concurrent.futures import ThreadPoolExecutor
+    client.post("/live/alerts",json=dict(enabled=True,quiet_from=0,quiet_until=0,daily_limit=3))
+    row=dict(published=m.now().isoformat(),symbols=["BTC"],id="cluster",revision="r1",
+             source="fixture",importance=.75,title="event",category="rates")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        sent=list(pool.map(lambda _:live.notify("main",[row]),range(12)))
+    assert sum(bool(v) for v in sent)==1
+    item,=store.records("live_alerts:main")
+    client.post("/live/alerts/"+item["uid"]+"/read")
+    assert not live.notify("main",[dict(row,revision="r2",importance=.90,title="updated")])
+    update,=store.records("live_alerts:main")
+    assert update["uid"]==item["uid"] and update["revision"]=="r2" and update["read"]

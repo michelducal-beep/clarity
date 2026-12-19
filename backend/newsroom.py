@@ -8,7 +8,7 @@ import re
 import time
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from xml.etree.ElementTree import ParseError
 
@@ -184,10 +184,44 @@ async def scheduled(minutes):
                     [0] * len(assets),
                     None if source == "marketaux" else await collect(source),
                 )
-                monitor[source] = {"checked": utc(), "items": len(items)}
+                monitor[source] = {"checked": utc(), "items": len(items), "status": "success"}
+                store.archive("news_source_status_v1", {source: dict(monitor[source], source=source, last_success=monitor[source]["checked"])})
             except Exception:
-                monitor[source] = {"checked": utc(), "error": "unavailable"}
+                previous = store.get_record("news_source_status_v1", source) or {}
+                monitor[source] = {"checked": utc(), "error": "unavailable", "status": "provider_unavailable", "last_success": previous.get("last_success")}
+                store.archive("news_source_status_v1", {source: dict(monitor[source], source=source)})
+        if os.getenv("LIVE_DAILY_REACTIONS") == "1":
+            try:
+                await public_observations()
+            except Exception:
+                import logging
+                logging.getLogger(__name__).warning("Public news observations unavailable")
         await asyncio.sleep(minutes * 60)
+
+
+async def public_observations():
+    import live_context
+    import live_market
+    import observed
+    registry = await asyncio.to_thread(live_market.registry)
+    items = await asyncio.to_thread(live_context.recent_items, {}, registry)
+    await asyncio.to_thread(observed.capture, items, registry)
+    day = datetime.now(timezone.utc).date().isoformat()
+    prior = store.get_record("news_outcome_jobs_v1", day)
+    if prior and prior.get("status") in ("success", "partial"):
+        return prior
+    # Reserve once a day (separate from server-book close jobs); retry once
+    # after crash via a short lease on the next scheduler cycle.
+    with store.database(serialized=True) as sql:
+        row = news_events.read(sql, "news_outcome_jobs_v1", day)
+        if row and row.get("status") in ("success", "partial"):
+            return row
+        if row and row.get("status") == "running" and datetime.fromisoformat(row["at"]) > datetime.now(timezone.utc) - timedelta(minutes=30):
+            return row
+        store.archive_in(sql, "news_outcome_jobs_v1", {day: {"status": "running", "at": utc()}})
+    result = await observed.daily({}, registry, public_scope=True)
+    store.archive("news_outcome_jobs_v1", {day: dict(result, at=utc())})
+    return result
 
 
 @asynccontextmanager
@@ -213,7 +247,8 @@ router = APIRouter(lifespan=lifespan)
 
 @router.get("/news/schedule")
 def schedule():
-    return dict(monitor, semantic_jobs=news_events.status())
+    persisted = {r["source"]: r for r in store.records("news_source_status_v1")}
+    return dict(persisted, semantic_jobs=news_events.status())
 
 
 class Allocation(BaseModel):

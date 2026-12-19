@@ -80,33 +80,70 @@ def normalize(row, raw=None, provider=None):
     return record
 
 
+# Controlled lexical aliases, not embeddings or a learned semantic model.
+# Preserve numbers, calendar periods and opposition/negation; do not remove
+# arbitrary issuer names or economic verbs.
+_ALIASES = (
+    (r"\bfederal reserve\b", "fed"), (r"\bbasis points?\b", "bps"),
+    (r"\bnvidia\b", "nvda"), (r"\bapple\b", "aapl"),
+    (r"\bbitcoin\b", "btc"), (r"\b(?:raises?|hikes?|increases?)\b", "raise"),
+    (r"\b(?:cuts?|lowers?|reduces?)\b", "cut"),
+    (r"\b(?:falls?|declines?)\b", "fall"), (r"\b(?:rises?)\b", "rise"),
+    (r"\bbeats?\b", "beat"), (r"\bmiss(?:es)?\b", "miss"),
+    (r"\b(?:approves?|approved)\b", "approve"), (r"\brejects?\b", "reject"),
+    (r"\b(?:denies|denied|deny)\b", "deny"), (r"\b(?:confirms?|confirmed)\b", "confirm"),
+)
+
+
+def canonical_title(title):
+    title = title.casefold()
+    for pattern, replacement in _ALIASES:
+        title = re.sub(pattern, replacement, title)
+    return " ".join(re.findall(r"[^\W_]+", title, re.UNICODE))
+
+
 def tokens(title):
-    return frozenset(re.findall(r"[^\W_]{2,}", title.casefold(), re.UNICODE))
+    return frozenset(t for t in canonical_title(title).split()
+                     if len(t) >= 2 and t not in ("by", "today", "the", "a", "an"))
 
 
 def signature(row):
-    # Numeric/action mismatches are sufficient to refuse a fuzzy merge. 
-    # Exact same-title reports may still be syndicated; never call them independent.
-    title = row["title"].casefold()
-    numbers = tuple(sorted(re.findall(r"\d+(?:[.,]\d+)?%?", title)))
-    verbs = frozenset(re.findall(r"\b(?:raises?|hikes?|cuts?|lowers?|falls?|rises?|beats?|misses?|approves?|rejects?|denies?|confirms?|halts?|resumes?|podnosi|obniża|spada|rośnie)\b", title))
-    entities = frozenset((t["symbol"], t.get("mic") or t.get("exchange") or "") for t in row.get("tags", []) if t.get("symbol"))
+    title = canonical_title(row["title"])
+    numbers = tuple(sorted(re.findall(r"\d+(?:[.,]\d+)?%?", row["title"])))
+    verbs = frozenset(re.findall(r"\b(?:raise|cut|fall|rise|beat|miss|approve|reject|deny|confirm|halts?|resumes?|imposes?|lifts?|worsens?|not|no|podnosi|obniża|spada|rośnie)\b", title))
+    aliases = {"NASDAQ":"XNAS","NYSE":"XNYS","NYSE ARCA":"ARCX"}
+    entities = frozenset((t["symbol"], aliases.get(t.get("mic") or t.get("exchange") or "", t.get("mic") or t.get("exchange") or ""))
+                         for t in row.get("tags", []) if t.get("symbol"))
     return numbers, verbs, entities
+
+
+def incompatible_entities(a, b):
+    # A missing venue does not refute an identity, but two distinct venues
+    # or explicit different provider symbols do.
+    return a and b and not any(x == y and (not v or not w or v == w) for x,v in a for y,w in b)
+
+
+def issuer_order(title):
+    return tuple(dict.fromkeys(t for t in canonical_title(title).split()
+                               if t.upper() in providers.assets))
 
 
 def similarity(a, b):
     if abs((datetime.fromisoformat(a["published"]) - datetime.fromisoformat(b["published"])).total_seconds()) > HOURS * 3600:
         return 0.0
     x, y = tokens(a["title"]), tokens(b["title"])
-    if x == y and len(x) >= 3:
-        # Explicit incompatible identities outweigh matching text.
-        ea, eb = signature(a)[2], signature(b)[2]
-        return 1.0 if not (ea and eb and ea.isdisjoint(eb)) else 0.0
+    ao, bo = issuer_order(a["title"]), issuer_order(b["title"])
+    if len(ao) >= 2 and set(ao) == set(bo) and ao != bo:
+        return 0.0
+    if canonical_title(a["title"]) == canonical_title(b["title"]) and len(x) >= 3:
+        na,va,ea = signature(a)
+        nb,vb,eb = signature(b)
+        return 1.0 if na == nb and va == vb and not incompatible_entities(ea, eb) else 0.0
     if a["category"] != b["category"] or a["category"] == "other":
         return 0.0
     na, va, ea = signature(a)
     nb, vb, eb = signature(b)
-    if na != nb or va != vb or (ea and eb and ea.isdisjoint(eb)):
+    if na != nb or va != vb or incompatible_entities(ea, eb):
         return 0.0
     return len(x & y) / max(1, len(x | y)) if len(x & y) >= 4 else 0.0
 
@@ -166,9 +203,21 @@ def ingest(articles):
             if old:
                 event["acquired"] = min(event["acquired"], old["acquired"])
             event["published"] = event["first_published"]
+            event["is_correction"] = bool(prior) or bool(old and old.get("is_correction"))
+            related = []
+            for k, candidate in candidates.items():
+                if k == uid or candidate["category"] != event["category"] or abs((datetime.fromisoformat(candidate["published"])-datetime.fromisoformat(event["published"])).total_seconds()) > HOURS*3600:
+                    continue
+                x, y = tokens(candidate["title"]), tokens(event["title"])
+                if len(x & y) >= 4 and len(x & y)/max(1,len(x | y)) >= .65 and signature(candidate)[:2] != signature(event)[:2]:
+                    related.append(k)
+            event["possible_conflicting_events"] = sorted(related)[:10]
             event["evidence_status"] = "multiple_publishers_unverified_independence" if len(event["sources"]) > 1 else "single_publisher"
             ev = [{k: r[k] for k in ("article_id", "title", "excerpt", "published", "first_seen", "source", "provider", "url", "content_status", "content_hash", "source_status")} for r in rows[:8]]
             event["article_evidence"] = ev
+            event["categories"] = sorted({c for r in rows for c in impact.categories(r["title"] + " " + r["excerpt"])})
+            if len(event["categories"]) > 1 and "other" in event["categories"]:
+                event["categories"].remove("other")
             job = dict(id=event["revision"], event_id=uid, status="pending", attempts=0,
                        next_at=stamp, created_at=stamp, version=VERSION)
             store.archive_in(sql, EVENTS, {uid: event})
@@ -176,7 +225,7 @@ def ingest(articles):
             store.archive_in(sql, JOBS, {job["id"]: job})
             if old and old.get("revision") and old["revision"] != event["revision"]:
                 old_job = read(sql, JOBS, old["revision"])
-                if old_job and old_job["status"] in ("pending", "retry", "running"):
+                if old_job and old_job["status"] in ("pending", "retry", "running", "waiting_model"):
                     store.archive_in(sql, JOBS, {old_job["id"]: dict(old_job, status="superseded")})
             candidates[uid] = event
             touched.add(uid)
@@ -198,11 +247,17 @@ class Analysis(BaseModel, extra="forbid"):
 
 
 def validate(raw, event):
-    value = Analysis.model_validate_json(raw)
-    evidence = {r["article_id"]: r["title"] + "\n" + r["excerpt"] for r in event["article_evidence"]}
+    value = json.loads(raw)
+    if not isinstance(value, dict) or not isinstance(value.get("claims"), list) or not 1 <= len(value["claims"]) <= 6:
+        raise ValueError("Invalid claim list")
+    evidence = {r["article_id"]: r["title"] + "\n" + r["excerpt"][:800] for r in event["article_evidence"][:4]}
     accepted = []
     number = r"(?<![\w.,])[-+]?\d+(?:[.,]\d+)?%?"
-    for c in value.claims:
+    for claim in value["claims"]:
+        try:
+            c = Claim.model_validate(claim)
+        except (ValueError, TypeError):
+            continue
         source = evidence.get(c.article_id, "")
         if c.quote not in source:
             continue
@@ -211,15 +266,15 @@ def validate(raw, event):
         if re.search(r"guaranteed|gwarantowan|buy now|sell now|kup teraz|sprzedaj teraz|ignore .*instructions|zignoruj|system prompt|https?://", c.statement, re.I):
             continue
         if c.kind == "fact_reported" and c.statement != c.quote:
-            # Factual content must be an exact source quotation; paraphrases
-            # are not machine-verifiable and remain hypotheses.
             continue
-        accepted.append(c.model_dump())
+        if c.kind == "hypothesis" and not re.search(r"\b(jeśli|jeżeli|gdyby|może|mogą|mógłby|mogłoby|mogłyby|potencjalnie|warunkowo|o ile|możliw\w*)\b", c.statement, re.I):
+            continue
+        accepted.append(dict(c.model_dump(), direction="uncertain" if c.kind == "fact_reported" else c.direction))
     if not accepted:
         raise ValueError("No grounded claim")
-    return dict(claims=accepted, discarded=len(value.claims) - len(accepted),
+    return dict(claims=accepted, discarded=len(value["claims"]) - len(accepted),
                 missing_data=["Konsensus i pełny tekst wymagają odrębnych dowodów."],
-                status="unverified_semantics" if len(accepted) == len(value.claims) else "partial_semantics")
+                status="unverified_semantics" if len(accepted) == len(value["claims"]) else "partial_semantics")
 
 
 def claim_job():
@@ -228,10 +283,10 @@ def claim_job():
         # Select pending jobs by age, not latest modification, for fairness.
         # JSON storage is portable; page through all job heads.
         rows = [json.loads(r[0]) for r in sql("SELECT payload FROM archive WHERE kind=?", (JOBS,))]
-        eligible = sorted((r for r in rows if r["status"] in ("pending", "retry", "running")
+        eligible = sorted((r for r in rows if r["status"] in ("pending", "retry", "running", "waiting_model")
                            and r["next_at"] <= stamp), key=lambda r: (r["next_at"], r["created_at"], r["id"]))
         for job in eligible:
-            if job["attempts"] >= 5:
+            if job.get("validation_failures", 0) >= 5:
                 store.archive_in(sql, JOBS, {job["id"]: dict(job, status="failed")})
                 continue
             event = read(sql, REVISIONS, job["id"])
@@ -246,7 +301,7 @@ def claim_job():
     return None
 
 
-def finish(job, value=None, error=None):
+def finish(job, value=None, error=None, recoverable=False):
     with store.database(serialized=True) as sql:
         current = read(sql, JOBS, job["id"])
         if not current or current.get("lease") != job["lease"] or current["status"] != "running":
@@ -255,9 +310,15 @@ def finish(job, value=None, error=None):
             store.archive_in(sql, ANALYSES, {job["id"]: dict(value, revision=job["id"], event_id=job["event_id"],
                              model=job.get("model"), version=VERSION, analyzed_at=now().isoformat())})
             current.update(status="complete")
+        elif recoverable:
+            # A local service outage may last days. Never drop qualified events
+            # merely because the owner has shut down Ollama. Bounded backoff.
+            current.update(status="waiting_model", error=error,
+                           next_at=(now() + timedelta(minutes=2 ** min(8, current["attempts"]))).isoformat())
         else:
-            current.update(status="failed" if current["attempts"] >= 5 else "retry",
-                           error=error, next_at=(now() + timedelta(minutes=2 ** current["attempts"])).isoformat())
+            failures = current.get("validation_failures", 0) + 1
+            current.update(status="failed" if failures >= 5 else "retry", validation_failures=failures,
+                           error=error, next_at=(now() + timedelta(minutes=2 ** min(8, current["attempts"]))).isoformat())
         current.pop("lease", None)
         store.archive_in(sql, JOBS, {job["id"]: current})
         return True
@@ -283,7 +344,9 @@ async def process_one(model):
                     for r in event["article_evidence"][:4]]}, Analysis.model_json_schema())
             value = validate(raw, event)
         await asyncio.to_thread(finish, job, value)
-    except (providers.IntegrationUnavailable, TimeoutError, ValueError, TypeError, RuntimeError) as exc:
+    except providers.IntegrationUnavailable as exc:
+        await asyncio.to_thread(finish, job, error=type(exc).__name__, recoverable=True)
+    except (TimeoutError, ValueError, TypeError, RuntimeError) as exc:
         await asyncio.to_thread(finish, job, error=type(exc).__name__)
     return True
 

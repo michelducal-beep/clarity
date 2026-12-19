@@ -97,41 +97,41 @@ def notify(book, items):
     if not rules.enabled or quiet:
         return
     kind = "live_alerts:" + book
-    history = store.records(kind, limit=100)
-    remaining = rules.daily_limit - sum(
-        x["at"][:10] == now.date().isoformat() for x in history
-    )
-    fresh = {}
-    for item in sorted(items, key=lambda x: x.get("importance") or 0, reverse=True):
-        if len(fresh) >= remaining:
-            break
-        if (
-            not item.get("importance")
-            or item["importance"] < rules.minimum
-            or item.get("stale")
-        ):
-            continue
-        if (now - datetime.fromisoformat(item["published"])).total_seconds() > 86400:
-            continue
-        group = item["id"] if item.get("revision") else item["published"][:10] + item["category"] + str(sorted(item["symbols"]))
-        key = hashlib.sha256(group.encode()).hexdigest()
-        if key in fresh or store.get_record(kind, key):
-            continue
-        fresh[key] = dict(
-            uid=key,
-            event=item["id"],
-            title=item["title"],
-            at=now.isoformat(),
-            source=item["source"],
-            importance=item["importance"],
-            read=False,
-        )
-    if fresh:
-        devices = store.records("push:" + book, limit=10)
-        with store.database() as sql:
+    # Reserve the daily allowance and alert ID under the same lock as outbox
+    # enqueue. Multiple schedulers cannot publish a duplicate cluster alert.
+    devices = store.records("push:" + book, limit=10)
+    with store.database(serialized=True) as sql:
+        history = [json.loads(r[0]) for r in sql(
+            "SELECT payload FROM archive WHERE kind=?", (kind,))]
+        known = {r["uid"]: r for r in history}
+        remaining = rules.daily_limit - sum(x["at"][:10] == now.date().isoformat() for x in history)
+        fresh, revisions = {}, {}
+        for item in sorted(items, key=lambda x: x.get("importance") or 0, reverse=True):
+            if item.get("stale") or not item.get("importance") or item["importance"] < rules.minimum:
+                continue
+            if (now - datetime.fromisoformat(item.get("last_published", item["published"]))).total_seconds() > 86400:
+                continue
+            group = item["id"] if item.get("revision") else item["published"][:10] + item["category"] + str(sorted(item["symbols"]))
+            key = hashlib.sha256(group.encode()).hexdigest()
+            if key in fresh:
+                continue
+            previous = known.get(key)
+            if previous:
+                if item.get("revision") and (previous.get("revision") != item["revision"] or abs(previous["importance"]-item["importance"]) >= .1):
+                    revisions[key] = dict(previous, revision=item["revision"], title=item["title"],
+                                          importance=item["importance"], updated_at=now.isoformat(),
+                                          reason="Udokumentowane powiązania z pozycjami; nie prognoza ceny.")
+                continue
+            if len(fresh) >= remaining:
+                continue
+            fresh[key] = dict(uid=key, event=item["id"], title=item["title"], at=now.isoformat(),
+                              source=item["source"], importance=item["importance"], read=False,
+                              revision=item.get("revision"), reason="Udokumentowane powiązania z pozycjami; nie prognoza ceny.")
+        store.archive_in(sql, kind, revisions)
+        if fresh:
             store.archive_in(sql, kind, fresh)
             push.enqueue(sql, book, devices, int(now.timestamp()))
-        return True
+            return True
 
 
 async def dashboard(book, refresh=False):
@@ -812,6 +812,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         if event.get("semantic"):
             facts["hipotezy_zdarzenia"] = dict(status="unverified_semantics", claims=event["semantic"]["claims"][:3],
                                                warning="Unverified public-source hypotheses, not facts, signals or predictions")
+        if ctx.get("portfolio_risk", {}).get("status") == "success":
+            facts["ryzyko_powiazanych_pozycji"] = {k:ctx["portfolio_risk"].get(k) for k in ("as_of", "observations", "volatility", "affected_contributions", "affected_risk_share", "method")}
         facts["analogie"] = {
             k: {h: {field: row.get(field) for field in ("count", "benchmark", "median")}
                 for h, row in horizons.items()}
@@ -820,7 +822,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         tools["event"] = dict(
             historical_data=ctx["historical_data"], title=event["title"],
             semantic=event.get("semantic"), evidence_ids=ctx.get("evidence_ids", []),
-            sensitivity=ctx.get("sensitivity", []),
+            sensitivity=ctx.get("sensitivity", []), risk=ctx.get("portfolio_risk"),
             summary=detail["local_summary"], scenarios=event.get("scenarios", [])[:2],
         )
     if req.simulation:

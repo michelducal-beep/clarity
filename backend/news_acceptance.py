@@ -38,6 +38,31 @@ def benchmark():
                 failures=[dict(expected=c, predicted=impact.classify(t), title=t) for c,t in labels if c!=impact.classify(t)])
 
 
+def matching_benchmark(filename="news_entity_pairs.json"):
+    fixtures = json.loads(Path(__file__).with_name(filename).read_text())
+    published = (datetime.now(timezone.utc)-timedelta(days=1)).isoformat()
+    def row(title):
+        return lc._article(dict(title=title, source="controlled", published_at=published))
+    pairs = [(yes, a, b, ne.similarity(row(a), row(b)) >= .72) for yes,a,b in fixtures["pairs"]]
+    tp = sum(yes and predicted for yes,_,_,predicted in pairs)
+    fp = sum(not yes and predicted for yes,_,_,predicted in pairs)
+    fn = sum(yes and not predicted for yes,_,_,predicted in pairs)
+    registry = {k:dict(ticker=k,name=v["name"],mic=v["exchange"],kind="etf" if k in ("SPY","GLD","VWCE") else "equity") for k,v in providers.assets.items()}
+    w = {k:1/len(registry) for k in registry}
+    outcomes = []
+    for title, expected in fixtures["entities"]:
+        result = lc._exposure(row(title), w, registry, lc._index(registry), [], [])
+        predicted = {k for k,v in result["evidence"].items() if v["kind"]=="direct"}
+        outcomes.append((title,set(expected),predicted))
+    ep = sum(len(e & p) for _,e,p in outcomes)
+    efp = sum(len(p-e) for _,e,p in outcomes)
+    efn = sum(len(e-p) for _,e,p in outcomes)
+    return dict(dedup=dict(cases=len(pairs), tp=tp, fp=fp, fn=fn, f1=f1(tp,fp,fn),
+                          failures=[dict(expected=yes,a=a,b=b,predicted=predicted) for yes,a,b,predicted in pairs if yes!=predicted]),
+                entity=dict(cases=len(outcomes), tp=ep, fp=efp, fn=efn, f1=f1(ep,efp,efn),
+                            failures=[dict(title=t,expected=sorted(e),predicted=sorted(p)) for t,e,p in outcomes if e!=p]))
+
+
 async def model_examples():
     # Use only the configured local service, never cloud or live portfolio data.
     model = os.getenv("OLLAMA_MODEL")
@@ -73,7 +98,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).with_name(".env"))
-    report = {"deterministic": benchmark()}
+    report = {"deterministic": benchmark(), "matching": matching_benchmark(), "matching_holdout": matching_benchmark("news_matching_holdout.json")}
     if args.model:
         with tempfile.TemporaryDirectory() as work:
             os.environ["CLARITY_DB"] = str(Path(work)/"acceptance.sqlite3")

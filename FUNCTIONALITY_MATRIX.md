@@ -1,5 +1,5 @@
 # Clarity · macierz funkcjonalności
-Stan techniczny 18.12.2026. Baza audytu bc768512b7c1496d2fce1b401ee1656d940b9514. Dotychczasowy plik o tej nazwie nie był dostępny. Macierz odtworzono z TASK_STATUS.md, CLARITY_1_0_READINESS.md, ENGINEERING_COMPLETION_REPORT.md, dokumentacji API, kodu i testów.
+Stan techniczny 19.12.2026. Baza audytu bc768512b7c1496d2fce1b401ee1656d940b9514. Dotychczasowy plik o tej nazwie nie był dostępny. Macierz odtworzono z TASK_STATUS.md, CLARITY_1_0_READINESS.md, ENGINEERING_COMPLETION_REPORT.md, dokumentacji API, kodu i testów.
 
 ## Metoda
 
@@ -20,11 +20,11 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap aktualnych wobec równych wag na historii dostawców, 500 ścieżek, P10/P50/P90. Odczyt historycznego stresu dostawców w UI. Mapa stresu i zaawansowane scenariusze nadal modelowe. Walidacja niezależna otwarta. |
 | Makro i benchmarki | P1 | 1/1/1/½/0 | 70% | 70% | test_live_features, porównanie SPY, regimes. Brak odbioru świeżych źródeł. |
 | Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% | 70% | SEC, profile, aliasy, test jawnego identyfikatora. Faktyczne pokrycie dostawców otwarte. |
-| Wiadomości i wpływ | P1 | 1/1/1/1/0 | 70% | 80% | Trwałe klastry i wersje, jedna kolejka lokalnej semantyki niezależna od portfela, źródła i hipotezy w UI; 150 kontrolowanych tytułów, 75 obliczeń ekspozycji. Realny Ollama, niezależna jakość i pokrycie źródeł otwarte. |
-| Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Niepokrywające się analogie i append-only obserwacje; potrzebne niezależne dane. |
+| Wiadomości i wpływ | P1 | 1/1/1/1/0 | 70% | 80% | Trwałe klastry i wersje, jedna kolejka lokalnej semantyki niezależna od portfela, źródła i hipotezy w UI; 150 tytułów, 75 ekspozycji, pełny proces kontrolowany i PostgreSQL; oddzielna bramka dyrektywy: 12/20 (60%) zweryfikowanych kryteriów; dedup holdout F1 .545, realny model i źródła otwarte. |
+| Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Niepokrywające się analogie, append-only obserwacje z OLS CAR i kontrolowane testy referencyjne; niezależne dane otwarte. |
 | Clarity AI | P0 | 1/1/1/1/0 | 70% | 80% | 126 przypadków regresyjnych, integracja czatu i zmiany portfela. Realna jakość, VRAM, RTX 3070 otwarte. |
 | Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; widok Integracje; zachowanie kolejności wersji i równoległych rewizji sprawdzone na SQLite i PostgreSQL. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
-| Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, testy delivery; brak pełnego połączenia aktualnego UI i odbioru iOS. |
+| Alerty i Web Push | P2 | 1/1/1/½/0 | 70% | 70% | Wewnętrzne alerty i API push, atomowa deduplikacja/revision, test konkurencji i rollback; odbiór iOS otwarty. |
 | Trwałość, kopie, migracje | P0 | 1/1/1/1/0 | 70% | 80% | SQLite, kopia przeglądarki end-to-end, PostgreSQL backup/restore w CI 7291822. Test retencji poprawiony po błędzie Windows. |
 | Diagnostyka i limity API | P1 | 1/1/1/½/0 | 70% | 70% | test_usage, test_live_doctor, status i wersja. Rzeczywiste limity, metryki GPU i dostawcy niepotwierdzeni. |
 | Windows i uruchomienie | P0 | 1/1/1/½/0 | 60% | 70% | Skrypt uruchomienia, pełny CI Windows Python i frontend PASS dla d3bd808. Natywny live.ps1 -Mode Check PASS dla a8bb885, local_status=ok. Rzeczywisty serwer/Ollama pozostają do odbioru na urządzeniu właściciela. |
@@ -33,3 +33,31 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 ## Ocena wydania
 
 Technicznie gotowy do dalszego odbioru na develop. RELEASE_READY pozostaje otwarte do czasu potwierdzenia wszystkich istotnych testów, źródeł, modelu i sprzętu. Żaden procent nie jest dowodem jakości inwestycyjnej.
+
+## Osobny rejestr kryteriów News Intelligence — zakres i wynik
+Równe kryteria techniczne i odbiorowe, niezależne od wcześniejszej pięciopolowej rubryki modułów. VERIFIED oznacza zaliczenie wyłącznie określonego kontrolowanego warunku, nie gwarancję trafności rynku. 
+
+| # | Kryterium | Status |
+|---:|---|---|
+| 1 | Wspólne archiwum kontrolowanych źródeł | VERIFIED |
+| 2 | Bieżące realne źródła i limity na komputerze właściciela (Fed 20 + ECB 10 lokalnie, FRED HTTP 403) | BLOCKED_EXTERNAL |
+| 3 | Identyfikator, rewizja, korekty, współbieżność SQLite/PG | VERIFIED |
+| 4 | F1 deduplikacji >=.95 na holdout | BROKEN (.545) |
+| 5 | F1 encji >=.95 na nietkniętym holdout | PARTIAL (.941 przed poprawką; 1.00 regresja) |
+| 6 | Macro-F1 >=.90 na 150 jasnych oznaczonych tytułach | VERIFIED (1.00, kontrolowane) |
+| 7 | Wznowienie kolejki w innym procesie, backoff awarii | VERIFIED |
+| 8 | 50 rzeczywistych generacji Qwen i >=95% kompletności | BLOCKED_EXTERNAL |
+| 9 | Walidacja cytatu, liczb, schematu na poziomie twierdzeń | VERIFIED |
+| 10 | 75 referencyjnych obliczeń ekspozycji | VERIFIED |
+| 11 | Referencyjny rozkład ryzyka i brak niepełnej historii | VERIFIED |
+| 12 | Referencyjny szok z jawnymi założeniami | VERIFIED |
+| 13 | Referencyjny OLS CAR, append-only oraz historyczne okna | VERIFIED |
+| 14 | Walidacja rzeczywistych reakcji po pełnych horyzontach | BLOCKED_EXTERNAL |
+| 15 | Klaster i hipoteza w aktualnym UI, event_id w rzeczywistym HTTP czacie, kontrolowane wejście | VERIFIED |
+| 16 | Jednokrotny alert i aktualizacja rewizji, rollback outbox | VERIFIED |
+| 17 | Niezależna rubryka ekonomiczna >=90/100 | BLOCKED_EXTERNAL |
+| 18 | Brak prywatnego portfela w payload semantyki, izolacja UI | VERIFIED |
+| 19 | Cykl Factory z niezależnym zatwierdzeniem nowych wyników | PARTIAL |
+| 20 | Sprzęt właściciela RTX 3070/Ollama/Windows i odbiór realny | BLOCKED_EXTERNAL |
+
+**12/20 = 60% VERIFIED**; 1 BROKEN, 2 PARTIAL, 5 BLOCKED_EXTERNAL. 15/20 (75%) ma przynajmniej kontrolowaną próbę techniczną lub test pośredni; nie jest to procent coverage linii kodu. Kryterium 4 nie jest zaliczone, nawet jeśli zestaw rozwojowy wynosi 1.00. RELEASE_READY = NIE.

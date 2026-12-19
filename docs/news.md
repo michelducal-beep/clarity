@@ -1,18 +1,15 @@
 # Wiadomości i wpływ
 
-Otwórz Wpływ i po wpisaniu tokenu wybierz źródło. Marketaux wymaga MARKETAUX_API_KEY. SEC pobiera oficjalne zgłoszenia 8-K, 10-K, 10-Q dla dwóch emitentów z rejestru (NVDA, AAPL) i wymaga SEC_USER_AGENT. ECB i Fed pobierają RSS. FRED podaje osobno DFF. Warunki dostępu i archiwizacji należy sprawdzić przed włączeniem regularnego pobierania. Nie ma pobierania wskazanych przez użytkownika adresów.
+Lokalnie otwórz Clarity (DemoApp) bez ekranu logowania. Start i Wpływ odczytują archiwum i przeliczają ekspozycję aktualnych pozycji. Marketaux wymaga MARKETAUX_API_KEY. SEC pobiera oficjalne zgłoszenia 8-K, 10-K, 10-Q dla dwóch emitentów z rejestru (NVDA, AAPL) i wymaga SEC_USER_AGENT. ECB i Fed pobierają RSS. FRED podaje bieżące dane makro. Przed włączeniem pobierania sprawdź warunki licencyjne i limity; nie ma pobierania adresów wskazanych przez użytkownika.
 
 ## Harmonogram
-
-Opcjonalnie w backend/.env ustaw NEWS_INTERVAL_MINUTES=60 i uruchom ponownie API z jednym procesem Uvicorn. Wartość poniżej 15 lub jej brak wyłącza zadanie. Po starcie pobiera ECB i Fed, SEC oraz Marketaux tylko przy obecnych ustawieniach. Kolejny cykl zaczyna się po odczekaniu podanej liczby minut od zakończenia poprzedniego. GET /news/schedule zwraca ostatni wynik dla każdego źródła. Awaria jednego nie przerywa pozostałych. Jeśli plan ma limity zapytań lub opłaty, pozostaw harmonogram wyłączony do ich sprawdzenia.
+W backend/.env ustaw NEWS_INTERVAL_MINUTES=60 (minimum 15) po weryfikacji warunków źródeł. 0 wyłącza pobieranie. Ustaw istniejący OLLAMA_MODEL=qwen3:8b i lokalny OLLAMA_URL. Nowe unikalne wydarzenia trafiają do trwałej kolejki niezależnie od portfela. W razie niedostępności modelu zadania czekają z ograniczonym tempem ponowień, nie giną po restarcie. GET /news/schedule pokazuje stan źródeł i kolejki (API zgodnie z dotychczasową autoryzacją; lokalne UI bez logowania). 
+Opcjonalne LIVE_DAILY_REACTIONS=1 uruchamia również monitoring publicznych reakcji na zdarzenia (maks. 24 serie dziennie, z istniejącymi limitami dostawców). Komputer i lokalny backend muszą pracować; nie jest to monitoring przy wyłączonym urządzeniu.
 
 ## Ocena
-
-Kluczem zdarzenia jest SHA-256 z dnia UTC i znormalizowanego tytułu. Przechowujemy czas publikacji i pierwszego pozyskania. Zmiana nagłówka oznacza nowy rekord. Korekta treści pod tym samym tytułem zachowuje identyfikator tego dnia. Ponowne pobranie nie zapisuje wag portfela. Podobieństwo w ramach odpowiedzi wymaga wspólnego dnia, klasy tematycznej, bezpośrednich instrumentów i minimum trzech wspólnych słów przy indeksie Jaccarda co najmniej 0,6. Flaga źródła urzędowego opisuje kanał i nie potwierdza interpretacji.
-
-Słownik w impact.py rozpoznaje 15 klas i kategorię pozostałą. Przy nakładających się frazach wygrywa pierwsza reguła. Identyfikację opieramy na wzmiankach oraz grafie na moment publikacji. Na każdy instrument przypada jedna ścieżka. Dla wzmianki bezpośredniej liczymy wagę pozycji, dla pośredniej połowę wagi razy siła ścieżki i wiarygodność relacji. Znany skład ETF może zastąpić słabszą ścieżkę. Wynik razy 100 zaokrąglamy. Udział powiązanych pozycji liczony jest oddzielnie przed dyskontem. Tytuły historyczne są przypisywane do bieżących wag, bez rekonstrukcji składu portfela z daty publikacji.
-
-Przycisk „Porównaj z archiwum badań” uruchamia GET /news/history/{uid}. Analogię liczy Research Lab tylko na podstawie dostępnych wcześniej wyników. Statystyki mają charakter warunkowy. Brak danych, w tym konsensusu i skali zaskoczenia, nie uprawnia do nadawania kierunku czy pewności. Te pola pozostają puste. Scenariusze tekstowe zależą od kategorii. Nagłówki SEC identyfikują zgłoszenia, nie zawierają automatycznie treści całych raportów.
+Identyfikator klastra pozostaje stabilny w kolejnych rewizjach. Artykuły, ich źródła, fragmenty, czas publikacji/pozyskania oraz rewizje są zapisywane trwale. Duplikaty grupowane przez konserwatywny algorytm tekstowy z ochroną przed mieszaniem liczb, podmiotów i przeciwnych działań. Wiele publikacji nie dowodzi niezależności źródeł. Pierwsza kategoria pozostaje zgodna z istniejącą metodą Research Lab, dodatkowe kategorie wynikają z tekstu.
+Istotność 0–100 jest nieskalibrowaną heurystyką wag portfela i udokumentowanych powiązań; nie jest prognozą ani oceną liczbową modelu. Brak wyceny lub potwierdzonego związku oznacza nieustaloną ocenę. Hipotezy AI są oddzielone od zweryfikowanej wiedzy. Analogie przed datą wydarzenia, aktualny kontekst makro, scenariusz mechanicznego szoku i zaobserwowane późniejsze reakcje mają osobne statusy.
+Dokładne ograniczenia i wyniki: [architektura](../NEWS_INTELLIGENCE_ARCHITECTURE.md), [metodologia](../IMPACT_METHODOLOGY.md), [benchmark](../NEWS_BENCHMARK_RESULTS.md).
 
 ## Model lokalny
 
