@@ -1,0 +1,30 @@
+{
+  "scope": "authored hypothetical challenge frozen before V3 algorithm edits; not human-reviewed real-world ground truth",
+  "pairs": [
+    [true,"Bank of Japan hikes policy rates by 10 basis points","BOJ raises interest rates by 10 bps"],
+    [true,"ECB keeps interest rates steady at meeting","European Central Bank maintains policy rates unchanged at meeting"],
+    [true,"OPEC prolongs oil production cuts through December","OPEC extends crude output cuts until December"],
+    [true,"NVIDIA reports Q1 earnings exceeding estimates","NVDA Q1 earnings beat estimates"],
+    [true,"AAPL annual revenue outlook cut amid weak demand","Apple cuts annual revenue guidance amid weaker demand"],
+    [true,"US unemployment rate increases to 4.1% in June","US jobless rate rises to 4.1% in June"],
+    [true,"Euro area inflation eases in February to 2.4%","Eurozone CPI slows in February to 2.4%"],
+    [true,"Fed lifts interest rates by 50 basis points","Federal Reserve raises policy rates by 50 bps"],
+    [true,"Bank of England publishes minutes from November policy meeting","BOE issues account of November monetary policy meeting"],
+    [true,"Apple reports annual sales of $100 billion","AAPL reports annual revenue of USD 100 bn"],
+    [true,"Japan employment report revised lower for July","Japan jobs report revised downward for July"],
+    [true,"EU approves strict regulation of digital asset custody","European Union approves stricter requirements for digital asset custody"],
+    [false,"ECB expects to cut interest rates next month","ECB cuts interest rates next month"],
+    [false,"Fed confirms interest rate increase of 25 bps","Fed denies interest rate increase of 25 bps"],
+    [false,"Apple annual revenue guidance increases 5%","Apple annual revenue guidance decreases 5%"],
+    [false,"NVIDIA Q1 earnings report revenue $6 billion","NVIDIA Q1 earnings report revenue $6 million"],
+    [false,"BOE raises interest rates by 25 bps","BOJ raises interest rates by 25 bps"],
+    [false,"China CPI rises in January 1%","China CPI rises in February 1%"],
+    [false,"OPEC oil production cuts extend until May","OPEC gas production cuts extend until May"],
+    [false,"EU publishes proposal to regulate banks","EU publishes final regulation to regulate banks"],
+    [false,"AAPL acquires NVDA in transaction","NVDA acquires AAPL in transaction"],
+    [false,"Fed issues minutes of September policy meeting","Fed issues decision of September policy meeting"],
+    [false,"UK inflation reaches -0.5% in March","UK inflation reaches 0.5% in March"],
+    [false,"Apple reports Q2 operating profit","Apple reports Q2 net profit"]
+  ],
+  "entities": []
+}

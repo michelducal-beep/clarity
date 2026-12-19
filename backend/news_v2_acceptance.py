@@ -19,7 +19,7 @@ import numpy as np
 from dotenv import load_dotenv
 import economic_intelligence as econ
 import news_acceptance as acceptance
-import newsroom, regimes, store
+import newsroom, regimes, store, news_archive
 import quant_lab
 
 def device_metrics():
@@ -138,16 +138,26 @@ async def execute(args):
         result=dict(status="not_release_ready",scope="controlled unless explicitly public or real local model",
                     sector_retrieval=sector_benchmark(),taxonomy=acceptance.benchmark(),
                     dedup_final=acceptance.matching_benchmark("news_matching_final_challenge.json"),
+                    dedup_v3=acceptance.matching_benchmark("news_matching_v3_frozen.json"),
+                    historical_corpus={k:v for k,v in news_archive.frozen().items() if k!="records"},
+                    historical_details={k:v for k,v in news_archive.frozen_details().items() if k!="records"},
                     relevance=acceptance.relevance_benchmark(),scenario_performance=scenarios(),
                     gpu_before=device_metrics(),local_model={"status":"not_requested"},
                     sources={"status":"not_requested"})
         if args.public_sources:
             result["sources"]=await run_sources()
+        if args.historical_corpus:
+            # Date-only index records are never given fictional timestamps.
+            # Replay only the frozen, source-declared minute releases.
+            import live_context
+            rows=news_archive.frozen_details()["records"]
+            ids=live_context.archive_articles(rows,True,provider="Fed_historical_replay")
+            result["historical_replay"]=dict(articles=len(rows),events=len(ids),scope="retrospective, isolated; no market outcome")
         if args.model:
             # Request both switches to run actual inference on downloaded
             # public events (no manufactured cases to pad to 50).
             public_events=None
-            if args.public_sources:
+            if args.public_sources or args.historical_corpus:
                 import news_events
                 public_events=store.records(news_events.EVENTS)
             else:
@@ -155,6 +165,8 @@ async def execute(args):
             with GPUSampler() as sampler:
                 result["local_model"]=await acceptance.model_examples(public_events=public_events)
             result["gpu_during_model"]=sampler.report()
+        import news_events
+        result["queue"]=news_events.queue_report()
         result["gpu_after"]=device_metrics()
         result["process_memory"]=peak_process_memory()
         return result
@@ -163,6 +175,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--public-sources",action="store_true")
     parser.add_argument("--model",action="store_true")
+    parser.add_argument("--historical-corpus",action="store_true")
     args=parser.parse_args()
     load_dotenv(Path(__file__).with_name(".env"))
     report=asyncio.run(execute(args))

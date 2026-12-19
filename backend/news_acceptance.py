@@ -150,12 +150,20 @@ async def model_examples(*, public_events=None):
         event = store.get_record(ne.EVENTS, uid)
         result = store.get_record(ne.ANALYSES, event["revision"])
         job = store.get_record(ne.JOBS,event["revision"])
-        output.append(dict(category=category,title=title,job=job["status"],analysis=result,elapsed_ms=elapsed_ms,transport=list(providers.ollama_trace.get())))
-    generated=sum(any((t.get("generated_tokens") or 0)>0 for t in r["transport"]) for r in output)
+        output.append(dict(category=category,title=title,event_id=uid,revision=event["revision"],sources=[{k:a.get(k) for k in ("article_id","url","source","published","content_status")} for a in event["article_evidence"]],job=job["status"],analysis=result,elapsed_ms=elapsed_ms,transport=list(providers.ollama_trace.get()),diagnostics=job.get("diagnostics")))
+    import statistics
+    latencies=sorted(r["elapsed_ms"] for r in output if any((t.get("generated_tokens") or 0)>0 for t in r["transport"]))
+    generated=len(latencies)
+    rubric={"facts":25,"economic_mechanism":25,"tools_and_data":15,"personalization":15,"clear_language":10,"sources_and_uncertainty":10}
+    for r in output:
+        r["expert_review"]={"scores":{k:None for k in rubric},"critical_error":None,"total":None,"status":"awaiting_independent_review"}
+    performance={"generated_cases":generated,"median_ms":statistics.median(latencies) if latencies else None,
+                 "p95_ms":latencies[max(0,__import__("math").ceil(.95*len(latencies))-1)] if latencies else None}
+
     complete=sum(bool(r["analysis"] and r["analysis"].get("completeness")=="structured") for r in output)
     return dict(status="requires_independent_review" if generated>=50 and complete>=50 else "insufficient_cases",
                 dataset_scope=dataset_scope,target_cases=50,available=len(public_events) if public_events is not None else 50,
-                attempted=len(output),evaluated=generated,complete=complete,
+                attempted=len(output),evaluated=generated,complete=complete,expert_rubric=rubric,expert_score=None,performance=performance,
                 persisted=sum(r["analysis"] is not None for r in output),
                 actual_transport_cases=sum(bool(r["transport"]) for r in output),
                 truncated_or_invalid_cases=sum(any(t.get("stop") in ("length","invalid_json") or t.get("done_reason")=="length" for t in r["transport"]) for r in output),

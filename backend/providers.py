@@ -149,18 +149,39 @@ def _profile(payload, schema):
 
 
 def _pack(prompt, payload):
-    # Heuristic, not a tokenizer. Drop redundant context before source facts.
-    data = dict(payload)
+    """Preserve article evidence and trim optional context incrementally."""
+    import copy
+    data = copy.deepcopy(payload)
     omitted = []
-    for field in ("specialist_reports", "previous", "analytical_context",
-                  "canonical_risk", "context", None):
-        text = json.dumps(data, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
-        estimate = 256 + (len(prompt.encode()) + len(text.encode())) // 3
-        if estimate <= 7100:
-            return text, estimate, omitted
+    def measured():
+        text=json.dumps(data,allow_nan=False,ensure_ascii=False,separators=(",",":"))
+        return text,256+(len(prompt.encode())+len(text.encode()))//3
+    # General chat priorities unchanged. For news, remove least-relevant
+    # related items before dropping the entire economic context.
+    for field in ("specialist_reports","previous","analytical_context","canonical_risk"):
+        text,estimate=measured()
+        if estimate<=7100:
+            return text,estimate,omitted
         if field in data:
-            data.pop(field)
-            omitted.append(field)
+            data.pop(field);omitted.append(field)
+    text,estimate=measured()
+    if estimate<=7100:
+        return text,estimate,omitted
+    context=data.get("context")
+    if isinstance(context,dict) and "articles" in data and "event" in data:
+        for field in ("related","sector_mechanisms"):
+            items=context.get(field)
+            while isinstance(items,list) and items and measured()[1]>7100:
+                items.pop()
+                omitted.append("context."+field+"[-1]")
+        if measured()[1]<=7100:
+            text,estimate=measured()
+            return text,estimate,omitted
+    if "context" in data:
+        data.pop("context");omitted.append("context")
+    text,estimate=measured()
+    if estimate<=7100:
+        return text,estimate,omitted
     raise IntegrationUnavailable("Ollama: przekroczono budżet kontekstu")
 
 
@@ -190,13 +211,25 @@ async def local_completion(model, prompt, payload, schema):
     base = dict(profile=profile, num_ctx=8192, thinking=think, attempt=1, status="error")
     meta = dict(base)
     started = time.monotonic()
+    acquired_at=None
     try:
         text, estimate, omitted = _pack(prompt, payload)
+        if "articles" in payload and "event" in payload and set(payload)<= {"articles","event","context"}:
+            import hashlib
+            packed=json.loads(text)
+            actual=packed.get("context")
+            base["packed_context_hash"]=hashlib.sha256(json.dumps(actual,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+            base["context_components"]={k:len(v) if isinstance(v,(list,dict)) else int(v is not None) for k,v in (actual or {}).items()}
+            base["article_count"]=len(packed["articles"])
+            meta.update(base)
         available = 8192 - estimate - 128
         think = think and available >= 2400
         async with asyncio.timeout_at(deadline), lock, httpx.AsyncClient(
             timeout=httpx.Timeout(seconds, connect=5), trust_env=False
         ) as client:
+            acquired_at=time.monotonic()
+            base["queue_wait_ms"]=round((acquired_at-started)*1000)
+            meta.update(base)
             for attempt in (1, 2):
                 retry = attempt == 2
                 reasoning = think and not retry
@@ -208,6 +241,7 @@ async def local_completion(model, prompt, payload, schema):
                     instruction += ("\nZwróć krótki, kompletny JSON zgodny ze schematem."
                                     if schema is not None else
                                     "\nOdpowiedz w najwyżej trzech pełnych zdaniach, uwzględnij ograniczenia.")
+                inference_start=time.monotonic()
                 response = await client.post(model_url() + "/api/chat", json={
                     "model": model, "stream": False,
                     **({"think": reasoning} if qwen else {}),
@@ -219,6 +253,7 @@ async def local_completion(model, prompt, payload, schema):
                     "messages": [{"role": "system", "content": instruction},
                                  {"role": "user", "content": text}],
                 })
+                meta["request_ms"]=round((time.monotonic()-inference_start)*1000)
                 if response.is_error and re.search(
                     r"out of memory|requires more system memory|unable to allocate",
                     response.text[:1024], re.I

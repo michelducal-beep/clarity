@@ -401,7 +401,7 @@ router = APIRouter(lifespan=lifespan)
 @router.get("/news/schedule")
 def schedule():
     persisted = {r["source"]: r for r in store.records("news_source_status_v1")}
-    return dict(persisted, semantic_jobs=news_events.status(), coverage=coverage())
+    return dict(persisted, semantic_jobs=news_events.status(), queue=news_events.queue_report(),coverage=coverage())
 
 
 class Allocation(BaseModel):
