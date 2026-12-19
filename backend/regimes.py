@@ -136,10 +136,16 @@ async def update(code):
         AttributeError,
         csv.Error,
         OverflowError,
-    ):
+    ) as exc:
+        # Keep a source attempt even when no successful vintage exists.
+        detail=str(exc).lower()
+        reason="access_denied" if "403" in detail or "401" in detail else "rate_limited" if "429" in detail or "limit" in detail else "provider_unavailable_or_invalid"
+        store.archive("macro_source_status_v1",{code:dict(series=code,status=reason,checked=now.isoformat())})
         if not prior:
             return
         row = dict(prior, failed=True)
+    else:
+        store.archive("macro_source_status_v1",{code:dict(series=code,status="success",checked=now.isoformat())})
     store.archive("macro_v1", {code: row})
 
 

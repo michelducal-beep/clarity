@@ -1,0 +1,9 @@
+# News V2 — ruchome okno 168 godzin
+`store.py` schemat 3 indeksuje oryginalną publikację/ostatnią rzeczywistą publikację klastra i dostępność w UTC (bez dopisywania dat do starych rekordów). `news_events.py` pobiera kandydatów według czasu, nie arbitralnego limitu 1500; `live_context.py` filtruje [teraz−168 h, teraz] włącznie bez limitu 100; powtórne pobranie nie odświeża publikacji. Starsze teksty pozostają w archiwum. Identyczny URL z korektą zachowuje pierwszą publikację i dopuszcza klaster do okna tylko po realnej nowej dacie publikacji.
+
+## Rzeczywista próba 2026-12-19 12:21 CET
+W izolowanej bazie 35 przyjętych artykułów: Fed 20 (3 w oknie; 17 XII 17:00–21:30 CET), ECB 15 (6 w oknie; 14 XII 16:00–18 XII 15:00 CET). Okno: 12 XII 12:21 — 19 XII 12:21 CET. RSS to migawki, nie pełne archiwa, dlatego kompletność UNKNOWN. FRED nie zwrócił danych; poprzednia próba HTTP 403. SEC i Marketaux nie skonfigurowano/nie wywoływano z kluczami. SEC dotychczasowe ograniczenie do monitorowanych emitentów AAPL/NVDA, nie wszystkie spółki. Brak dowodu pełnego pokrycia rynku.
+- [Fed RSS](https://www.federalreserve.gov/feeds/feeds.htm), [ECB RSS](https://www.ecb.europa.eu/home/html/rss.en.html), [Marketaux API](https://www.marketaux.com/documentation).
+- Marketaux: jawne włączenie, bounded 1–5 stron na cykl (domyślnie 2), okno 168 h przy pierwszym odczycie, następnie 2 h overlap, trwały cursor, oddzielne statusy limitu, odmowy, parsera oraz nieukończonego okna; `query_complete` nie oznacza kompletności całego rynku. Nie testowano z realnym kluczem.
+- API coverage obejmuje liczby, najstarszy/najnowszy tekst, świeżość i zakres źródła. Brak klucza lub pusty wynik nie jest sukcesem pokrycia. FRED ma osobny status serii.
+- PostgreSQL 16: rzeczywisty test migracji z wersji 2, zachowanie starego snapshotu, oba indeksy, dokładna granica 168 h, 24 równoczesne artykuły w jednym klastrze PASS. SQLite: testy granic, korekt, niepełnej paginacji, migracji i >100 zdarzeń.

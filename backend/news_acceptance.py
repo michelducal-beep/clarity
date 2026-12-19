@@ -9,6 +9,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import tempfile
+import time
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -135,14 +136,22 @@ async def model_examples():
         published = (datetime.now(timezone.utc)-timedelta(days=1+3*i)).isoformat()
         uid, = lc.archive_articles([dict(title=title, source=f"fixture-{i}", published_at=published)])
         # Each example is distinct; previous cases cannot affect the prompt.
-        await ne.process_one(model)
+        event = store.get_record(ne.EVENTS, uid)
+        providers.ollama_trace.set(())
+        started=time.perf_counter()
+        await ne.process_one(model,event["revision"])
+        elapsed_ms=round((time.perf_counter()-started)*1000)
         event = store.get_record(ne.EVENTS, uid)
         result = store.get_record(ne.ANALYSES, event["revision"])
         job = store.get_record(ne.JOBS,event["revision"])
-        output.append(dict(category=category,title=title,job=job["status"],analysis=result))
+        output.append(dict(category=category,title=title,job=job["status"],analysis=result,elapsed_ms=elapsed_ms,transport=list(providers.ollama_trace.get())))
     return dict(status="requires_independent_review", evaluated=len(output),
                 complete=sum(bool(r["analysis"] and r["analysis"].get("completeness") == "structured") for r in output),
-                persisted=sum(r["analysis"] is not None for r in output), examples=output)
+                persisted=sum(r["analysis"] is not None for r in output),
+                actual_transport_cases=sum(bool(r["transport"]) for r in output),
+                truncated_or_invalid_cases=sum(any(t.get("stop") in ("length","invalid_json") or t.get("done_reason")=="length" for t in r["transport"]) for r in output),
+                fallback_cases=sum(not r["analysis"] for r in output),
+                examples=output)
 
 
 if __name__ == "__main__":

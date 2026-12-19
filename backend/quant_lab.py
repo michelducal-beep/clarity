@@ -59,9 +59,65 @@ class Plan(Sample):
         return self
 
 
+def block_path_indices(size, paths, days, block, seed):
+    """Common historical block stream for every instrument and paired case."""
+    if not 1<=block<=size or not 1<=days<=7560 or not 1<=paths<=10000:
+        raise ValueError("Invalid bootstrap bounds")
+    rng=np.random.default_rng(seed)
+    index=np.zeros(paths,dtype=int)
+    for day in range(days):
+        if day%block==0:
+            index=rng.integers(0,size-block+1,paths)
+        yield index
+        index=index+1
+
+
+def event_project(weights, returns, initial, shocks, *, horizon=5, paths=5000, block=5, seed=42):
+    """Paired buy-and-hold paths; vector is an explicit one-time shock.
+    No shock estimate inferred from headlines or ordinary volatility.
+    """
+    w=np.asarray(weights,dtype=float)
+    r=np.asarray(returns,dtype=float)
+    delta=np.asarray(shocks,dtype=float)
+    if (w.ndim!=1 or not 1<=len(w)<=50 or delta.shape!=w.shape or r.ndim!=2
+        or r.shape[1]!=len(w) or not 60<=len(r)<=5000
+        or not all(np.isfinite(x).all() for x in (w,r,delta))
+        or (w<0).any() or abs(w.sum()-1)>1e-8 or (r<=-1).any() or (r>10).any()
+        or (delta<=-1).any() or (delta>1).any() or not np.isfinite(initial) or not 0<initial<=1e15
+        or horizon not in (1,5,20) or not 1000<=paths<=10000):
+        raise ValueError("Invalid event simulation inputs")
+    growth=np.ones((paths,len(w)))
+    for index in block_path_indices(len(r),paths,horizon,min(block,horizon),seed):
+        growth*=1+r[index]
+    baseline=growth*w
+    conditional=baseline*(1+delta)
+    b=baseline.sum(axis=1)-1
+    c=conditional.sum(axis=1)-1
+    diff=c-b
+    if not all(np.isfinite(x).all() for x in (b,c,diff)):
+        raise ValueError("Simulation overflow")
+    def summary(values):
+        q=np.quantile(values,[.1,.5,.9])
+        return dict(percentiles=dict(zip(("p10","p50","p90"),q.tolist())),
+                    usd_changes=dict(zip(("p10","p50","p90"),(q*initial).tolist())),
+                    mean=float(values.mean()),mean_usd=float(values.mean()*initial))
+    split=abs(np.quantile(c[:paths//2],[.1,.5,.9])-np.quantile(c[paths//2:],[.1,.5,.9]))
+    return dict(status="hypothetical_conditional",methodology="paired_common_block_buyhold_v1",
+                horizons=horizon,paths=paths,block=min(block,horizon),seed=seed,initial_usd=initial,
+                baseline=summary(b),conditional=summary(c),paired_difference=summary(diff),
+                contributions=dict(baseline=(baseline-w).mean(axis=0).tolist(),
+                                   conditional=(conditional-w).mean(axis=0).tolist(),
+                                   paired_difference=(conditional-baseline).mean(axis=0).tolist()),
+                convergence=dict(split_half_abs_percentile_difference=split.tolist(),max_abs=float(split.max())),
+                assumptions=["One-time user-specified multiplicative shock before first sampled session",
+                             "Same sampled returns for both scenarios, buy and hold, no fees/taxes/flows",
+                             "No shock on unspecified instruments; they still follow market paths",
+                             "Conditional on assumptions, not a forecast or causal estimate"],
+                calibration="not_event_calibrated")
+
+
 def project(req, paths=500):
     """Paired paths. Non-overlapping simulated months consist of 21 trading days."""
-    rng = np.random.default_rng(req.seed)
     data = np.asarray(req.returns)
     w = np.array([req.weights, req.target])[:, None, :]
     capital = np.array([req.initial, req.initial + req.extra])[:, None, None]
@@ -71,15 +127,13 @@ def project(req, paths=500):
     depleted = np.zeros((2, paths), dtype=bool)
     history = []
     # Carry unfinished blocks across calendar boundaries.
-    index = np.zeros(paths, dtype=int)
+    indices=block_path_indices(len(data),paths,21*req.months,req.block,req.seed)
     fee = (1 - req.fee) ** (1 / 12)
     for m in range(req.months):
         growth = np.ones((paths, len(req.weights)))
         for d in range(21):
-            if (m * 21 + d) % req.block == 0:
-                index = rng.integers(0, len(data) - req.block + 1, paths)
+            index=next(indices)
             growth *= 1 + data[index]
-            index += 1
         accounts *= growth * fee
         if not np.isfinite(accounts).all() or accounts.max() > 1e150:
             raise ValueError("Excessive returns")

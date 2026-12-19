@@ -63,6 +63,16 @@ async def news():
     )
 
 
+async def news_page(start, end, page):
+    """Bounded, dated page of the configured Marketaux account."""
+    if not 1<=page<=200:
+        raise ValueError("Invalid news page")
+    return await fetch("https://api.marketaux.com/v1/news/all",{
+        "api_token":config("MARKETAUX_API_KEY"),"language":"en","limit":10,
+        "published_after":start,"published_before":end,"page":page,
+    })
+
+
 async def quotes(source=None):
     result = []
     if source in (None, "Twelve Data") and os.getenv("TWELVE_DATA_API_KEY"):
@@ -282,7 +292,7 @@ async def ecb():
                 "description": item.findtext("description"),
                 "url": item.findtext("link"),
             }
-            for item in fromstring(data).findall("./channel/item")[:10]
+            for item in fromstring(data).findall("./channel/item")[:200]
         ]
     except (ParseError, DefusedXmlException, TypeError, ValueError, AttributeError):
         raise IntegrationUnavailable("Invalid ECB feed")

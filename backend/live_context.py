@@ -7,7 +7,7 @@ import math
 import os
 import re
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
@@ -24,6 +24,7 @@ import providers
 import research_lab as lab
 import store
 import regimes
+import economic_intelligence as econ
 
 ARCHIVE = news_events.EVENTS
 VERSION = "live-evidence-1"
@@ -253,17 +254,18 @@ def _feed(rows, registry, weights, available):
 
 def recent_items(weights, registry, rows=None):
     """Price the archive against the current book without triggering provider calls."""
-    recent = store.records(ARCHIVE, limit=100)
-    recent.sort(key=lambda r: r["published"], reverse=True)
-    index, edges = _index(registry), store.records("edges", limit=1000)
+    now=instant()
+    recent=store.public_records(ARCHIVE,start=now-timedelta(hours=168),end=now)
+    index, edges = _index(registry), store.records("edges")
     items = []
-    compositions = knowledge.compositions(instant())
-    for row in recent[:100]:
+    compositions = knowledge.compositions(now)
+    for row in recent:
         item = _exposure(row, weights, registry, index, edges, compositions)
-        age = (instant() - datetime.fromisoformat(row.get("last_published", row["published"]))).total_seconds()
+        age = (now - datetime.fromisoformat(row.get("last_published", row["published"]))).total_seconds()
         item["stale"] = (rows is not None and row["id"] not in rows) or age > 86400
+        item["active_update"] = datetime.fromisoformat(row["published"]) < now-timedelta(hours=168)
         items.append(item)
-    return attach_impact(items, weights)
+    return sorted(attach_impact(items, weights, registry),key=econ.ranking,reverse=True)
 
 
 def feed_result(items, available):
@@ -283,12 +285,13 @@ def feed_result(items, available):
         as_of=instant().isoformat(),
         version=VERSION,
         marketaux_available=available,
+        coverage=newsroom.coverage(),
         unit="fraction",
         basis="current_weights",
     )
 
 
-def attach_impact(items, weights):
+def attach_impact(items, weights, registry=None):
     revisions = [i["revision"] for i in items if i.get("revision")]
     analyses = store.batch(news_events.ANALYSES, revisions)
     jobs = store.batch(news_events.JOBS, revisions)
@@ -298,6 +301,7 @@ def attach_impact(items, weights):
         item["analysis_status"] = jobs.get(revision, {}).get("status", "legacy_unprocessed")
         # No model-derived importance/direction; only deterministic exposure.
         item["ai_impact"] = None
+        item["impact_v2"]=econ.enrich(item,weights,registry or {})
     return items
 
 
@@ -432,9 +436,9 @@ def _context(uid, weights, registry):
     if not row:
         raise HTTPException(404, "Headline not found")
     event = _exposure(
-        row, weights, registry, _index(registry), store.records("edges", limit=1000)
+        row, weights, registry, _index(registry), store.records("edges")
     )
-    attach_impact([event], weights)
+    attach_impact([event], weights, registry)
     keys = sorted(event["symbols"], key=lambda k: -weights.get(k, 0))[:10]
     cached_profiles = store.batch("live_profiles", keys)
     snapshots = {
@@ -468,7 +472,13 @@ def _context(uid, weights, registry):
         )
         for i, condition in enumerate(event["scenarios"][:2])
     ]
+    mechanics=econ.related(row,registry)
+    risk=portfolio_risk_context(weights,registry,event["symbols"])
+    event["impact_v2"]["risk_share"]=risk.get("affected_risk_share")
     return dict(
+        presentation=econ.presentation(event,history,scenario_context,mechanics),
+        event_simulation={"status":"requires_explicit_event_parameters","endpoint":"/live/dashboard-news-scenario","horizons":[1,5,20],"calibration":"not_event_calibrated"},
+        sector_mechanisms=mechanics,
         scenario_context=scenario_context,
         sensitivity=[dict(assumed_shock=shock, contribution=math.fsum(weights.get(k, 0) * shock for k in event["symbols"]),
                           unit="fraction", method="uniform shock to linked positions, others unchanged; not forecast")
@@ -492,7 +502,7 @@ def _context(uid, weights, registry):
             for k in keys
         },
         portfolio_exposure=event["exposure"],
-        portfolio_risk=portfolio_risk_context(weights, registry, event["symbols"]),
+        portfolio_risk=risk,
         historical_data=history,
         asset_cards=known_cards,
         findings=[

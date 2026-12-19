@@ -105,6 +105,13 @@ TOPICS = {
     "valuation": r"valuation|price.to.earnings|wycen\w*",
     "stability": r"financial stability|bank run|systemic risk|stabilnoś\w* finansow\w*",
     "crypto_adoption": r"institutional adoption|spot bitcoin etf|digital asset custody",
+    "recession": r"recession|economic contraction|recesj\w*",
+    "legal": r"lawsuit|litigation|court ruling|pozew|wyrok",
+    "disaster": r"earthquake|hurricane|flood|natural disaster|powódź|trzęsienie ziemi",
+    "crypto": r"crypto(?:currency)?|bitcoin|stablecoin|kryptowalut\w*",
+    "innovation": r"innovation|new technology|clinical trial|innowacj\w*",
+    "structural": r"structural change|demographic transition|transformacja",
+    "sector_crisis": r"sector crisis|industry crisis|kryzys sektorow\w*",
     "sentiment": r"investor sentiment|risk appetite|market sentiment|nastroj\w* rynkow\w*",
 }
 PATTERNS = [

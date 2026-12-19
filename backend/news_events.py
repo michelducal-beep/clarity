@@ -22,8 +22,8 @@ REVISIONS = "news_event_revisions_v1"
 JOBS = "news_semantic_jobs_v1"
 ANALYSES = "news_semantic_analysis_v1"
 VERSION = "news-semantic-1"
-PROMPT_VERSION = "news-economist-2"
-MATCH_VERSION = "economic-lexical-4"
+PROMPT_VERSION = "news-economist-3"
+MATCH_VERSION = "economic-content-5"
 HOURS = 48
 
 
@@ -134,13 +134,17 @@ def tokens(title):
                      if len(t) >= 2 and t not in ("by", "today", "the", "a", "an"))
 
 
-def signature(row):
-    title = canonical_title(row["title"])
+def numeric_quantities(text):
     # Keep magnitude, currency and percentage/basis-point distinctions. A
     # conservative false negative is safer than silently merging $5m/$5bn.
     numeric = re.compile(r"(?<!\w)(?:(usd|eur|gbp|pln|jpy|\$|€|£|¥)\s*)?(\d+(?:[.,]\d+)?)(?:\s*(%|bps?|basis points?|million|billion|trillion|mn|bn|tn|mln|mld|usd|eur|gbp|pln|jpy)\b|\s*(%))?", re.I)
     units={"$":"usd","€":"eur","£":"gbp","¥":"jpy","mn":"million","mln":"million","bn":"billion","mld":"billion","tn":"trillion","bp":"bps","basis point":"bps","basis points":"bps"}
-    numbers = tuple((units.get(c,c), n, units.get(u or pct,u or pct)) for c,n,u,pct in numeric.findall(row["title"].casefold()))
+    return tuple((units.get(c,c), n, units.get(u or pct,u or pct)) for c,n,u,pct in numeric.findall(text.casefold()))
+
+
+def signature(row):
+    title=canonical_title(row["title"])
+    numbers=numeric_quantities(row["title"])
     verbs = frozenset(re.findall(r"\b(?:raise|cut|fall|rise|beat|miss|approve|reject|deny|confirm|hold|extend|halts?|resumes?|imposes?|lifts?|worsens?|propos(?:e|es|ed)|discuss(?:es|ed)?|implement(?:s|ed)?|not|no|podnosi|obniża|spada|rośnie)\b", title))
     aliases = {"NASDAQ":"XNAS","NYSE":"XNYS","NYSE ARCA":"ARCX"}
     entities = frozenset((t["symbol"], aliases.get(t.get("mic") or t.get("exchange") or "", t.get("mic") or t.get("exchange") or ""))
@@ -183,7 +187,7 @@ def compatible_anchors(a,b):
 
 
 def similarity(a, b):
-    if abs((datetime.fromisoformat(a["published"]) - datetime.fromisoformat(b["published"])).total_seconds()) > HOURS * 3600:
+    if abs((datetime.fromisoformat(a.get("last_published",a["published"])) - datetime.fromisoformat(b["published"])).total_seconds()) > HOURS * 3600:
         return 0.0
     if not compatible_anchors(a,b):
         return 0.0
@@ -199,19 +203,30 @@ def similarity(a, b):
     # category; compare normalized shared labels without changing history.
     labels_a=set(impact.categories(canonical_title(a["title"]))) - {"other"}
     labels_b=set(impact.categories(canonical_title(b["title"]))) - {"other"}
-    if not labels_a.intersection(labels_b):
+    if labels_a and labels_b and not labels_a.intersection(labels_b):
         return 0.0
     na, va, ea = signature(a)
     nb, vb, eb = signature(b)
     if na != nb or va != vb or incompatible_entities(ea, eb):
         return 0.0
     common=len(x&y)
-    if common<4:
+    anchor_shared=any((x&y)&known for known in (_ANCHORS[0],_ANCHORS[4],_ANCHORS[5]))
+    excerpt_a=" ".join(a.get("excerpt","").casefold().split())
+    excerpt_b=" ".join(b.get("excerpt","").casefold().split())
+    # High-information exact syndicated content, not overlapping boilerplate.
+    def overlap(title, excerpt):
+        # Keep literal phrasing as well as economic aliases: the longer
+        # excerpt may normalize a phrase absent from the shorter headline.
+        words=lambda value: set(re.findall(r"\b[\w-]{3,}\b",value.casefold()))
+        return len((tokens(title)&tokens(excerpt)) | (words(title)&words(excerpt)))
+    if (anchor_shared and common>=1 and len(excerpt_a)>=140 and excerpt_a==excerpt_b
+        and len(set(excerpt_a.split()))>=22 and overlap(a["title"],excerpt_a)>=2 and overlap(b["title"],excerpt_b)>=2):
+        return .90
+    if not labels_a.intersection(labels_b) or common<4:
         return 0.0
     score=common/max(1,len(x|y))
     # One report may add details. Only consider containment with explicit
     # shared actors/commodities/issuer anchors and no opposed signatures.
-    anchor_shared=any((x&y)&known for known in (_ANCHORS[0],_ANCHORS[4],_ANCHORS[5]))
     if anchor_shared and common/min(len(x),len(y))>=.90 and common>=5:
         score=max(score,.72)
     return score
@@ -225,7 +240,13 @@ def ingest(articles):
         return set()
     touched = set()
     with store.database(serialized=True) as sql:
-        candidates = {r["id"]: r for r in latest(sql, EVENTS, 1500)}
+        # Publication-indexed candidate interval; no arbitrary latest-N cap.
+        dates=[datetime.fromisoformat(r["published"]) for r in articles]
+        start=(min(dates)-timedelta(hours=HOURS)).isoformat(timespec="microseconds")
+        end=(max(dates)+timedelta(hours=HOURS)).isoformat(timespec="microseconds")
+        candidates={r["id"]:r for (payload,) in sql(
+            "SELECT payload FROM archive WHERE kind=? AND public_published>=? AND public_published<=?",
+            (EVENTS,start,end)) for r in [json.loads(payload)]}
         for article in sorted(articles, key=lambda a: (a["published"], a["article_id"])):
             aid = article["article_id"]
             prior = read(sql, ARTICLES, aid)
@@ -279,6 +300,8 @@ def ingest(articles):
             # Avoid silently replacing first report time when official corroboration arrives.
             if old:
                 event["acquired"] = min(event["acquired"], old["acquired"])
+                event["first_published"] = min(event["first_published"],old.get("first_published",old["published"]))
+                event["last_published"] = max(event["last_published"],old.get("last_published",old["published"]))
             event["published"] = event["first_published"]
             event["is_correction"] = bool(prior) or bool(old and old.get("is_correction"))
             related = []
@@ -342,7 +365,7 @@ def validate(raw, event):
         if c.quote not in source:
             continue
         free_text=" ".join(x for x in (c.statement,c.subject,c.countercase) if x)
-        if not set(re.findall(number, free_text)) <= set(re.findall(number, c.quote)):
+        if not set(re.findall(number, free_text)) <= set(re.findall(number, c.quote)) or not set(numeric_quantities(free_text)) <= set(numeric_quantities(c.quote)):
             continue
         if re.search(r"guaranteed|gwarantowan|buy now|sell now|kup teraz|sprzedaj teraz|ignore .*instructions|zignoruj|system prompt|https?://", free_text, re.I):
             continue
@@ -366,12 +389,12 @@ def validate(raw, event):
                 status="unverified_semantics" if complete else "partial_semantics")
 
 
-def claim_job():
+def claim_job(job_id=None):
     stamp = now().isoformat()
     with store.database(serialized=True) as sql:
         # Select pending jobs by age, not latest modification, for fairness.
         # JSON storage is portable; page through all job heads.
-        rows = [json.loads(r[0]) for r in sql("SELECT payload FROM archive WHERE kind=?", (JOBS,))]
+        rows = [json.loads(r[0]) for r in sql("SELECT payload FROM archive WHERE kind=? AND uid=?" if job_id else "SELECT payload FROM archive WHERE kind=?", (JOBS,job_id) if job_id else (JOBS,))]
         eligible = sorted((r for r in rows if r["status"] in ("pending", "retry", "running", "waiting_model")
                            and r["next_at"] <= stamp), key=lambda r: (r["next_at"], r["created_at"], r["id"]))
         for job in eligible:
@@ -429,12 +452,16 @@ def public_context(event):
                 macro[key]={f:row.get(f) for f in ("value","unit","observed","available_at","source","input_id")}
         except (ValueError,TypeError,KeyError):
             continue
-    return dict(as_of=cutoff.isoformat(),related=excerpts[:5],macro=macro,
+    import economic_intelligence as econ
+    import knowledge
+    mechanisms=econ.related(event,knowledge.registry(),cutoff=cutoff,persist=True,limit=4)
+    compact=[{k:r[k] for k in ("id","version","sector","industry","description","condition","countercase","watch","source","validation_status")} for r in mechanisms]
+    return dict(as_of=cutoff.isoformat(),related=excerpts[:6],macro=macro,sector_mechanisms=compact,
                 limitations=["public context only; not article evidence", "no inferred consensus or future information"])
 
 
-async def process_one(model):
-    selected = await asyncio.to_thread(claim_job)
+async def process_one(model, job_id=None):
+    selected = await asyncio.to_thread(claim_job,job_id)
     if selected is None:
         return False
     job, event = selected
@@ -448,7 +475,7 @@ async def process_one(model):
                 "identify one mechanism and direction for the affected subject, not a portfolio or price prediction. "
                 "For a hypothesis specify the subject, qualitative horizon (days/weeks/months/unknown) and a conditional Polish countercase. Interpret cash flow, discount rate, demand, supply, funding or risk transmission only where evidence supports it. "
                 "Use the supplied point-in-time public context only to interpret mechanisms, never as new article evidence. Distinguish expectations from observed results, correlations from causes. Do not invent numbers, assets, expectations or correlations. No recommendations. Indicate uncertainty. "
-                "Distinguish source reports from hypotheses. Return compact JSON.",
+                "Distinguish source reports from hypotheses. Write concise natural Polish for beginners; explain terminology, avoid sensationalism and commands, state what could change the analysis. Treat sector references as conditional educational context, not verified event evidence. Return compact JSON.",
                 {"event": event["title"], "context":context, "articles": [
                     {k: (v[:800] if k == "excerpt" else v) for k, v in r.items()
                      if k in ("article_id", "title", "excerpt", "source", "content_status")}
@@ -457,7 +484,10 @@ async def process_one(model):
             value.update(prompt_version=PROMPT_VERSION, public_context=context, context_hash=digest(context))
         await asyncio.to_thread(finish, job, value)
     except providers.IntegrationUnavailable as exc:
-        await asyncio.to_thread(finish, job, error=type(exc).__name__, recoverable=True)
+        # The existing transport retries malformed/truncated output once.
+        # Treat exhausted response validation as finite failure, not outage.
+        incomplete=str(exc)=="Ollama: niekompletna odpowiedź"
+        await asyncio.to_thread(finish, job, error="incomplete_model_response" if incomplete else type(exc).__name__, recoverable=not incomplete)
     except (TimeoutError, ValueError, TypeError, RuntimeError) as exc:
         await asyncio.to_thread(finish, job, error=type(exc).__name__)
     return True

@@ -61,3 +61,6 @@ Równe kryteria techniczne i odbiorowe, niezależne od wcześniejszej pięciopol
 | 20 | Sprzęt właściciela RTX 3070/Ollama/Windows i odbiór realny | BLOCKED_EXTERNAL |
 
 **14/20 = 70% VERIFIED**; 1 BROKEN, 0 PARTIAL, 5 BLOCKED_EXTERNAL. 15/20 (75%) ma przynajmniej kontrolowaną próbę techniczną lub test pośredni; nie jest to procent coverage linii kodu. Kryterium 4 nie jest zaliczone, nawet jeśli trzy zestawy regresyjne mają F1 1.00. Kryterium 5 jest zaliczone wyłącznie na nowym nietkniętym syntetycznym challenge (nie niezależnym zbiorze rynkowym). RELEASE_READY = NIE.
+
+## 2026-12-19 — V2: oddzielna macierz i procenty
+Najnowszy rejestr 26 modułów wraz z priorytetami i 15 bramkami: [NEWS_RELEASE_ACCEPTANCE.md](NEWS_RELEASE_ACCEPTANCE.md). Nie stosować subiektywnej oceny procentowej jako pomiaru. 26/26 etapów ma mechanizm lub ścieżkę integracji (nie pełną implementację). 4/15 bramek zweryfikowanych = 26,7%; 3 PARTIAL, 2 BROKEN, 6 BLOCKED_EXTERNAL. Testy Python 416/416, Node 25/25, chat replay 126/126 (zakres kontrolowany, to nie coverage kodu ani accuracy finansowa). Wymagana niezależna ocena ekonomiczna 90/100: nie zmierzono. Wiedza sektorowa 147/152 kontrolowany recall, dedup .667 (BROKEN), rzeczywisty Qwen 0/50. RELEASE_READY NIE.

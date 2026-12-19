@@ -26,3 +26,6 @@ Third iteration: former 16-pair challenge 8/8 duplicate positives and 8/8 negati
 The Research Lab candidate/review endpoints expose public outcome receipts and require explicit operator confirmation. Controlled test with 10 separate public events verifies the full settlement → approval → Factory finding path; real independent evidence, operator review and outcome horizon collection remain open.
 
 Fourth iteration: decision receipts and conservative ambiguity handling are persisted; prior challenge is now tuned regression F1 1.00. Final untouched synthetic challenge dedup F1 .667 (4 TP, 0 FP, 4 FN) and entity F1 1.00. Known-link portfolio relevance recall 12/12 with 0 FP/8 negatives on a synthetic 20-title dataset. Independent real-event recall, semantic dedup, model evaluation and source access remain open.
+
+## V2 2026-12-19
+Rzeczywista próba Fed 20/ECB 15, 9 w 168 h; completeness unknown (RSS). Marketaux paginacja i resume kontrolowane, rzeczywisty klucz niedostępny; SEC zakres emitentów ograniczony i bez konfiguracji, FRED brak danych. Każde zdarzenie ma rewizję/kolejkę, osobne retry transportu i błędów walidacji. Statusy okna: NEWS_SEVEN_DAY_COVERAGE.md. 0/50 model; dedup final F1 .667 niższy niż .95. 416/416 backend.

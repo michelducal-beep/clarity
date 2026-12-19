@@ -46,6 +46,7 @@ jobs:
           OPENBLAS_NUM_THREADS=1 python backend/benchmarks.py > benchmarks.json
           python backend/news_benchmark.py > news-metrics.txt
           python backend/news_acceptance.py > news-acceptance.json
+          python backend/news_v2_acceptance.py > news-v2-acceptance.json
       - name: Container diagnostics
         if: failure()
         run: test ! -f backend/.env || docker compose --env-file backend/.env logs --tail 40
@@ -66,6 +67,7 @@ jobs:
             benchmarks.json
             news-metrics.txt
             news-acceptance.json
+            news-v2-acceptance.json
             chat-benchmark.json
           retention-days: 14
   windows:

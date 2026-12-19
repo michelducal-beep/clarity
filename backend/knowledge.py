@@ -933,3 +933,9 @@ async def figi_candidates(isin):
     providers.cache[key] = rows[:20]
     record(name)
     return providers.cache[key]
+
+@router.get("/knowledge/economic-mechanisms")
+def economic_mechanisms():
+    import economic_intelligence as econ
+    rows=econ.seed()
+    return dict(version=econ.LIBRARY_VERSION,items=rows,status="qualitative_reference_not_empirically_validated")

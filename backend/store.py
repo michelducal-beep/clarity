@@ -1,4 +1,4 @@
-"""Transactional SQLite / PostgreSQL storage, schema v2.
+"""Transactional SQLite / PostgreSQL storage, schema v3.
 
 The old app created snapshots and archive without migration metadata.
 Keep the original payloads and migrate those tables in place.
@@ -10,7 +10,30 @@ import sqlite3
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 
-VERSION = 2
+VERSION = 3
+
+
+# Separate index columns are materialized from normalized UTC timestamps.
+# No timestamp is invented for incomplete or historical legacy records.
+PUBLIC_TIME_KINDS = {"news", "news_articles_v1", "live_headlines_v1", "news_event_revisions_v1"}
+
+def _utc_stamp(value):
+    try:
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc).isoformat(timespec="microseconds")
+    except (ValueError,TypeError):
+        pass
+    return None
+
+def _public_times(kind, record):
+    if kind not in PUBLIC_TIME_KINDS or not isinstance(record,dict):
+        return None,None
+    pub=record.get("last_published",record.get("published")) if kind=="live_headlines_v1" else record.get("published")
+    # For revised heads, acquisition of the latest material matters, not
+    # the date of the first article. Articles keep their own acquisition.
+    available=record.get("last_seen",record.get("acquired")) if kind in ("live_headlines_v1","news_event_revisions_v1") else record.get("acquired")
+    return _utc_stamp(pub),_utc_stamp(available)
 
 
 def _migrate(conn, pg):
@@ -73,6 +96,17 @@ def _migrate(conn, pg):
                 INSERT INTO archive_history(kind,uid,payload,superseded) VALUES(OLD.kind,OLD.uid,OLD.payload,NEW.updated);
                 END""")
         conn.execute("INSERT INTO clarity_schema(version) VALUES (2)")
+
+    if version < 3:
+        conn.execute("ALTER TABLE archive ADD COLUMN public_published TEXT")
+        conn.execute("ALTER TABLE archive ADD COLUMN public_available TEXT")
+        mark="%s" if pg else "?"
+        for kind,uid,payload in conn.execute("SELECT kind,uid,payload FROM archive WHERE kind IN ('news','news_articles_v1','live_headlines_v1','news_event_revisions_v1')").fetchall():
+            published,available=_public_times(kind,json.loads(payload))
+            conn.execute(f"UPDATE archive SET public_published={mark},public_available={mark} WHERE kind={mark} AND uid={mark}",(published,available,kind,uid))
+        conn.execute("CREATE INDEX archive_publication ON archive(kind,public_published,uid)")
+        conn.execute("CREATE INDEX archive_public_available ON archive(kind,public_available)")
+        conn.execute("INSERT INTO clarity_schema(version) VALUES (3)")
 
 
 @contextmanager
@@ -142,12 +176,12 @@ def archive_in(sql, kind, records):
     if not isinstance(kind, str) or not kind.strip():
         raise ValueError("Missing data category")
     now = datetime.now(timezone.utc).isoformat()
-    rows = [(kind, str(uid), _encode(record), now) for uid, record in records.items()]
+    rows = [(kind, str(uid), _encode(record), now, *_public_times(kind,record)) for uid, record in records.items()]
     if any(uid is None or not str(uid).strip() for uid in records):
         raise ValueError("Missing record identifier")
     sql(
-        """INSERT INTO archive(kind,uid,payload,updated) VALUES (?,?,?,?)
-        ON CONFLICT(kind,uid) DO UPDATE SET payload=excluded.payload,updated=excluded.updated
+        """INSERT INTO archive(kind,uid,payload,updated,public_published,public_available) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(kind,uid) DO UPDATE SET payload=excluded.payload,updated=excluded.updated,public_published=excluded.public_published,public_available=excluded.public_available
         WHERE archive.payload<>excluded.payload""",
         rows,
         many=True,
@@ -207,3 +241,26 @@ def batch(kind, keys):
             ):
                 result[uid] = json.loads(payload)
     return result
+
+def public_records(kind, *, start=None, end=None, available_by=None, terms=None, include_undated=False):
+    """Indexed UTC interval; no arbitrary latest-N scan. Terms only narrow
+    candidates, final ranking/point-in-time checks are in the consumer."""
+    if kind not in PUBLIC_TIME_KINDS:
+        raise ValueError("Unsupported public archive")
+    legacy=include_undated and kind=="news" and available_by is None and start is None
+    query="SELECT payload FROM archive WHERE kind=?" + ("" if legacy else " AND public_published IS NOT NULL")
+    params=[kind]
+    for field,operator,value in (("public_published",">=",start),("public_published","<=",end),("public_available","<=",available_by)):
+        if value is not None:
+            stamp=_utc_stamp(value.isoformat())
+            if stamp is None:
+                raise ValueError("Timezone-aware cutoff required")
+            query+=(f" AND ({field}{operator}? OR {field} IS NULL)" if legacy and field=="public_published" else f" AND {field}{operator}?")
+            params.append(stamp)
+    safe=[t.casefold() for t in (terms or []) if t.isalnum() and len(t)>=4][:24]
+    if safe:
+        query+=" AND ("+" OR ".join("LOWER(payload) LIKE ?" for _ in safe)+")"
+        params.extend("%"+t+"%" for t in safe)
+    query+=" ORDER BY public_published DESC,uid ASC"
+    with database() as sql:
+        return [json.loads(row[0]) for row in sql(query,tuple(params))]

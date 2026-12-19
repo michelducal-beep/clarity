@@ -60,6 +60,16 @@ class BrowserNews(BrowserPositions):
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
 
 
+class BrowserEventScenario(BrowserPositions):
+    event_id: str = Field(min_length=1,max_length=120)
+    revision: str = Field(min_length=1,max_length=120)
+    shocks: dict[str, Annotated[float,Field(gt=-1,le=1,allow_inf_nan=False)]] = Field(min_length=1,max_length=50)
+    assumption_note: str = Field(min_length=15,max_length=500)
+    horizon: Literal[1,5,20] = 5
+    paths: int = Field(default=5000,ge=1000,le=10000)
+    seed: int = Field(default=42,ge=0,le=2**32-1)
+
+
 class BrowserSimulation(BrowserPositions):
     simulation: Candidate
 
@@ -665,6 +675,74 @@ async def browser_future(req: BrowserPositions):
         return dict(status="provider_unavailable", basis="browser_weights")
 
 
+def cached_event_panel(weights,registry):
+    """Same adjusted USD inputs and common close aligner as Future Lab.
+    No extra provider queries for an event scenario."""
+    today=datetime.now(UTC).date()
+    series,sources={},{}
+    try:
+        mappings={k:live_features.mapping(registry[k]) for k in sorted(weights)}
+        if not mappings or len(set(mappings.values()))!=len(mappings):
+            raise ValueError()
+        keys={k:f"{live_features.VERSION}:{p}:{symbol}" for k,(p,symbol) in mappings.items()}
+        records=store.batch("live_bars",keys.values())
+        for k,(provider,symbol) in mappings.items():
+            row=records[keys[k]]
+            if row["source"]!=provider or row["symbol"]!=symbol or not row.get("retrieved"):
+                raise ValueError()
+            last=max(row["bars"])
+            if (today-date.fromisoformat(last)).days>(2 if provider=="CoinGecko" else 5) or datetime.fromisoformat(row["retrieved"])>datetime.now(UTC):
+                raise ValueError()
+            series[k]={d:live_features.number(b["price"]) for d,b in row["bars"].items() if d<str(today)}
+            sources[k]=dict(source=provider,symbol=symbol,retrieved=row["retrieved"],last=last,
+                            data_hash=hashlib.sha256(json.dumps(series[k],sort_keys=True).encode()).hexdigest())
+        panel=live_features.aligned_returns(series,str(today-timedelta(days=1)))
+        if len(panel["dates"])<60 or panel["quality"]["largest_gap"]>10 or (today-date.fromisoformat(panel["dates"][-1])).days>5:
+            raise ValueError()
+        return dict(panel,status="success",sources=sources)
+    except (ValueError,TypeError,KeyError,ArithmeticError):
+        return dict(status="insufficient_evidence",reason="missing_stale_or_unaligned_adjusted_usd_history")
+
+
+@router.post("/dashboard-news-scenario")
+async def browser_news_scenario(req: BrowserEventScenario):
+    """Explicit hypothesis only. No private scenario is persisted or sent to AI."""
+    available,v=await browser_snapshot(req.visible_positions)
+    weights=v["weights"]
+    base=dict(basis="browser_weights",snapshot_id=v["snapshot_id"],event_id=req.event_id)
+    row=store.get_record(live_context.ARCHIVE,req.event_id)
+    if not row:
+        raise HTTPException(404,"Unknown event")
+    if req.revision!=row.get("revision"):
+        raise HTTPException(409,"Event revision changed")
+    if not weights or not v["total_usd"]:
+        return dict(base,status="insufficient_evidence",reason="incomplete_valuation",missing=v["missing"])
+    registry=market_scope_registry(available,req.visible_positions)
+    exposure=await asyncio.to_thread(live_context._exposure,row,weights,registry,live_context._index(registry),store.records("edges"))
+    if not set(req.shocks)<=set(exposure["symbols"]) & set(weights):
+        raise HTTPException(422,"Shock requires a linked held asset")
+    panel=await asyncio.to_thread(cached_event_panel,weights,registry)
+    if panel["status"]!="success":
+        return dict(base,**panel)
+    ids=panel["assets"]
+    try:
+        result=await asyncio.to_thread(quant_lab.event_project,[weights[k] for k in ids],panel["returns"],v["total_usd"],
+            [req.shocks.get(k,0) for k in ids],horizon=req.horizon,paths=req.paths,seed=req.seed)
+    except (ValueError,ArithmeticError):
+        return dict(base,status="insufficient_evidence",reason="simulation_invalid")
+    result["contributions"]={name:dict(zip(ids,values)) for name,values in result["contributions"].items()}
+    # Receipt returned to authorized client only; no portfolio stored in archive.
+    result.update(base,revision=row.get("revision"),assumptions_origin="explicit_user_hypothesis",
+                  assumption_note=req.assumption_note,shocks=req.shocks,assets=ids,sources=panel["sources"],
+                  observations=len(panel["dates"]),as_of=panel["dates"][-1],history_quality=panel["quality"])
+    result["receipt"]=hashlib.sha256(json.dumps(dict(event_id=req.event_id,revision=req.revision,
+        snapshot_id=v["snapshot_id"],initial_usd=v["total_usd"],weights=weights,
+        data_hashes={k:panel["sources"][k]["data_hash"] for k in ids},
+        shocks=req.shocks,assumption_note=req.assumption_note,horizon=req.horizon,paths=req.paths,
+        seed=req.seed,methodology=result["methodology"]),sort_keys=True,allow_nan=False).encode()).hexdigest()
+    return result
+
+
 @router.post("/dashboard-risk")
 async def browser_risk(req: BrowserPositions):
     try:
@@ -694,7 +772,7 @@ async def browser_news(req: BrowserNews):
         return result
     items = await asyncio.to_thread(live_context.recent_items, weights, registry)
     return dict(items=items, basis="browser_weights", source="archive", snapshot_id=valuation["snapshot_id"],
-                status="success" if weights else "insufficient_evidence")
+                status="success" if weights else "insufficient_evidence", coverage=live_context.newsroom.coverage())
 
 
 def market_scope_registry(available, positions):
@@ -807,11 +885,13 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         ctx = detail["context"]
         event = ctx["event"]
         facts["zdarzenie"] = {
-            k: event.get(k) for k in ("title", "source", "published", "exposure", "scenarios", "analysis_status", "lookthrough_exposure")
+            k: event.get(k) for k in ("title", "source", "published", "exposure", "scenarios", "analysis_status", "lookthrough_exposure", "impact_v2")
         }
         if event.get("semantic"):
             facts["hipotezy_zdarzenia"] = dict(status="unverified_semantics", claims=event["semantic"]["claims"][:3],
                                                warning="Unverified public-source hypotheses, not facts, signals or predictions")
+        if ctx.get("sector_mechanisms"):
+            facts["mechanizmy_sektorowe"]=[{k:r[k] for k in ("id","sector","description","condition","countercase","source","validation_status")} for r in ctx["sector_mechanisms"][:3]]
         if ctx.get("portfolio_risk", {}).get("status") == "success":
             facts["ryzyko_powiazanych_pozycji"] = {k:ctx["portfolio_risk"].get(k) for k in ("as_of", "observations", "volatility", "affected_contributions", "affected_risk_share", "method")}
         facts["analogie"] = {
@@ -820,6 +900,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             for k, horizons in list(ctx["historical_data"].items())[:8]
         }
         tools["event"] = dict(
+            impact_v2=event.get("impact_v2"),presentation=ctx.get("presentation"),sector_mechanisms=ctx.get("sector_mechanisms",[]),
             historical_data=ctx["historical_data"], title=event["title"],
             semantic=event.get("semantic"), evidence_ids=ctx.get("evidence_ids", []),
             sensitivity=ctx.get("sensitivity", []), risk=ctx.get("portfolio_risk"),

@@ -89,3 +89,9 @@ Wszystkie endpointy /live/factory wymagają tokenu serwera. [Sterowanie kolejką
 - Existing Factory synthesis uses the newly approved measured return observations under its sample requirements. Source evidence and prior model analysis are not changed.
 - Optional server-only FRED_API_KEY selects the official JSON observations API instead of CSV; the key never enters browser or model payload.
 - New article evidence includes matching receipt: matching.version, mode, candidates (bounded IDs and scores) and matched_event when applicable; existing historical rows can have null. Ambiguous competing matches remain separate. No historical cluster mutation.
+
+## News V2 (additive, brak zmian UI)
+- POST /live/dashboard-news: odpowiedź listy zawiera `coverage` (168 h, status źródeł, liczby i granice publikacji, kompletność) oraz `impact_v2` dla każdego wydarzenia. Przy event_id kontekst zawiera `presentation`, `sector_mechanisms`, statusy scenariusza i dowody. Poprzednie pola zachowane.
+- GET /knowledge/economic-mechanisms: wersjonowana publiczna biblioteka mechanizmów, status reference_unvalidated. 
+- POST /live/dashboard-news-scenario: prywatny jak istniejący browser dashboard, event_id, revision, visible_positions, jawne shocks, assumption_note (15–500 znaków), horizon, paths, seed. Rewizja obowiązkowa. Wariant paired baseline/conditional/paired_difference, percentile return/USD, contribution i receipt. `hypothetical_conditional` / `not_event_calibrated`; brak aktualnej rewizji, pewnej wyceny, cache historii lub linku => jawny błąd/status, nie fikcyjne liczby. Żadnego zapisu prywatnego scenariusza i przekazywania go modelowi. Patrz EVENT_CONDITIONAL_MONTE_CARLO.md.
+- Chat event tool korzysta ze wspólnego kontekstu/presentation i impact_v2, nie niezależnej fikcyjnej oceny. UI pozostaje zatwierdzony; expose nowego widoku wymaga zgody.

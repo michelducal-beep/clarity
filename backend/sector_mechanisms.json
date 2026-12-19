@@ -1,0 +1,571 @@
+[
+  {
+    "id": "tech-capital",
+    "sector": "Information Technology",
+    "industry": "software; artificial intelligence",
+    "topics": [
+      "rates",
+      "monetary",
+      "credit",
+      "inflation"
+    ],
+    "keywords": [
+      "technology",
+      "software",
+      "ai",
+      "computing",
+      "nvidia",
+      "apple",
+      "semiconductor",
+      "tech"
+    ],
+    "description": "Wyższy koszt pieniądza może zmniejszać dzisiejszą wartość przyszłych zysków.",
+    "condition": "Jeżeli rentowności długoterminowe rosną przy niezmienionych prognozach.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Odległe zyski, wysoki dług, potrzeby finansowania.",
+    "mitigants": "Silniejsze oczekiwane zyski lub duża gotówka mogą osłabić presję.",
+    "exceptions": "Silniejsze oczekiwane zyski lub duża gotówka mogą osłabić presję.",
+    "countercase": "Silniejsze oczekiwane zyski lub duża gotówka mogą osłabić presję.",
+    "watch": "Koszt finansowania i prognozy przepływów.",
+    "source": "https://www.federalreserve.gov/newsevents/speech/jefferson20231009a.htm",
+    "source_date": "2023-10-09"
+  },
+  {
+    "id": "chip-supply",
+    "sector": "Information Technology",
+    "industry": "semiconductors; AI hardware",
+    "topics": [
+      "technology",
+      "supply",
+      "trade",
+      "sanctions",
+      "regulation",
+      "earnings",
+      "guidance"
+    ],
+    "keywords": [
+      "chip",
+      "chips",
+      "semiconductor",
+      "semiconductors",
+      "nvidia",
+      "nvda",
+      "ai"
+    ],
+    "description": "Ograniczenie sprzedaży chipów lub podaży komponentów może zmienić przychody i marże.",
+    "condition": "Jeśli ograniczenie dotyczy istotnego rynku lub kluczowego dostawcy.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Koncentracja klientów lub fabryk.",
+    "mitigants": "Dywersyfikacja dostaw lub wzrost popytu poza ograniczonym rynkiem.",
+    "exceptions": "Dywersyfikacja dostaw lub wzrost popytu poza ograniczonym rynkiem.",
+    "countercase": "Dywersyfikacja dostaw lub wzrost popytu poza ograniczonym rynkiem.",
+    "watch": "Zakres regulacji, segmenty sprzedaży, moce produkcyjne.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  },
+  {
+    "id": "bank-rates",
+    "sector": "Financials",
+    "industry": "banking",
+    "topics": [
+      "rates",
+      "monetary",
+      "credit",
+      "liquidity",
+      "stability"
+    ],
+    "keywords": [
+      "bank",
+      "banks",
+      "banking",
+      "lender",
+      "loan",
+      "deposits"
+    ],
+    "description": "Marża banku może rosnąć, jeśli odsetki od kredytów rosną szybciej niż koszt depozytów.",
+    "condition": "Jeżeli aktywa i zobowiązania mają różne tempo zmiany oprocentowania.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Szybsze przeszacowanie kredytów.",
+    "mitigants": "Droższe finansowanie, straty kredytowe, zabezpieczenia.",
+    "exceptions": "Droższe finansowanie, straty kredytowe, zabezpieczenia.",
+    "countercase": "Droższe finansowanie, straty kredytowe, zabezpieczenia.",
+    "watch": "Marża odsetkowa, koszt finansowania, rezerwy.",
+    "source": "https://www.bis.org/publications/qr-202309/interest-rate-risk-management-eme-banks",
+    "source_date": "2023-09-01"
+  },
+  {
+    "id": "life-insurance",
+    "sector": "Financials",
+    "industry": "life insurance",
+    "topics": [
+      "rates",
+      "monetary",
+      "credit"
+    ],
+    "keywords": [
+      "insurer",
+      "insurance",
+      "life",
+      "annuity"
+    ],
+    "description": "Zmiana stóp jednocześnie wpływa na wartość aktywów i przyszłych zobowiązań ubezpieczyciela.",
+    "condition": "Jeżeli terminy i wrażliwość aktywów różnią się od zobowiązań.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Niedopasowanie terminów, gwarantowane świadczenia.",
+    "mitigants": "Zabezpieczenia i dopasowanie aktywów ograniczają ryzyko.",
+    "exceptions": "Zabezpieczenia i dopasowanie aktywów ograniczają ryzyko.",
+    "countercase": "Zabezpieczenia i dopasowanie aktywów ograniczają ryzyko.",
+    "watch": "Rentowności obligacji, kapitał, wykupy polis.",
+    "source": "https://www.bis.org/publications/qr-202312/markets-adjust-to-higher-longer",
+    "source_date": "2023-12-01"
+  },
+  {
+    "id": "property-insurance",
+    "sector": "Financials",
+    "industry": "property insurance; reinsurance",
+    "topics": [
+      "inflation",
+      "disaster",
+      "credit",
+      "earnings",
+      "guidance"
+    ],
+    "keywords": [
+      "insurance",
+      "insurer",
+      "reinsurance",
+      "claims"
+    ],
+    "description": "Wzrost kosztów szkód może obniżyć wynik z ubezpieczeń do czasu zmiany składek.",
+    "condition": "Jeżeli koszty szkód rosną szybciej niż przychody składkowe.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Wysokie szkody i koszt reasekuracji.",
+    "mitigants": "Podwyżki składek, reasekuracja, limity polis.",
+    "exceptions": "Podwyżki składek, reasekuracja, limity polis.",
+    "countercase": "Podwyżki składek, reasekuracja, limity polis.",
+    "watch": "Szkodowość, ceny odnowień, kapitał.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  },
+  {
+    "id": "health-approval",
+    "sector": "Health Care",
+    "industry": "biotechnology; pharmaceuticals",
+    "topics": [
+      "regulation",
+      "legal",
+      "earnings",
+      "innovation"
+    ],
+    "keywords": [
+      "drug",
+      "biotech",
+      "pharma",
+      "clinical",
+      "fda",
+      "pharmaceutical"
+    ],
+    "description": "Wynik badania lub decyzja regulatora może zmienić szanse komercjalizacji leku.",
+    "condition": "Jeśli produkt ma istotne znaczenie dla przychodów lub finansowania badań.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Mało innych produktów i ograniczona gotówka.",
+    "mitigants": "Dywersyfikacja produktów, dalsze etapy i inne terapie.",
+    "exceptions": "Dywersyfikacja produktów, dalsze etapy i inne terapie.",
+    "countercase": "Dywersyfikacja produktów, dalsze etapy i inne terapie.",
+    "watch": "Wyniki badań, terminy i warunki decyzji.",
+    "source": "https://www.fda.gov/patients/learn-about-drug-and-device-approvals/drug-development-process",
+    "source_date": "2020-03-01"
+  },
+  {
+    "id": "consumer-credit",
+    "sector": "Consumer Discretionary",
+    "industry": "automobiles; retail; leisure",
+    "topics": [
+      "rates",
+      "monetary",
+      "inflation",
+      "jobs",
+      "recession",
+      "earnings",
+      "guidance"
+    ],
+    "keywords": [
+      "retail",
+      "car",
+      "auto",
+      "automotive",
+      "leisure",
+      "durables",
+      "consumer"
+    ],
+    "description": "Wyższe raty i słabsze dochody mogą ograniczać zakupy finansowane kredytem.",
+    "condition": "Jeżeli klienci odkładają większe wydatki.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Wysokie ceny i mało oszczędności.",
+    "mitigants": "Rabaty, silny rynek pracy, zmiana oferty.",
+    "exceptions": "Rabaty, silny rynek pracy, zmiana oferty.",
+    "countercase": "Rabaty, silny rynek pracy, zmiana oferty.",
+    "watch": "Sprzedaż, zapasy, kredyty konsumenckie.",
+    "source": "https://www.federalreserve.gov/newsevents/speech/jefferson20231009a.htm",
+    "source_date": "2023-10-09"
+  },
+  {
+    "id": "staples-inputs",
+    "sector": "Consumer Staples",
+    "industry": "food; grocery; household products",
+    "topics": [
+      "inflation",
+      "supply",
+      "commodities",
+      "earnings",
+      "guidance"
+    ],
+    "keywords": [
+      "food",
+      "grocery",
+      "staples",
+      "beverage",
+      "household",
+      "retail"
+    ],
+    "description": "Wzrost kosztów surowców może obniżyć marże, jeżeli ceny sprzedaży nie nadążają.",
+    "condition": "Jeżeli firma nie przeniesie kosztów na konsumentów.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Mała siła negocjacyjna i drogi transport.",
+    "mitigants": "Tańsze kontrakty, korekta cen i stabilny popyt.",
+    "exceptions": "Tańsze kontrakty, korekta cen i stabilny popyt.",
+    "countercase": "Tańsze kontrakty, korekta cen i stabilny popyt.",
+    "watch": "Marże i wolumen sprzedaży.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  },
+  {
+    "id": "oil-gas",
+    "sector": "Energy",
+    "industry": "oil and gas; refining",
+    "topics": [
+      "commodities",
+      "sanctions",
+      "supply",
+      "trade",
+      "geopolitics"
+    ],
+    "keywords": [
+      "oil",
+      "crude",
+      "gas",
+      "opec",
+      "refinery",
+      "energy"
+    ],
+    "description": "Zakłócenia dostaw mogą zwiększać ceny ropy, ale znaczenie dla producenta i odbiorcy jest inne.",
+    "condition": "Jeśli podaż maleje względem popytu.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Małe zapasy i ograniczone moce.",
+    "mitigants": "Wzrost innych dostaw lub słabszy popyt.",
+    "exceptions": "Wzrost innych dostaw lub słabszy popyt.",
+    "countercase": "Wzrost innych dostaw lub słabszy popyt.",
+    "watch": "Zapasy, wydobycie, koszty, marże rafineryjne.",
+    "source": "https://www.eia.gov/finance/markets/crudeoil/spot_prices.php",
+    "source_date": "2026-12-19"
+  },
+  {
+    "id": "industrial-input",
+    "sector": "Industrials",
+    "industry": "aerospace; defense; transport; aviation",
+    "topics": [
+      "trade",
+      "supply",
+      "commodities",
+      "fiscal",
+      "earnings",
+      "guidance"
+    ],
+    "keywords": [
+      "airline",
+      "aviation",
+      "transport",
+      "manufacturing",
+      "industrial",
+      "defense",
+      "aerospace"
+    ],
+    "description": "Dostawy, koszt paliwa i zamówienia mogą zmienić przychody i koszty.",
+    "condition": "Jeśli opóźnienie lub zmiana zamówień dotyczy istotnej części działalności.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Długie kontrakty i ograniczona podaż części.",
+    "mitigants": "Zapas, zabezpieczenie paliwa, alternatywny dostawca.",
+    "exceptions": "Zapas, zabezpieczenie paliwa, alternatywny dostawca.",
+    "countercase": "Zapas, zabezpieczenie paliwa, alternatywny dostawca.",
+    "watch": "Portfel zamówień, paliwo, terminy realizacji.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  },
+  {
+    "id": "materials-cycle",
+    "sector": "Materials",
+    "industry": "mining; chemicals; metals",
+    "topics": [
+      "commodities",
+      "gdp",
+      "recession",
+      "trade",
+      "supply"
+    ],
+    "keywords": [
+      "mining",
+      "copper",
+      "steel",
+      "metals",
+      "chemical",
+      "materials"
+    ],
+    "description": "Ceny metali i wielkość zamówień wpływają na przychody; koszty energii wpływają na marże.",
+    "condition": "Jeśli firma sprzedaje surowiec w zmiennych cenach.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Wysoki koszt wydobycia i zależność od jednego odbiorcy.",
+    "mitigants": "Umowy długoterminowe, niższe koszty, hedging.",
+    "exceptions": "Umowy długoterminowe, niższe koszty, hedging.",
+    "countercase": "Umowy długoterminowe, niższe koszty, hedging.",
+    "watch": "Wolumen, koszty, ceny i zapasy.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  },
+  {
+    "id": "reit-funding",
+    "sector": "Real Estate",
+    "industry": "REIT; commercial property",
+    "topics": [
+      "rates",
+      "monetary",
+      "credit",
+      "inflation"
+    ],
+    "keywords": [
+      "reit",
+      "reits",
+      "property",
+      "real",
+      "estate",
+      "office",
+      "rents"
+    ],
+    "description": "Droższy kredyt może zwiększać koszty refinansowania i wpływać na wartość nieruchomości.",
+    "condition": "Jeśli zadłużenie wymaga odnowienia lub rosną wymagane rentowności.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Wysoka dźwignia, pustostany.",
+    "mitigants": "Stałe oprocentowanie, indeksowane czynsze, długie terminy.",
+    "exceptions": "Stałe oprocentowanie, indeksowane czynsze, długie terminy.",
+    "countercase": "Stałe oprocentowanie, indeksowane czynsze, długie terminy.",
+    "watch": "Zapadalność długu, czynsze i pustostany.",
+    "source": "https://www.federalreserve.gov/newsevents/speech/jefferson20231009a.htm",
+    "source_date": "2023-10-09"
+  },
+  {
+    "id": "communications-demand",
+    "sector": "Communication Services",
+    "industry": "telecommunications; media; advertising",
+    "topics": [
+      "recession",
+      "gdp",
+      "earnings",
+      "guidance",
+      "regulation",
+      "technology"
+    ],
+    "keywords": [
+      "telecom",
+      "telecommunications",
+      "media",
+      "advertising",
+      "streaming"
+    ],
+    "description": "Zmiany wydatków reklamowych i kosztów sieci mogą oddziaływać na wyniki.",
+    "condition": "Jeżeli zmiana dotyczy podstawowego źródła przychodów.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Reklama cykliczna i duże nakłady.",
+    "mitigants": "Powtarzalne abonamenty, zróżnicowane przychody.",
+    "exceptions": "Powtarzalne abonamenty, zróżnicowane przychody.",
+    "countercase": "Powtarzalne abonamenty, zróżnicowane przychody.",
+    "watch": "Abonenci, reklama, nakłady i marże.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  },
+  {
+    "id": "utilities-investment",
+    "sector": "Utilities",
+    "industry": "electric utilities; renewable energy",
+    "topics": [
+      "rates",
+      "regulation",
+      "commodities",
+      "fiscal",
+      "supply"
+    ],
+    "keywords": [
+      "utilities",
+      "utility",
+      "electric",
+      "renewable",
+      "solar",
+      "wind",
+      "grid"
+    ],
+    "description": "Nakłady na sieci i droższe finansowanie mogą obciążać przepływy; taryfy mogą część kosztów zrekompensować.",
+    "condition": "Jeśli regulacja i konstrukcja taryf pozwalają lub nie pozwalają odzyskać kosztów.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Wysoki dług i program inwestycyjny.",
+    "mitigants": "Zatwierdzone taryfy oraz długoterminowe finansowanie.",
+    "exceptions": "Zatwierdzone taryfy oraz długoterminowe finansowanie.",
+    "countercase": "Zatwierdzone taryfy oraz długoterminowe finansowanie.",
+    "watch": "Taryfy, nakłady, koszt długu.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  },
+  {
+    "id": "bond-rate",
+    "sector": "Asset class",
+    "industry": "bonds",
+    "topics": [
+      "rates",
+      "monetary",
+      "inflation",
+      "credit"
+    ],
+    "keywords": [
+      "bond",
+      "bonds",
+      "treasury",
+      "yield",
+      "fixed"
+    ],
+    "description": "Wzrost wymaganej rentowności zwykle obniża cenę istniejących obligacji o stałym kuponie.",
+    "condition": "Przy niezmienionych przepływach i ryzyku kredytowym.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Dłuższy termin i niższy kupon.",
+    "mitigants": "Krótki termin, zmienne oprocentowanie, zmiana spreadu.",
+    "exceptions": "Krótki termin, zmienne oprocentowanie, zmiana spreadu.",
+    "countercase": "Krótki termin, zmienne oprocentowanie, zmiana spreadu.",
+    "watch": "Rentowności, termin, kupon i ryzyko emitenta.",
+    "source": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-86",
+    "source_date": "2013-01-01"
+  },
+  {
+    "id": "crypto-venue",
+    "sector": "Asset class",
+    "industry": "cryptocurrencies",
+    "topics": [
+      "regulation",
+      "crypto_regulation",
+      "crypto_adoption",
+      "liquidity",
+      "sentiment"
+    ],
+    "keywords": [
+      "bitcoin",
+      "btc",
+      "crypto",
+      "cryptocurrency",
+      "ether",
+      "exchange"
+    ],
+    "description": "Zmiana regulacji lub dostępności wymiany może zmienić płynność i popyt.",
+    "condition": "Jeśli decyzja dotyczy istotnej jurysdykcji lub usługi.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Koncentracja obrotów i brak alternatyw.",
+    "mitigants": "Dostęp do innych rynków, inne źródła popytu.",
+    "exceptions": "Dostęp do innych rynków, inne źródła popytu.",
+    "countercase": "Dostęp do innych rynków, inne źródła popytu.",
+    "watch": "Dokładna treść regulacji i płynność.",
+    "source": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/ETPBulletinSeptember2024",
+    "source_date": "2024-09-01"
+  },
+  {
+    "id": "commodity-supply",
+    "sector": "Asset class",
+    "industry": "commodities",
+    "topics": [
+      "commodities",
+      "supply",
+      "geopolitics"
+    ],
+    "keywords": [
+      "oil",
+      "gold",
+      "copper",
+      "commodity",
+      "commodities"
+    ],
+    "description": "Zmiana podaży względem popytu może wpływać na ceny, koszty i zapasy.",
+    "condition": "Jeśli szok zmienia faktyczny bilans rynku.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Niska dostępność zapasów.",
+    "mitigants": "Zwiększenie podaży, spadek popytu.",
+    "exceptions": "Zwiększenie podaży, spadek popytu.",
+    "countercase": "Zwiększenie podaży, spadek popytu.",
+    "watch": "Zapasy, produkcja, popyt.",
+    "source": "https://www.eia.gov/finance/markets/crudeoil/spot_prices.php",
+    "source_date": "2026-12-19"
+  },
+  {
+    "id": "currency-transmission",
+    "sector": "Asset class",
+    "industry": "currencies",
+    "topics": [
+      "rates",
+      "monetary",
+      "inflation",
+      "trade"
+    ],
+    "keywords": [
+      "currency",
+      "currencies",
+      "dollar",
+      "eur",
+      "usd",
+      "yen",
+      "forex"
+    ],
+    "description": "Zmiana oczekiwanej różnicy stóp może oddziaływać na kurs walutowy.",
+    "condition": "Przy niezmienionych innych czynnikach ryzyka i oczekiwaniach.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Zaskoczenie polityki i przepływy.",
+    "mitigants": "Zmiana ryzyka i polityki drugiego kraju.",
+    "exceptions": "Zmiana ryzyka i polityki drugiego kraju.",
+    "countercase": "Zmiana ryzyka i polityki drugiego kraju.",
+    "watch": "Różnice rentowności i oczekiwania.",
+    "source": "https://www.federalreserve.gov/newsevents/speech/jefferson20231009a.htm",
+    "source_date": "2023-10-09"
+  },
+  {
+    "id": "fund-exposure",
+    "sector": "Asset class",
+    "industry": "ETF; market indices",
+    "topics": [
+      "earnings",
+      "guidance",
+      "rates",
+      "monetary",
+      "regulation",
+      "trade"
+    ],
+    "keywords": [
+      "etf",
+      "index",
+      "indices",
+      "spy",
+      "vwce",
+      "fund"
+    ],
+    "description": "Wpływ na fundusz zależy od faktycznego składu i wag, a nie od samego nagłówka.",
+    "condition": "Kiedy zdarzenie dotyczy znanych składników lub strategii indeksu.",
+    "potential_direction": "mixed_conditional",
+    "amplifiers": "Koncentracja i duże wagi powiązanych pozycji.",
+    "mitigants": "Rozproszenie ryzyka, rebalancing, brak danej ekspozycji.",
+    "exceptions": "Rozproszenie ryzyka, rebalancing, brak danej ekspozycji.",
+    "countercase": "Rozproszenie ryzyka, rebalancing, brak danej ekspozycji.",
+    "watch": "Aktualny skład, wagi i zasady indeksu.",
+    "source": "https://www.spglobal.com/spdji/en/education/article/talkingpoints-an-overview-of-sp-500-sector-indices-and-25-years-of-gics/",
+    "source_date": "2024-11-27"
+  }
+]

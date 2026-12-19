@@ -74,7 +74,7 @@ def context_for(text, cutoff, historical):
     selected = []
     terms = set(re.findall(r"\w{4,}", text.casefold()))
     related = []
-    for row in store.records("news", limit=500):
+    for row in store.public_records(news_events.ARTICLES,end=cutoff,available_by=cutoff if historical else None,terms=sorted(terms)) + store.public_records("news",end=cutoff,available_by=cutoff if historical else None,terms=sorted(terms),include_undated=not historical):
         if not row.get("published") or (historical and not row.get("acquired")):
             continue
         try:
@@ -91,7 +91,7 @@ def context_for(text, cutoff, historical):
         score = len(terms.intersection(re.findall(r"\w{4,}", title.casefold())))
         if score >= 2 and title != text:
             related.append((score, row["published"], title[:350]))
-    selected.extend(title for _, _, title in sorted(related, reverse=True)[:3])
+    selected.extend(list(dict.fromkeys(title for _, _, title in sorted(related, reverse=True)))[:4])
     if not symbols:
         return selected
     import findings
@@ -99,9 +99,9 @@ def context_for(text, cutoff, historical):
     for fact in findings.retrieve(cutoff,symbols,classify(text),quality=.5,limit=2):
         if not fact["stale"]:
             selected.append(json.dumps({k:fact[k] for k in ("asset","category","regime","method","revision")},ensure_ascii=False))
-    edges, _, _ = snapshot(store.records("edges", limit=250), cutoff)
+    edges, _, _ = snapshot(store.records("edges"), cutoff)
     outcomes = [
-        r for r in store.records("outcomes", limit=250)
+        r for r in store.records("outcomes")
         if r.get("verified") and r.get("outcome_date")
         and r["outcome_date"] < cutoff.date().isoformat()
         and stamp(r["observed_at"]) <= cutoff
@@ -137,7 +137,7 @@ async def collect(source):
                         i.findtext("pubDate")
                     ).isoformat(),
                 )
-                for i in fromstring(payload).findall("./channel/item")[:30]
+                for i in fromstring(payload).findall("./channel/item")[:200]
             ]
         except (ParseError, DefusedXmlException, ValueError, TypeError, AttributeError):
             raise IntegrationUnavailable("Malformed Fed RSS")
@@ -172,29 +172,162 @@ async def collect(source):
     raise HTTPException(404)
 
 
-async def scheduled(minutes):
-    while True:
-        for source in (
-            ["fed", "ecb"]
-            + (["sec"] if os.getenv("SEC_USER_AGENT") else [])
-            + (["marketaux"] if os.getenv("MARKETAUX_API_KEY") else [])
-        ):
+SOURCE_STATE="news_source_status_v1"
+
+def _stamp(value):
+    return value.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+def _error_code(exc):
+    # Transport emits only redacted fixed errors; never persist exception text.
+    text=str(exc).lower()
+    if "limit" in text or "429" in text:
+        return "rate_limited"
+    if "malformed" in text or "invalid" in text or "format" in text:
+        return "parse_error"
+    if "configure" in text:
+        return "not_configured"
+    if "403" in text or "401" in text:
+        return "access_denied"
+    return "provider_unavailable"
+
+def _record(source, row):
+    monitor[source]=dict(row,source=source)
+    store.archive(SOURCE_STATE,{source:monitor[source]})
+
+def _changes(raw,official=False):
+    from live_context import _article
+    rows=[row for r in raw if (row:=_article(r,official))]
+    known=store.batch(news_events.ARTICLES,[r["article_id"] for r in rows])
+    return len(rows),sum(known.get(r["article_id"],{}).get("content_hash")!=r["content_hash"] for r in rows)
+
+def coverage(at=None):
+    """Coverage is measured by source, not inferred from absence of news."""
+    now=at or datetime.now(timezone.utc)
+    start=now-timedelta(hours=168)
+    rows={r["source"]:r for r in store.records(SOURCE_STATE)}
+    articles=store.public_records(news_events.ARTICLES,start=start,end=now)
+    groups={}
+    for source in ("fed","ecb","sec","marketaux","fred"):
+        configured=source in ("fed","ecb","fred") or bool(os.getenv("SEC_USER_AGENT" if source=="sec" else "MARKETAUX_API_KEY"))
+        state=rows.get(source,{})
+        matched=[r for r in articles if (source=="marketaux" and r.get("provider")=="Marketaux") or (source!="marketaux" and r.get("source","").casefold()==source)]
+        dates=sorted(r["published"] for r in matched)
+        groups[source]=dict(state,source=source,configured=configured,
+            status=state.get("status","not_polled" if configured else "not_configured"),
+            archive_count=len(dates),oldest=dates[0] if dates else None,newest=dates[-1] if dates else None,
+            completeness="not_applicable" if source=="fred" else "unknown")
+        # A completed bounded query proves only the provider query scope,
+        # not completeness of world news. Never infer from an RSS date.
+        try:
+            if source=="marketaux" and state.get("query_complete") and datetime.fromisoformat(state["covered_from"])<=start:
+                through=datetime.fromisoformat(state["covered_through"])
+                groups[source]["gap_seconds"]=max(0,(now-through).total_seconds())
+                groups[source]["completeness"]="provider_query_complete" if through>=now else "closed_query_recent_gap"
+        except (ValueError,TypeError,KeyError):
+            pass
+    macro=store.records("macro_source_status_v1")
+    if macro:
+        groups["fred"].update(status="success" if all(r["status"]=="success" for r in macro) else "partial_or_unavailable",
+                              series_status={r["series"]:r["status"] for r in macro})
+    return dict(window_hours=168,start=_stamp(start),end=_stamp(now),sources=groups,
+                status="coverage_unconfirmed",source_scope="configured sources only; RSS snapshots are not exhaustive archives")
+
+async def poll_marketaux(now, prior):
+    # Resume a bounded historical query after a restart. Freeze its end so
+    # page order does not shift as new articles arrive. After completion,
+    # use a two-hour overlap for incremental queries. Existing usage and
+    # account limits remain authoritative; no additional service is enabled.
+    try:
+        cap=int(os.getenv("NEWS_MARKETAUX_MAX_PAGES","2"))
+    except ValueError:
+        cap=2
+    cap=max(1,min(cap,5))
+    floor=now-timedelta(hours=168)
+    cursor=prior.get("cursor") if prior.get("status") in ("partial_coverage","rate_limited","provider_unavailable","parse_error","access_denied") else None
+    if isinstance(cursor,dict):
+        try:
+            start,end,page=datetime.fromisoformat(cursor["start"]),datetime.fromisoformat(cursor["end"]),int(cursor["page"])
+            if not floor-timedelta(days=1)<=start<=end<=now or not 1<=page<=200:
+                raise ValueError()
+        except (ValueError,TypeError,KeyError):
+            cursor=None
+    if not cursor:
+        start=floor
+        if prior.get("query_complete") and prior.get("covered_through"):
+            start=max(floor,datetime.fromisoformat(prior["covered_through"])-timedelta(hours=2))
+        end,page=now,1
+    state=dict(prior,checked=_stamp(now),status="partial_coverage",query_complete=False)
+    state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page)
+    accepted=0
+    changes=0
+    try:
+        for _ in range(cap):
+            payload=await providers.news_page((start-timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S"),end.strftime("%Y-%m-%dT%H:%M:%S"),page)
+            meta=payload.get("meta",{}) if isinstance(payload,dict) else {}
+            data=payload.get("data") if isinstance(payload,dict) else None
+            if (not isinstance(data,list) or not all(type(meta.get(k)) is int for k in ("found","returned","limit","page"))
+                or meta["page"]!=page or not 1<=meta["limit"]<=10 or not 0<=meta["returned"]==len(data)<=meta["limit"] or meta["found"]<len(data)):
+                raise IntegrationUnavailable("Malformed Marketaux pagination")
+            valid,changed=_changes(data)
+            if valid!=len(data):
+                raise IntegrationUnavailable("Malformed Marketaux article timestamps or fields")
+            await feed([0]*len(assets),public_payload=payload)
+            accepted+=valid
+            changes+=changed
+            complete=meta["returned"]<meta["limit"] or page*meta["limit"]>=meta["found"]
+            state.update(last_success=_stamp(now),items=accepted,changed=changes,found=meta["found"],query_complete=complete)
+            if complete:
+                previous_start=prior.get("covered_from") if prior.get("covered_through") and datetime.fromisoformat(prior["covered_through"])>=start else None
+                state.update(status="success" if changes else "no_new_items",covered_from=min(previous_start,_stamp(start)) if previous_start else _stamp(start),
+                             covered_through=_stamp(end),cursor=None)
+            else:
+                page+=1
+                state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page)
+            _record("marketaux",state)
+            if complete or page>200:
+                break
+    except Exception as exc:
+        state.update(status=_error_code(exc),items=accepted)
+        _record("marketaux",state)
+    return state
+
+async def poll_source(source, at=None):
+    now=at or datetime.now(timezone.utc)
+    prior=store.get_record(SOURCE_STATE,source) or {}
+    if source=="marketaux":
+        return await poll_marketaux(now,prior)
+    try:
+        raw=await collect(source)
+        valid,changed=_changes(raw,True)
+        await feed([0]*len(assets),raw)
+        dates=[]
+        for item in raw:
             try:
-                items = await feed(
-                    [0] * len(assets),
-                    None if source == "marketaux" else await collect(source),
-                )
-                monitor[source] = {"checked": utc(), "items": len(items), "status": "success"}
-                store.archive("news_source_status_v1", {source: dict(monitor[source], source=source, last_success=monitor[source]["checked"])})
+                dt=datetime.fromisoformat(item["published_at"])
+                if dt.tzinfo and dt<=now:
+                    dates.append(_stamp(dt))
+            except (TypeError,ValueError,KeyError):
+                continue
+        row=dict(checked=_stamp(now),last_success=_stamp(now),status="success" if changed else "no_new_items",
+                 fetched=len(raw),items=valid,changed=changed,response_oldest=min(dates,default=None),response_newest=max(dates,default=None),
+                 query_complete=False,coverage_kind="issuer_filings_snapshot" if source=="sec" else "rss_snapshot")
+    except Exception as exc:
+        row=dict(prior,checked=_stamp(now),status=_error_code(exc),query_complete=False)
+    _record(source,row)
+    return row
+
+async def scheduled(minutes):
+    import logging
+    while True:
+        for source in (["fed","ecb"] + (["sec"] if os.getenv("SEC_USER_AGENT") else []) + (["marketaux"] if os.getenv("MARKETAUX_API_KEY") else [])):
+            try:
+                await poll_source(source)
             except Exception:
-                previous = store.get_record("news_source_status_v1", source) or {}
-                monitor[source] = {"checked": utc(), "error": "unavailable", "status": "provider_unavailable", "last_success": previous.get("last_success")}
-                store.archive("news_source_status_v1", {source: dict(monitor[source], source=source)})
+                logging.getLogger(__name__).warning("News poll/storage unavailable")
         if os.getenv("LIVE_DAILY_REACTIONS") == "1":
             try:
                 await public_observations()
             except Exception:
-                import logging
                 logging.getLogger(__name__).warning("Public news observations unavailable")
         await asyncio.sleep(minutes * 60)
 
@@ -248,7 +381,7 @@ router = APIRouter(lifespan=lifespan)
 @router.get("/news/schedule")
 def schedule():
     persisted = {r["source"]: r for r in store.records("news_source_status_v1")}
-    return dict(persisted, semantic_jobs=news_events.status())
+    return dict(persisted, semantic_jobs=news_events.status(), coverage=coverage())
 
 
 class Allocation(BaseModel):

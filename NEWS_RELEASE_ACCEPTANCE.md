@@ -1,0 +1,73 @@
+# News Intelligence V2 — odbiór 2026-12-19
+
+**NOT RELEASE READY**. Bazowy develop: `6a2b18174deb52f5618da61218692e470bb7a351`, CI [50435629124](https://github.com/michelducal-beep/clarity/actions/runs/50435629124), success. Nie zmieniano main ani zatwierdzonego DemoApp. AGENTS.md nie ma w repozytorium; zastosowano dyrektywę V2 właściciela z rozmowy.
+
+## Bramki §46 (15 niezależnych wierszy kryteriów, nie procent kodu)
+
+| Bramka | Status | Dowód / brak |
+|---|---|---|
+| Ruchome 168 h | VERIFIED | dokładna granica UTC, o 1 µs za stary tekst odrzucony; realne Fed i ECB |
+| Grupowanie F1 ≥.95 | BROKEN | odłożony kontrolowany challenge 16 par: F1 .667 (4 TP, 0 FP, 4 FN); nowy test wspólnego excerptu PASS, nie rozwiązuje semantycznego holdoutu |
+| Encje F1 ≥.95 | PARTIAL | 8 kontrolowanych przypadków F1 1.00, niezależne realne oznaczenia brak |
+| Klasyfikacja Macro-F1 ≥.90 | PARTIAL | 150 prostych tytułów Macro-F1 1.00, nowe etykiety V2 bez niezależnego pomiaru |
+| Recall ≥.95 | PARTIAL | 12/12 znanych powiązań, 8/8 wykluczeń z 20 syntetycznych, bez niezależnej prawdy rynkowej |
+| Kompletność AI ≥95% | BLOCKED_EXTERNAL | 0/50 rzeczywistych generacji |
+| 0 krytycznych błędów faktograficznych | BLOCKED_EXTERNAL | walidator testowany kontrolowanie, brak rzeczywistej analizy i zewnętrznego review |
+| 0 krytycznych błędów matematycznych | VERIFIED | kontrolowane przypadki referencyjne, bez dowodu rzeczywistej kalibracji |
+| 100% krytycznych obliczeń | VERIFIED | 75 wcześniejszych testów ekspozycji + nowe testy ścieżek i wzorów |
+| Fallback <3% | BLOCKED_EXTERNAL | rzeczywisty mianownik 0 |
+| Ucięte odpowiedzi <2% | BLOCKED_EXTERNAL | rzeczywisty mianownik 0 |
+| Jakość ekonomiczna i komunikacyjna ≥90/100 | BLOCKED_EXTERNAL | brak niezależnego eksperta i użytkowników początkujących |
+| 50 generacji Qwen3 | BLOCKED_EXTERNAL | brak skonfigurowanego lokalnego Qwen3 8B / GPU |
+| 0 nieautoryzowanych zmian UI | VERIFIED | nie modyfikowano źródeł UI, CSS identyczny |
+| 0 otwartych P0/P1 | BROKEN | grupowanie, źródła, odbiór modelu i kalibracja nadal otwarte |
+
+**4/15 VERIFIED (26.7%); 3 PARTIAL; 2 BROKEN; 6 BLOCKED_EXTERNAL.** Osobne kryteria V2; nie porównywać bezpośrednio do 14/20 V1. VERIFIED oznacza dowód w podanym zakresie (matematyka i integracje kontrolowane), nie certyfikację jakości finansowej.
+
+## Rejestr modułów §6, priorytet i pozostałe działania
+
+| Etap | Priorytet | Stan | Dowód / zadanie |
+|---|---|---|---|
+| Pobranie wiadomości | P0 | PARTIAL | Fed 20, ECB 15; Marketaux/SEC bez konfiguracji, FRED niedostępny |
+| Walidacja źródeł | P0 | PARTIAL | daty, statusy, błędy transportu; niezależna weryfikacja treści brak |
+| Normalizacja | P0 | VERIFIED | 168 h, UTC, migracja v2→v3, 24 równoczesne artykuły |
+| Ocena jakości | P0 | PARTIAL | official/media, excerpt vs headline, brak niezależnej klasyfikacji źródeł |
+| Deduplikacja | P0 | BROKEN | F1 .667, przypadki synonimiczne nierozpoznane |
+| Klastrowanie | P0 | PARTIAL | wersjonowane decyzje i rewizje, niespełniony recall dedup |
+| Klasyfikacja | P1 | PARTIAL | 150 kontrolowanych, rozszerzona taksonomia wymaga odbioru |
+| Encje i sektory | P1 | PARTIAL | F1 1.0 na 8 + 19 kart; niepełne pokrycie światowe |
+| Analiza AI / kolejka | P0 | BLOCKED_EXTERNAL | trwała kolejka testowana, Qwen3 0/50 |
+| Mechanizmy gospodarcze | P1 | PARTIAL | conditional references, nie dowód przyczynowości |
+| Skala gospodarcza | P1 | PARTIAL | reguły ordinalne oddzielone od portfela, brak kalibracji |
+| Powiązanie bezpośrednie | P1 | VERIFIED | tytuł/encje, kontrolowane przypadki |
+| Powiązanie pośrednie | P1 | VERIFIED | zweryfikowane relacje, ETF, brak automatycznych fikcyjnych ścieżek |
+| Wiedza sektorowa | P1 | PARTIAL | 147/152 kontrolowana recall; zewnętrzne review brak |
+| Analogie historyczne | P2 | PARTIAL | wyłącznie archiwalne odniesienia, nie prognozy |
+| Bieżące makro | P0 | BLOCKED_EXTERNAL | rzeczywisty FRED nie dostarczył danych |
+| Ekspozycja | P1 | VERIFIED | 75 referencyjnych przypadków i niepodwójne zliczanie |
+| Ranking | P1 | PARTIAL | additive impact_v2, bez empirycznej kalibracji/UI |
+| Scenariusze | P1 | PARTIAL | matematyka warunkowa sprawdzona, szok jawny, nie statystycznie oszacowany mechanizm zdarzenia |
+| Notatka dla początkującego | P1 | PARTIAL | wersjonowany kontrakt, brak modelu i użytkowników, nie gwarantuje 60–100 słów |
+| Walidacja analizy | P0 | PARTIAL | kontrola cytatów, jednostek, liczb, rodzaju twierdzeń; rzeczywiste review brak |
+| Publikacja i chatbot | P1 | PARTIAL | API współdzielone, replay, bez zgody na rozszerzenie widoku |
+| Monitoring | P2 | PARTIAL | status źródeł, coverage i kolejki; brak produkcyjnego pomiaru |
+| Obserwacja reakcji rynku | P2 | PARTIAL | istniejące OLS/CAR i pokwitowania; brak nowych rzeczywistych dojrzałych obserwacji |
+| Walidacja historyczna | P2 | BLOCKED_EXTERNAL | brak niezależnego korpusu ceny/zdarzenie i eksperta |
+| Aktualizacja wiedzy/Factory | P2 | VERIFIED | poprzedni test 10 kontrolowanych zatwierdzeń → 1 finding, nie automatyczna prawda |
+
+**5/26 VERIFIED (19.2%); 17 PARTIAL; 1 BROKEN; 3 BLOCKED_EXTERNAL.** Pokrycie implementacji: 26/26 etapów ma co najmniej istniejący mechanizm lub ścieżkę integracji; nie oznacza pełnej funkcjonalności. Wynik jakości ekonomicznej: brak pomiaru.
+
+## Uruchomienie na Windows (w repo, po wcześniejszej konfiguracji Clarity)
+
+```powershell
+git switch develop
+git pull --ff-only origin develop
+.\live.ps1 -Mode Check
+.\news_acceptance_v2.ps1
+.\news_acceptance_v2.ps1 -PublicSources
+.\news_acceptance_v2.ps1 -Model
+```
+
+Skrypt tworzy izolowaną SQLite, nie sięga do portfela ani kluczy komercyjnych; publiczny test Fed/ECB/FRED bez kluczy tylko po jawnym przełączniku. Model wymaga skonfigurowanego lokalnego Qwen3 8B; brak modelu daje kod 2. Raport JSON zawiera czas, wynik i statusy, szczyt alokacji raportowany przez tracemalloc (nie całkowity RSS), przed/po nvidia-smi, jeśli dostępne (nie szczyt VRAM w trakcie generacji). Uruchom `ollama ps` i monitoring Windows podczas obliczeń, rzeczywisty pomiar RAM/VRAM szczytowy nadal otwarty. Nie publikować .env ani zawartości prywatnego portfela. Weryfikacja integracji z kluczami wyłącznie na sprzęcie właściciela, w istniejących budżetach. 
+
+Regresja przeglądarkowa: Chromium/WebKit 16/16 online/offline (4 szerokości × 2 × 2) i 8/8 chat browser z jawnym statusem unverified_interpretation. Zewnętrzny CI nowej wersji wymaga potwierdzenia po publikacji.

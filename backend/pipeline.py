@@ -191,8 +191,8 @@ def ingest(rows, weights, edges, compositions=()):
     return unique
 
 
-async def feed(weights, rows=None):
-    raw = await news() if rows is None else {"data": rows}
+async def feed(weights, rows=None, *, public_payload=None):
+    raw = (public_payload if public_payload is not None else await news()) if rows is None else {"data": rows}
     if not isinstance(raw, dict) or not isinstance(raw.get("data"), list):
         raise IntegrationUnavailable("Invalid news")
     if rows is None:
