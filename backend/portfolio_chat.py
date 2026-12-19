@@ -221,7 +221,7 @@ def compact(facts, budget=10000):
             return value
         if isinstance(value, dict):
             out = {"context_reduced": True}
-            priority = ("status", "reason", "as_of", "source", "observations", "weights", "metrics")
+            priority = ("status", "stale", "mode", "quality", "snapshot_id", "asset_id", "as_of", "observed_at", "source", "unit", "weight_basis", "observations", "weights", "metrics")
             keys = sorted(value, key=lambda k: priority.index(k) if k in priority else len(priority))
             for i, key in enumerate(keys):
                 remaining = limit - length(out) - len(key) - 8
@@ -259,10 +259,10 @@ def fallback(facts):
             continue
         if key == "notowania" or key.startswith("tool_quotes"):
             for asset, quote in (value.get("quotes") or value).items():
-                if isinstance(quote, dict) and chat_evidence.finite(quote.get("price_usd")) and quote["price_usd"]>0:
+                if isinstance(quote,dict) and chat_guard.observational({**quote,"status":None,"stale":False}) and quote.get("status") in (None,"success","stale") and chat_evidence.finite(quote.get("price_usd")) and quote["price_usd"]>0:
                     lines.append(f"{asset}: {quote['price_usd']:.2f} USD; {quote.get('source') or 'źródło nieznane'}, {quote.get('observed_at') or 'czas nieznany'}, status: {quote.get('status')}.")
                     sources[key] = value
-        if key.startswith("tool_portfolio_risk") and value.get("status") in ("success","stale"):
+        if key.startswith("tool_portfolio_risk") and value.get("status") in ("success","stale") and chat_guard.observational({**value,"status":None,"stale":False}):
             metrics = value.get("metrics") or {}
             lines.append(f"Ryzyko portfela, stan {value.get('as_of')}, status: {value.get('status')}.")
             for metric,label in (("volatility","Zmienność roczna"),("drawdown","Obsunięcie"),("capital_hhi","HHI"),("diversification_score","Dywersyfikacja")):
@@ -277,7 +277,7 @@ def fallback(facts):
 def canonical_risk(facts):
     """Render portfolio-level metrics directly; never ask the model to transcribe them."""
     for key, row in facts.items():
-        if not key.startswith("tool_portfolio_risk_") or not isinstance(row, dict) or row.get("status") != "success":
+        if not key.startswith("tool_portfolio_risk_") or not isinstance(row, dict) or row.get("status") != "success" or not chat_guard.observational(row):
             continue
         m = row.get("metrics") or {}
         lines = []
@@ -547,7 +547,7 @@ async def answer(question, facts, tool_runner=None, available_assets=()):
     if question.question.startswith(("DCF:", "DDM:")):
         plan=dict(intents=["valuation"], calls=[], complexity="simple")
     trace = dict(request_id=uuid.uuid4().hex, intents=plan["intents"],
-                 complexity=plan["complexity"], tools=[], validation=[], coverage={})
+                 complexity=plan["complexity"], depth=plan.get("depth","simple"), scope=plan.get("scope","context"), tools=[], validation=[], coverage={})
     try:
         result = await _answer(question, facts, tool_runner, available_assets, plan, trace)
         trace["status"] = result["status"]
@@ -599,20 +599,25 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
                         info["elapsed_ms"]=round((time.monotonic()-start)*1000)
                 async def batch(calls):
                     pending = []
+                    calls=list(calls)
+                    if any(c.tool=="event_research" for c in calls) and not any(c.tool=="news" for c in calls) and ("news",()) not in seen:
+                        calls.insert(0,ToolRequest(tool="news",assets=[]))
                     for call in calls:
-                        shape=chat_router.TOOL_REGISTRY[call.tool]["input_schema"]["properties"]["assets"]
-                        if (not shape["minItems"] <= len(call.assets) <= shape["maxItems"]
-                            or not set(call.assets)<=set(assets)):
-                            trace["validation"].append("rejected_scope")
+                        rejection=chat_router.validate_call(call.tool,call.assets,assets)
+                        if rejection:
+                            trace["validation"].append(rejection)
                             continue
-                        call.assets = list(dict.fromkeys(call.assets))
                         key = (call.tool, tuple(sorted(call.assets)))
                         if key not in seen and len(seen) < 12:
                             seen.add(key)
                             pending.append(call)
                     async def save(call, key):
                         try:
-                            facts[key] = await execute(call)
+                            if call.tool=="event_research" and not any(k.startswith("tool_news_") and isinstance(v,list) and v for k,v in facts.items()):
+                                facts[key]={"status":"blocked_dependency","reason":"news_unavailable"}
+                                trace["tools"].append({"tool":call.tool,"status":"blocked_dependency","elapsed_ms":0})
+                            else:
+                                facts[key] = await execute(call)
                         except asyncio.CancelledError:
                             facts[key] = {"status": "unavailable", "reason": "time_budget", "assets": call.assets}
                             raise
@@ -653,7 +658,8 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             findings = chat_evidence.findings(facts_clean) if "portfolio" in plan["intents"] or risk_table or "valuation_scenario" in facts else ""
             missing = [k for k,v in evidence.items() if isinstance(v,dict) and
                        (v.get("status") in chat_evidence.UNUSABLE or v.get("context_reduced"))]
-            trace["coverage"] = dict(records=len(evidence), limited=len(missing))
+            trace["coverage"] = dict(records=len(evidence), limited=len(missing),
+                                     typed_scalars=len(chat_guard.evidence_rows(facts_clean)))
             context = reasoning_context(facts_clean)
             context["methodology"] = dict(list(context["methodology"].items())[:4])
             library = chat_library.retrieve(question.question,plan["intents"])
@@ -662,6 +668,10 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             payload = dict(question=question.question, facts=evidence, intent=plan["intents"],
                            analytical_context=context, library=library,
                            previous=chat_evidence.clean(question.previous))
+            # Include individually typed receipts when there is budget. No fabricated dates/units.
+            receipts=chat_guard.manifest(evidence,limit=8)
+            if receipts:
+                payload["evidence_receipts"]=receipts
             if question.prior_thesis and re.search(r"rozwiń|wniosek|wcześniej|poprzed|podstawie|dlaczego|porównaj to", question.question, re.I):
                 payload["previous_hypothesis_not_evidence"]=chat_evidence.clean(question.prior_thesis)
             if plan["complexity"]=="complex":
@@ -673,18 +683,27 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             # Bound long user questions without silently altering them or their numbers.
             if len(prompt.encode()) + len(json.dumps(payload,ensure_ascii=False).encode()) > 19500:
                 payload.pop("library",None)
+                payload.pop("evidence_receipts",None)
                 payload["facts"]=evidence=compact(chat_evidence.project(facts_clean),budget=5500)
             raw = await providers.local_completion(providers.config("OLLAMA_MODEL"),prompt,payload,None)
-            partial = bool(providers.ollama_trace.get() and providers.ollama_trace.get()[-1]["status"]=="partial")
+            inference=providers.ollama_trace.get()
+            trace["synthesis"] = dict(inference[-1]) if inference else {"status":"not_measured"}
+            partial = bool(inference and inference[-1]["status"]=="partial")
+            # At most one targeted repair; keep the draft if clean, never
+            # convert an unverified narrative into a verified fact.
             review_note = ""
-            if (not partial and not raw.lstrip().startswith(("{", "```json"))
-                    and deadline.when() - asyncio.get_running_loop().time() > 47
-                    and plan["complexity"]=="complex"):
-                original=raw
-                raw, review_note=await review_answer(question.question,raw,evidence)
-                if chat_guard.validate(raw, facts_clean) and not chat_guard.validate(original, facts_clean):
-                    raw=original
-                    trace["validation"].append("review_rejected")
+            if not partial and not raw.lstrip().startswith(("{", "```json")):
+                defects=chat_guard.validate(raw,facts_clean,presented=evidence)
+                if not re.search(r'[.!?…][”"*)]*$',raw.strip()):
+                    defects.append("incomplete")
+                if defects and deadline.when()-asyncio.get_running_loop().time()>47:
+                    trace["repair"]={"attempted":1,"issues":sorted(set(defects)),"accepted":False}
+                    revised,review_note=await review_answer(question.question,raw,evidence)
+                    if revised!=raw and not chat_guard.validate(revised,facts_clean,presented=evidence) and re.search(r'[.!?…][”"*)]*$',revised.strip()):
+                        raw=revised
+                        trace["repair"]["accepted"]=True
+                    else:
+                        trace["validation"].append("repair_rejected")
         # The backend attaches supplied evidence, not model-claimed citations.
         # Retain strict validation for legacy structured responses.
         if raw.lstrip().startswith(("{", "```json")):
@@ -702,7 +721,7 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
                 ("omitted_context_budget", "unavailable", "missing", "insufficient_evidence")
             ][:16]
         sources={k:facts_clean[k] for k in source_keys if k in facts_clean}
-        problems=chat_guard.validate(answer_text,sources)
+        problems=chat_guard.validate(answer_text,sources,presented={k:v for k,v in evidence.items() if k in sources})
         if re.search(r"(?i)\b(?:tool_[a-z_]+_\d+|https?://\S+)",answer_text):
             if any(k not in sources for k in re.findall(r"tool_[a-z_]+_\d+|https?://\S+",answer_text,re.I)):
                 problems.append("unknown_source")

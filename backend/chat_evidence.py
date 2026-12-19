@@ -1,6 +1,7 @@
 """Small evidence packets and code-generated findings. No LLM or network I/O."""
 import math
 import re
+from datetime import date
 from itertools import combinations
 
 UNTRUSTED = re.compile(
@@ -12,7 +13,8 @@ UNTRUSTED = re.compile(
 PRIVATE = {"token", "authorization", "password", "api_key", "apikey", "secret", "headers",
            "trades", "raw", "prompt", "credential", "url"}
 UNUSABLE = {"unavailable", "stale", "missing", "provider_unavailable", "partial_data",
-            "insufficient_evidence", "unsupported_or_missing_assets", "invalid", "error"}
+            "insufficient_evidence", "unsupported_or_missing_assets", "invalid", "error",
+            "demo", "synthetic", "hypothetical", "unverified_semantics", "requires_parameters", "blocked_dependency"}
 
 
 def clean(value, level=0):
@@ -50,6 +52,18 @@ def pairs(row):
     return sorted(ranked,key=lambda r:-abs(r["correlation"]))[:3]
 
 
+def _exclude_nonobservational(value):
+    if isinstance(value,dict):
+        marked=next((str(value.get(k,"")).lower() for k in ("mode","quality","data_mode","source","status")
+                     if str(value.get(k,"")).lower() in {"demo","synthetic","hypothetical","unverified_semantics"}),None)
+        if marked:
+            return {"status":marked,"reason":"not_observational_evidence"}
+        return {k:_exclude_nonobservational(v) for k,v in value.items()}
+    if isinstance(value,list):
+        return [_exclude_nonobservational(x) for x in value]
+    return value
+
+
 def project(facts):
     """Preserve sample, units and identifiers before generic context reduction."""
     out = {}
@@ -57,7 +71,7 @@ def project(facts):
         if isinstance(row, dict) and (row.get("status") in UNUSABLE or row.get("stale")):
             out[key] = {k:row[k] for k in ("status","as_of","missing","stale","source","reason") if k in row}
         elif key.startswith(("tool_portfolio_risk_", "tool_optimization_")) and isinstance(row, dict):
-            keys = ("status","as_of","assets","observations","target","limitations","objective")
+            keys = ("status","as_of","assets","observations","target","limitations","objective","snapshot_id","panel_receipt","weight_basis","methodology","sources")
             out[key] = {k:row[k] for k in keys if k in row}
             out[key]["metrics"] = {k:v for k,v in (row.get("metrics") or {}).items() if finite(v)}
             if pairs(row):
@@ -67,12 +81,39 @@ def project(facts):
             out[key]["count"] = len(row.get("positions") or {})
         else:
             out[key]=row
-    return out
+    return _exclude_nonobservational(out)
 
 
 def checks(facts):
     issues = []
-    book = facts.get("portfel_interfejsu") or {}
+    book = facts.get("portfel_interfejsu") or facts.get("portfel") or {}
+    expected_snapshot = book.get("snapshot_id")
+    scoped = ("tool_portfolio_risk_", "tool_optimization_", "tool_future_", "tool_benchmark_", "tool_lookthrough_",
+              "tool_risk_model_validation_", "tool_allocation_validation_", "tool_monte_carlo_validation_")
+    for key,row in facts.items():
+        if isinstance(row,dict) and key.startswith(scoped) and row.get("status") in ("success","evaluated_not_certified","partial"):
+            if expected_snapshot and row.get("snapshot_id") != expected_snapshot:
+                issues.append("Niezgodna lub brakująca migawka: "+label(key))
+            if row.get("weight_basis") and book.get("weight_basis") and row["weight_basis"] != book["weight_basis"]:
+                issues.append("Niezgodna podstawa wag: "+label(key))
+    # Compare only receipts from the same weighted history scope, not ETF,
+    # benchmark or different event windows. Raw provider hashes also catch a
+    # risk panel fetched separately while the request was in progress.
+    comparable=[]
+    for key,row in facts.items():
+        if isinstance(row,dict) and row.get("status") in ("success","evaluated_not_certified") and key.startswith(
+            ("tool_portfolio_risk_","tool_optimization_","tool_future_","tool_risk_model_validation_","tool_allocation_validation_","tool_monte_carlo_validation_")):
+            comparable.append(row)
+    receipts={r["panel_receipt"] for r in comparable if isinstance(r.get("panel_receipt"),str)}
+    if len(receipts)>1:
+        issues.append("Niezgodne pokwitowania wspólnej próby")
+    for left,right in combinations(comparable,2):
+        def hashes(r):
+            return {k:v["data_hash"] for k,v in (r.get("sources") or {}).items() if isinstance(v,dict) and v.get("data_hash")}
+        lh,rh=hashes(left),hashes(right)
+        if lh and set(lh)==set(rh) and lh!=rh:
+            issues.append("Niezgodne źródłowe szeregi wspólnej próby")
+            break
     weights = book.get("weights", facts.get("wagi", {}))
     if weights and (not isinstance(weights,dict) or
                     any(not finite(w) or not 0 <= w <= 1 for w in weights.values()) or
@@ -82,6 +123,10 @@ def checks(facts):
         if not key.startswith("tool_portfolio_risk_") or not isinstance(row,dict) or row.get("status")!="success":
             continue
         m=row.get("metrics") or {}
+        engine_weights=row.get("weights")
+        if weights and isinstance(engine_weights,dict) and (set(engine_weights)!=set(weights) or
+                any(not finite(engine_weights.get(k)) or not math.isclose(engine_weights[k],w,abs_tol=1e-8) for k,w in weights.items())):
+            issues.append("Niezgodne wagi silnika ryzyka")
         if weights and row.get("assets") and set(row["assets"])!=set(weights):
             issues.append("Niezgodny skład próby ryzyka")
         if weights and finite(m.get("capital_hhi")) and abs(sum(v*v for v in weights.values())-m["capital_hhi"])>0.0001:
@@ -91,7 +136,55 @@ def checks(facts):
     return issues
 
 
+def fundamental_trends(profile):
+    """Compare only consecutive, available annual SEC disclosures with matched definitions.
+    The returned changes are conditional accounting evidence, not a price forecast.
+    """
+    if profile.get("status")!="success" or profile.get("method")!="us_gaap_annual_usd_v2":
+        return {}
+    history=profile.get("history") or []
+    if len(history)<2:
+        return {}
+    old,new=history[-2:]
+    try:
+        if not 350 <= (date.fromisoformat(new["end"])-date.fromisoformat(old["end"])).days<=378:
+            return {}
+        if not (old["end"]<old["available_at"][:10] and new["end"]<new["available_at"][:10]):
+            return {}
+    except (TypeError,KeyError,ValueError):
+        return {}
+    changes={}
+    for field in ("revenue","operating_income","net_income","operating_cash_flow"):
+        a,b=(r.get("metrics",{}).get(field,{}) for r in (old,new))
+        if (a.get("unit")==b.get("unit")=="USD" and a.get("quality")==b.get("quality")=="reported"
+            and a.get("tag") and a["tag"]==b.get("tag") and a.get("start") and b.get("start")
+            and finite(a.get("value")) and finite(b.get("value"))):
+            try:
+                if any(not 350<=(date.fromisoformat(r["end"])-date.fromisoformat(metric["start"])).days<=378
+                       for r,metric in ((old,a),(new,b))):
+                    continue
+            except (TypeError,ValueError):
+                continue
+            changes[field]={"before":a["value"],"after":b["value"],"unit":"USD",
+                            "direction":"up" if b["value"]>a["value"] else "down" if b["value"]<a["value"] else "flat"}
+    signals=[]
+    if "revenue" in changes and "operating_income" in changes:
+        rev,op=changes["revenue"],changes["operating_income"]
+        if min(rev["before"],rev["after"])>0 and all(r["metrics"]["revenue"]["start"]==r["metrics"]["operating_income"]["start"] for r in (old,new)):
+            before,after=op["before"]/rev["before"],op["after"]/rev["after"]
+            changes["operating_margin"]={"before":before,"after":after,"unit":"fraction"}
+            if rev["direction"]=="up" and after<before:
+                signals.append("revenue_up_margin_down")
+    if changes.get("net_income",{}).get("direction")=="up" and changes.get("operating_cash_flow",{}).get("direction")=="down":
+        if all(r["metrics"]["net_income"]["start"]==r["metrics"]["operating_cash_flow"]["start"] for r in (old,new)):
+            signals.append("earnings_up_operating_cash_down")
+    return dict(status="success",source=profile.get("source"),asset_id=profile.get("asset_id"),
+                periods=[old["end"],new["end"]],available_at=[old["available_at"],new["available_at"]],
+                changes=changes,signals=signals,limitations="Annual matched reported tags; no consensus, cash-flow quality verdict or forecast.") if changes else {}
+
+
 def findings(facts):
+    facts=_exclude_nonobservational(facts)
     book=facts.get("portfel_interfejsu") or {}
     weights=book.get("weights", facts.get("wagi", {}))
     lines=[]

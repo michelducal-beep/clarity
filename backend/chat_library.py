@@ -6,7 +6,7 @@ import unicodedata
 from collections import Counter
 from math import log
 
-VERSION = "clarity-methods-2026-12-16.1"
+VERSION = "clarity-methods-2026-12-19.2"
 
 
 def _note(domain, title, intent, tool, terms, method, question, evidence, analysis, error, check):
@@ -142,29 +142,95 @@ def _words(text):
 _FREQ = Counter(tool for note in NOTES for tool in note["example"]["required_tools"])
 
 
-def retrieve(question: str, intents: list[str]) -> dict:
-    """Rank unique query prefixes first. Tool matches break ties without query echo."""
+# Controlled bilingual domain vocabulary, not embeddings or a learned model.
+# Prefixes of at least four characters accommodate inflection. Short terms
+# match exactly to avoid collisions such as ES / estimates or beta / Betamax.
+_ALIGNED = {
+    "micro":"pricing elasticity price competition marketshare wolumen rabat miks elastycz popyt przerzuc markup koszt surowc konkurenc produkt sprzedaw klient",
+    "macro":"inflac inflation cpi deflac purchasing power nominal realn real return pieniadz koszyk konsump dochod place ceny koszt zycia",
+    "corporate":"debt dlug zadluz leverage kredyt odset interest coverag servicing refinans zapadal zobowiaz covenant rata floating oprocentowan kupon EBIT",
+    "equity":"earnings revenue przychod sprzedaz rentown marz profitabil konsensus consensus wynik kwartal EBIT obrot top-line zaskocz",
+    "statements":"cash przeplyw cfo fcf nalezn receivable working capital obrotow zapas amortyz gotow konwers quality jakosc ksieg naklad accrual",
+    "pricing":"beta alpha alfa benchmark indeks odniesien index wrażliw wrazliw regression regresj kowarianc market sensitivity",
+    "portfolio":"hhi concentration koncentrac dywersyfik diversif overlap pokryc holdings pozycj wagi udzial ekspozyc sklad etf rozprosz capital",
+    "behavior":"sentiment sentyment panik strach fear behaw emot awersj emocj nastroj motives intenc euphor eufori spekul proxy forced mechanical mechanicz",
+    "risk":"var cvar es shortfall quantile kwantyl ogon tail volatility zmiennos obsunie drawdown sharpe sortino loss strata ryzyk risk skrajn odchylen",
+    "quant":"correlation covariance korelac kowarianc wspolzmien macierz variance wariancj odchylen jednostk osie wspolczynnik",
+    "bonds":"bond obligac dlużn dluzn coupon kupon duration modified rentownos yield convex wypukl basispoints bazow krzyw zerokupon",
+    "crypto":"token bitcoin btc krypto crypto ethereum eth blockchain circulating podaz kapitaliz marketcap diluted rozwodn staking emisj coingecko",
+    "monetary":"fed ecb nbp central bank pieniez monetar monetary stop procentow rate cut polityk forward guidance oczekiwan kredyt dyskont transmis",
+    "cycle":"reces recession cycle cykl pkb gdp bezroboc unemployment koniunkt gospodark economy aktywnosc produkcj przemysl rewizj spowol downturn labor",
+    "valuation":"dcf ddm wacc terminal discount dyskont wycen valuation wycena per-share capital equity enterprise mnoznik rezydual dywidend ttm wartosc",
+    "events":"event news announcement publication publikac komunikat wiadomos wydarzen reakc reaction analog abnormal okno sesj przyczyn benchmark",
+    "statistics":"backtest walk-forward walidac validat kalibrac calibrat statyst rmse mae oos chronolog baseline próbk probk prognoz test holdout leakage przeciek trafnos forecast",
+    "allocation":"allocation alokac optym optim symul simulat rebalanc rownowaz przesunie doplat finansowan purchase zakup wariant solver variance wariancj koszt wykonal",
+}
+
+
+_STOP = set("jak czy co to jest i z w na po od dla do ze lub a o sie how does do a an the from is in of to and can what why with when for".split())
+
+
+def legacy_rank(question, intents):
+    """Frozen baseline ranking from V4, without payload truncating rank to three."""
     words = _words(question[:8192])
-    tags = {tag.lower() for tag in intents if isinstance(tag, str)}
-    ranked = []
+    tags = {tag.lower() for tag in intents if isinstance(tag,str)}
+    ranked=[]
     for note in NOTES:
-        hits = sum(any(w == term or (len(term) >= 4 and w.startswith(term)) for w in words)
-                   for term in note["terms"].split())
-        direct = bool(tags & {note["scope"], note["domain"]})
-        tools = tags.intersection(note["example"]["required_tools"])
+        hits=sum(any(w==term or (len(term)>=4 and w.startswith(term)) for w in words) for term in note["terms"].split())
+        direct=bool(tags & {note["scope"],note["domain"]})
+        tools=tags.intersection(note["example"]["required_tools"])
         if hits or direct or tools:
-            score = 5 * hits + len(words.intersection(note["terms"].split())) + 3 * direct + sum(1 / (1 + log(_FREQ[t])) for t in sorted(tools))
-            ranked.append((score, note))
-    ranked.sort(key=lambda pair: -pair[0])
-    result = dict(version=VERSION, purpose="Metody i przykłady syntetyczne. Nie cytuj jako danych inwestora.",
-                  notes=[], examples=[], omitted=len(ranked))
-    for _, note in ranked[:3]:
-        result["notes"].append({k: note[k] for k in ("title", "source", "methodology", "limitations")})
-        result["omitted"] -= 1
+            score=5*hits+len(words.intersection(note["terms"].split()))+3*direct+sum(1/(1+log(_FREQ[t])) for t in sorted(tools))
+            ranked.append((score,note))
+    return sorted(ranked,key=lambda pair:-pair[0])
+
+
+def _matches(word,term):
+    return word==term or (len(term)>=4 and word.startswith(term))
+
+
+_TERMS = {n["domain"]:{*n["terms"].split(),*_words(_ALIGNED[n["domain"]])} for n in NOTES}
+
+
+def rank(question, intents):
+    """Weighted lexical/domain retrieval; exact domain frequency is an IDF proxy.
+    No query text or user evidence is written to the knowledge library.
+    """
+    words=_words(question[:8192])-_STOP
+    tags={tag.lower() for tag in intents if isinstance(tag,str)}
+    hits={w:{d for d,terms in _TERMS.items() if any(_matches(w,t) for t in terms)} for w in words}
+    ranked=[]
+    for note in NOTES:
+        d=note["domain"]
+        primary=set(note["terms"].split())
+        # IDF penalizes shared financial terms. Original curated stems get a
+        # modest boost. No single generic tool tag can swamp direct text.
+        score=sum((1+log((len(NOTES)+1)/(len(hits[w])+1))) * (1.3 if any(_matches(w,t) for t in primary) else 1)
+                  for w in sorted(words) if d in hits[w])
+        direct=bool(tags & {note["scope"],d})
+        tools=tags.intersection(note["example"]["required_tools"])
+        # Explicit instrument-class anchors break generic "stress/pressure"
+        # ties without letting asset names authorize any numeric evidence.
+        if d=="crypto" and words & {"btc","eth","bitcoin","ethereum","krypto","crypto"}:
+            score+=1.0
+        score+=2.5*direct+sum(.3/(1+log(_FREQ[t])) for t in sorted(tools))
+        if score>0:
+            ranked.append((score,note))
+    return sorted(ranked,key=lambda pair:(-pair[0],pair[1]["domain"]))
+
+
+def retrieve(question: str, intents: list[str]) -> dict:
+    ranked=rank(question,intents)
+    result=dict(version=VERSION,purpose="Metody i przykłady syntetyczne. Nie cytuj jako danych inwestora.",
+                notes=[],examples=[],omitted=len(ranked))
+    for _,note in ranked[:3]:
+        result["notes"].append({k:note[k] for k in ("title","source","methodology","limitations")})
         if not result["examples"]:
             result["examples"].append(deepcopy(note["example"]))
-        if len(json.dumps(result)) > 3000:
+        if len(json.dumps(result))>3000:
             result["notes"].pop()
-            result["omitted"] += 1
+            if not result["notes"]:
+                result["examples"]=[]
             break
+        result["omitted"]-=1
     return result

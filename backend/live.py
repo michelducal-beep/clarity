@@ -640,10 +640,10 @@ async def historical_panel(weights, available):
         return {"status": "insufficient_evidence"}
 
 
-async def optimize_weights(weights, available, *, min_weight=0., max_weight=1., max_turnover=None, cost_bps=None):
+async def optimize_weights(weights, available, *, min_weight=0., max_weight=1., max_turnover=None, cost_bps=None, panel=None):
     if len(weights) < 2:
         return {"status": "insufficient_evidence", "reason":"at_least_two_assets"}
-    panel = await historical_panel(weights, available)
+    panel = await historical_panel(weights, available) if panel is None else panel
     if panel["status"] != "success":
         return panel
     ids = panel["assets"]
@@ -667,10 +667,10 @@ async def optimize_weights(weights, available, *, min_weight=0., max_weight=1., 
     return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "panel_receipt":panel["panel_receipt"], "objective":"long-only minimum variance, existing assets, fully invested", "solver":fit, "cost_bps":cost_bps, "estimated_cost_fraction":fit["gross_trade_fraction"]*cost_bps/10000 if cost_bps is not None else None, "limitations":"in-sample estimate; no return target, taxes or execution; not a trade recommendation"}
 
 
-async def project_weights(weights, total, available, *, cash_usd=0, cash_known=False):
+async def project_weights(weights, total, available, *, cash_usd=0, cash_known=False, panel=None):
     if (not total or not 0 < total <= 1e15 or type(cash_usd) not in (int,float) or not np.isfinite(cash_usd) or not 0 <= cash_usd < total):
         return {"status":"insufficient_evidence"}
-    panel = await historical_panel(weights, available)
+    panel = await historical_panel(weights, available) if panel is None else panel
     if panel["status"] != "success":
         return panel
     w = [weights[k] for k in panel["assets"]]
@@ -919,6 +919,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     if not visible and p["status"] == "success" and p["weights"]:
         items = await asyncio.to_thread(live_context.recent_items, p["weights"], registry)
     facts = {} if visible else await asyncio.to_thread(portfolio_chat.context, p, items)
+    if not visible:
+        facts["portfel"]["snapshot_id"] = p["revision"]
     from chat_router import resolve_assets
 
     requested = resolve_assets(req.question, req.previous, list(available))
@@ -1030,15 +1032,26 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     if tools and not visible and (await dashboard(book))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
     allowed = set(ids) | set(requested) | set(analysis_weights())
-    async def run_tool(name, assets):
-        chosen = list(dict.fromkeys(k for k in assets if k in allowed and k in available))[:5]
+    # One verified sample per chat request for same-scope research,
+    # optimization and projection. Not a cross-user or cross-snapshot cache.
+    panel_lock=asyncio.Lock()
+    shared_panel=None
+    async def request_panel():
+        nonlocal shared_panel
+        async with panel_lock:
+            if shared_panel is None:
+                shared_panel=await historical_panel(analysis_weights(),available)
+            return shared_panel
+    async def dispatch_tool(name, assets):
+        chosen = list(assets)
         if name == "quotes" and chosen:
             return await dashboard_quotes(",".join(chosen))
         if name == "history" and chosen:
             return dict(await asyncio.gather(*(collect_history(k) for k in chosen)))
         if name == "fundamentals" and chosen:
             rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
-            return {k: {field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing")} for k,row in zip(chosen,rows)}
+            return {k: {**{field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing","method","asset_id")},
+                        "annual_comparison": portfolio_chat.chat_evidence.fundamental_trends(row)} for k,row in zip(chosen,rows)}
         if name == "portfolio_risk":
             weights = analysis_weights()
             if not weights or len(weights)>50 or not set(weights)<=set(available):
@@ -1076,8 +1089,9 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                 return {"status": "insufficient_evidence"}
             if name == "benchmark":
                 result = await comparisons.compare(weights, available, "SPY")
-                return result.model_dump(mode="json") if isinstance(result, BaseModel) else result
-            result = await asyncio.to_thread(knowledge.lookthrough, knowledge.Basket(weights=weights))
+                result = result.model_dump(mode="json") if isinstance(result, BaseModel) else result
+            else:
+                result = await asyncio.to_thread(knowledge.lookthrough, knowledge.Basket(weights=weights))
             return result
         if name == "research":
             return await asyncio.to_thread(findings.retrieve, datetime.now(UTC), chosen or list(analysis_weights()), limit=10)
@@ -1107,7 +1121,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return reports or {"status": "insufficient_evidence"}
         if name in ("risk_model_validation","allocation_validation","monte_carlo_validation"):
             weights=analysis_weights()
-            panel=await historical_panel(weights,available)
+            panel=await request_panel()
             if panel["status"]!="success":
                 return panel
             args=([weights[k] for k in panel["assets"]],panel["returns"])
@@ -1122,7 +1136,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                         snapshot_id=facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"],
                         weight_basis="invested_instruments_only")
         if name == "optimization":
-            return await optimize_weights(analysis_weights(), available)
+            return await optimize_weights(analysis_weights(), available,panel=await request_panel())
         if name == "investment_simulation":
             if "simulation" in tools:
                 return tools["simulation"]
@@ -1130,10 +1144,10 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         if name == "future":
             total = facts.get("portfel_interfejsu", {}).get("total_usd") if visible else p.get("total_usd")
             if visible:
-                return await project_weights(analysis_weights(), total, available)
+                return await project_weights(analysis_weights(), total, available,panel=await request_panel())
             if p.get("cash_usd") is None:
                 return {"status":"insufficient_evidence","reason":"account_cash_not_verified"}
-            return await project_weights(analysis_weights(), total, available, cash_usd=p["cash_usd"],cash_known=True)
+            return await project_weights(analysis_weights(), total, available, cash_usd=p["cash_usd"],cash_known=True,panel=await request_panel())
         if name == "stress":
             return {k: await historical_stress(k) for k in chosen if k in registry}
         if name == "news":
@@ -1149,6 +1163,16 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                 pass
             return [{k: row.get(k) for k in ("title", "source", "published", "symbols", "url", "uid", "id")} for row in items[:8]] or {"status": "insufficient_evidence", "reason": "no_headlines"}
         return {"status": "unsupported_or_missing_assets"}
+    async def run_tool(name, assets):
+        rejection = portfolio_chat.chat_router.validate_call(name, assets, allowed & set(available))
+        if rejection:
+            return {"status":"invalid","reason":rejection}
+        row = await dispatch_tool(name, assets)
+        if isinstance(row,dict) and name in {"portfolio_risk","optimization","future","benchmark","lookthrough",
+                 "risk_model_validation","allocation_validation","monte_carlo_validation"}:
+            row.setdefault("snapshot_id",facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"])
+            row.setdefault("weight_basis","invested_instruments_only")
+        return row
     reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
     if not visible and (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")

@@ -13,3 +13,4 @@ pytest-of-*/
 screenshots/
 *.dump
 .clarity-backups/
+acceptance_reports/

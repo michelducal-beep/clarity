@@ -172,6 +172,13 @@ async def execute(args):
                 with GPUSampler() as sampler:
                     result["quantitative_model"]=await qa.model_examples()
                 result["gpu_during_quantitative_model"]=sampler.report()
+        if args.intelligence or args.intelligence_model:
+            import intelligence_acceptance as ia
+            result["intelligence"]=ia.controlled()
+            if args.intelligence_model:
+                with GPUSampler() as sampler:
+                    result["intelligence_model"]=await ia.model_examples()
+                result["gpu_during_intelligence_model"]=sampler.report()
         import news_events
         result["queue"]=news_events.queue_report()
         result["gpu_after"]=device_metrics()
@@ -185,11 +192,22 @@ def main():
     parser.add_argument("--historical-corpus",action="store_true")
     parser.add_argument("--quantitative",action="store_true")
     parser.add_argument("--quantitative-model",action="store_true")
+    parser.add_argument("--intelligence",action="store_true")
+    parser.add_argument("--intelligence-model",action="store_true")
+    parser.add_argument("--report",type=Path,help="Save the same report as UTF-8 JSON")
     args=parser.parse_args()
     load_dotenv(Path(__file__).with_name(".env"))
     report=asyncio.run(execute(args))
-    print(json.dumps(report,ensure_ascii=False,indent=2))
+    encoded=json.dumps(report,ensure_ascii=False,indent=2)
+    if args.report:
+        args.report.parent.mkdir(parents=True,exist_ok=True)
+        temporary=args.report.with_suffix(args.report.suffix+".tmp")
+        temporary.write_text(encoded+"\n",encoding="utf-8")
+        temporary.replace(args.report)
+    print(encoded)
     if (args.model and report["local_model"]["status"] in ("blocked","insufficient_cases")) or (args.quantitative_model and report["quantitative_model"]["status"] in ("blocked","insufficient_cases")):
+        raise SystemExit(2)
+    if args.intelligence_model and report["intelligence_model"]["status"] in ("blocked","insufficient_cases"):
         raise SystemExit(2)
 
 if __name__=="__main__":

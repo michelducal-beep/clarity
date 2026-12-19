@@ -57,6 +57,23 @@ def _entry(name, description, fields, units, source, limits, latency, example):
 
 
 TOOL_REGISTRY = {name: _entry(name, *spec) for name, spec in _SPECS.items()}
+# event_research consumes selected headlines from this request, not arbitrary archive state.
+TOOL_REGISTRY["event_research"]["depends_on"] = ["news"]
+
+
+def validate_call(name, assets, allowed):
+    if name not in TOOL_REGISTRY or not isinstance(assets,list) or any(not isinstance(a,str) for a in assets):
+        return "invalid_contract"
+    shape=TOOL_REGISTRY[name]["input_schema"]["properties"]["assets"]
+    if len(assets)!=len(set(assets)):
+        return "duplicate_assets"
+    if not shape["minItems"]<=len(assets)<=shape["maxItems"]:
+        return "invalid_cardinality"
+    if not set(assets)<=set(allowed):
+        return "rejected_scope"
+    return None
+
+
 _ALIASES = {
     "NVIDIA": "NVDA", "NVIDII": "NVDA", "NVIDIE": "NVDA", "APPLE": "AAPL",
     "BITCOINEM": "BTC", "BITCOIN": "BTC", "BITCOINA": "BTC", "ETHEREUM": "ETH", "MICROSOFT": "MSFT",
@@ -70,7 +87,7 @@ def _norm(text):
 
 
 def _follow(text):
-    return re.search(r"^(a |and |what about|how about|co z |dalej|rozwin|kontynuuj|dlaczego|why|more)|\b(its|it|their|them|jego|jej|ich|niej|nim|tego|tych|powyzej)\b", text.strip())
+    return re.search(r"^(a |and |what about|how about|co z |dalej|rozwin|kontynuuj|dlaczego|why|more)|\b(its|it|their|them|jego|jej|ich|niej|nim|tego|tych|powyzej)\b|\b(?:wplynie to|wplyw tego|co to zmienia|how does that affect)\b", text.strip())
 
 
 def resolve_assets(question, previous, assets):
@@ -101,7 +118,7 @@ def resolve_assets(question, previous, assets):
 
 # Higher priority actions run before optional enrichment.
 _RULES = {
-    "simulation": (r"symul|simulat|dokupi|zakup|buying|what if i buy", "investment_simulation"),
+    "simulation": (r"(?:symul\w*|simulat\w*)\s+(?:zakup|inwestyc|purchase|buy)|dokupi|zakup|buying|what if i buy", "investment_simulation"),
     "optimization": (r"optymal|optimi|rebalan|alokac|allocat", "optimization portfolio_risk lookthrough"),
     "valuation": (r"wycen|wycenia|valuation|fair value|dcf|ddm|niedowart|przewart", "fundamentals quotes asset_intelligence"),
     "earnings": (r"wyniki finans|wynik[iow]* kwart|earnings|revenue|przychod|eps\b|marz|profit", "fundamentals"),
@@ -142,10 +159,10 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict) ->
                        and re.search(r"\b(?:" + pattern + ")", prior))
     if not intents:
         intents.append("general")
-    personal = re.search(r"\b(moj|moim|moje|nasz|my\b|our\b)", text)
+    personal = re.search(r"\b(moj|moim|moje|nasz|my\b|our\b|dla portfel|pozycji portfel)", text)
     educational = bool({"education", "methodology"}.intersection(intents)) and not personal and not named
     if educational or intents == ["general"]:
-        return dict(intents=intents, calls=[], complexity="simple")
+        return dict(intents=intents, calls=[], complexity="simple", depth="simple", scope="education" if educational else "general")
     weights = (facts.get("portfel_interfejsu") or {}).get("weights") or facts.get("wagi") or {}
     targets = named or [a for a in weights if a in assets]
     tools = []
@@ -190,4 +207,6 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict) ->
         if len(calls) >= 12:
             break
     complexity = "complex" if len(calls) >= 4 else "standard" if len(calls) > 1 else "simple"
-    return dict(intents=intents, calls=calls, complexity=complexity)
+    depth = "research" if "research" in intents and re.search(r"walidac|backtest|poza prob|validat",text) else "professional" if detailed or complexity=="complex" else complexity
+    return dict(intents=intents, calls=calls, complexity=complexity, depth=depth,
+                scope="portfolio" if "portfolio" in intents else "asset" if named else "context")

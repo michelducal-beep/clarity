@@ -158,7 +158,7 @@ def _pack(prompt, payload):
         return text,256+(len(prompt.encode())+len(text.encode()))//3
     # General chat priorities unchanged. For news, remove least-relevant
     # related items before dropping the entire economic context.
-    for field in ("specialist_reports","previous","analytical_context","canonical_risk"):
+    for field in ("specialist_reports","evidence_receipts","analytical_context","canonical_risk","library","previous"):
         text,estimate=measured()
         if estimate<=7100:
             return text,estimate,omitted
