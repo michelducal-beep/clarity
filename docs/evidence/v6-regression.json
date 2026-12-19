@@ -2,8 +2,8 @@
   "baseline": "f13b03a7e87ede3a6443a1a0401e35abd64edb7b",
   "scope": "local controlled implementation regression; no real providers or actual LLM",
   "python": {
-    "passed": 680,
-    "log_summary": "680 passed, 3 warnings in 17.79s"
+    "passed": 681,
+    "log_summary": "681 passed, 3 warnings in 16.82s"
   },
   "node": {
     "passed": 28,
@@ -40,5 +40,18 @@
     "peak_process_rss_bytes": 152162304,
     "peak_python_bytes": 2092852,
     "total": 150
-  }
+  },
+  "initial_checkpoint": {
+    "commit": "369fc4103ad5e2f5541b60e02fe27b542ac72b90",
+    "ci_run": 50537404737,
+    "conclusion": "failure",
+    "cause": "TS2345 AbortSignal not assignable to undefined; corrected in follow-up"
+  },
+  "targeted_final": "49 passed, 2 warnings in 1.95s",
+  "chat_browser_chromium_prior_checkpoint": [
+    "chromium 320 unverified_interpretation",
+    "chromium 390 unverified_interpretation",
+    "chromium 430 unverified_interpretation",
+    "chromium 1440 unverified_interpretation"
+  ]
 }

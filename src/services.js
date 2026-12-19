@@ -29,7 +29,8 @@ export async function connect(value, secret) {
   server = target;
   token = secret;
 }
-export async function api(path, body, signal = undefined) {
+/** @param {string} path @param {any} [body] @param {AbortSignal} [signal] */
+export async function api(path, body, signal) {
   if (!server && !localServer() && (token || body !== undefined || path.startsWith("live/")))
     throw Error("Najpierw połącz prywatny serwer w sekcji Rynek USD.");
   const credential = token;

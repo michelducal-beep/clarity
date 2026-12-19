@@ -17,3 +17,5 @@
 | Public preview | no private POST/GET live request without local or connected backend | Security regression tests; no sign-in wall for shell; no weakened private external access |
 
 The approved Polish visual identity/nav is preserved; V6 adds functional labels, compact details and an actual correlation/result card, not a redesign. Real-provider and physical-device approval remain open.
+
+Follow-up: Simulator exposes existing solver min/max weight, max net turnover, optional gross-trade bps cost, and reports returned constraints/estimated cost. Future Lab displays P05/P10/P50/P90/P95 from the same paired path sample; legacy P10/P50/P90 payload unchanged. Browser tests explicitly exercise the controls. RiskCheck uses common private API adapter, bypass removed. Full empirical performance and broker-lot/tax/sector constraints remain open.

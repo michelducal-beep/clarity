@@ -38,7 +38,7 @@ def attach(result, snapshot_id, kind, *, basis="browser_weights", extra=None):
         "status": status, "parameters": extra or {},
     }
     receipt = dict(payload, analysis_id=hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest(),
-                   calculated_at=result.get("computed_at") or datetime.now(timezone.utc).isoformat(),
+                   calculated_at=result.get("computed_at") if kind=="investment_simulation" else result.get("computed_at") or datetime.now(timezone.utc).isoformat(),
                    source_as_of=min(dates) if dates else result.get("as_of"),
                    data_sources=[{**v,"instrument_id":k} for k,v in sources.items() if isinstance(v,dict)],
                    portfolio_id="browser_snapshot:"+snapshot_id if snapshot_id and basis=="browser_weights" else None,

@@ -148,14 +148,17 @@ def project(req, paths=500):
             accounts = total[:, :, None] * w
         if (m + 1) % 12 == 0 or m + 1 == req.months:
             real = total / (1 + req.inflation) ** ((m + 1) / 12)
+            quantiles=np.quantile(real,[.05,.1,.5,.9,.95],axis=1).T
             history.append(
                 dict(
                     month=m + 1,
-                    real=np.quantile(real, [0.1, 0.5, 0.9], axis=1).T.tolist(),
+                    real=quantiles[:,1:4].tolist(),
+                    real_extended=quantiles.tolist(),
                 )
             )
     return dict(
         history=history,
+        extended_quantiles=["p05","p10","p50","p90","p95"],
         paths=paths,
         depleted=depleted.sum(axis=1).tolist(),
         seed=req.seed,

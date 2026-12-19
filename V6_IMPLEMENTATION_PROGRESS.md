@@ -23,3 +23,6 @@ Scope: latest validated develop, no main modifications. Execution immediately fo
 | WP15 Performance | P1 | request scope guards, bounded batches/refresh and model harness, measured CPU/RSS and no GPU | PARTIAL; RTX/VRAM/real TPS, concurrency under real load |
 
 Exact reproducible tests and remaining external dependencies: V6_RELEASE_ACCEPTANCE.md, V6_EMPIRICAL_VALIDATION.md, V6_PERFORMANCE_REPORT.md, docs/evidence.
+
+### Follow-up after initial V6 checkpoint 369fc4103ad5e2f5541b60e02fe27b542ac72b90
+Initial remote CI 50537404737 FAILED on TypeScript: optional AbortSignal parameter inferred as undefined. Corrected the service adapter signature, with no privacy-rule relaxation. Risk-check uses the common private adapter rather than raw public fetch. WP09 now exposes existing minimum/maximum allocation, net turnover cap and optional gross-trade cost in the active Simulator, clearing stale result when parameters change. WP10 adds P05/P95 on the exact same paired paths, preserving legacy triplets. WP01/02 simulation receipt moved inside the shared browser/chat computation; nine equality checks initially detected API wrapper-only difference and then passed after correction. Extended quantile and constrained browser tests covered new controls. No production solving or external evidence inferred. Final workflow to be verified on the follow-up head.

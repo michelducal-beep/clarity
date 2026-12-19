@@ -237,20 +237,30 @@ type Analytics = {
   sources?:Record<string,{source?:string}>;
   weights?:Record<string,number>;target?:Record<string,number>;
   metrics?:Record<string,number|null>;after?:{metrics:Record<string,number|null>};
-  history?:{month:number;real:number[][]}[];paths?:number;
+  history?:{month:number;real:number[][];real_extended?:number[][]}[];paths?:number;
+  solver?:{turnover:number;gross_trade_fraction:number;constraints:{min_weight:number;max_weight:number;max_turnover:number|null};maximum_constraint_violation:number;in_sample_improvement:boolean};
+  cost_bps?:number|null;estimated_cost_fraction?:number|null;
 };
 function BrowserAnalytics({positions,kind}:{positions:Record<string,number>;kind:"optimization"|"future"}) {
   const [result,setResult]=useState<Analytics>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [min,setMin]=useState("0"),[max,setMax]=useState("100"),[turnover,setTurnover]=useState(""),[cost,setCost]=useState("");
+  const valid=min!==""&&max!==""&&Number(min)>=0&&Number(max)<=100&&Number(min)<=Number(max)&&([turnover,cost].every(v=>v===""||Number.isFinite(Number(v)))&&(turnover===""||Number(turnover)>=0&&Number(turnover)<=100)&&(cost===""||Number(cost)>=0&&Number(cost)<=1000));
   const future=kind==="future", title=future?"Future Lab · dane dostawców":"Minimalna wariancja · dane dostawców";
   const currency=(n:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);
   async function check() {
     setBusy(true);setError("");setResult(undefined);
-    try {setResult(await api("live/dashboard-"+kind,{visible_positions:positions}))}
+    try {setResult(await api("live/dashboard-"+kind,{visible_positions:positions,...(!future?{min_weight:Number(min)/100,max_weight:Number(max)/100,max_turnover:turnover===""?null:Number(turnover)/100,cost_bps:cost===""?null:Number(cost)}:{})}))}
     catch(e){setError(e instanceof Error?e.message:"Brak połączenia z API.")}
     finally{setBusy(false)}
   }
   return <section>
-    <button className="card full" disabled={busy||!Object.keys(positions).length} onClick={check}>{busy?"Pobieranie danych…":title}</button>
+    {!future&&<details><summary>Ograniczenia i koszt transakcji</summary><small>Procent wartości instrumentów; obrót netto = połowa sumy zmian wag. Koszt w punktach bazowych od obrotu brutto. Puste pole oznacza brak założenia.</small>
+      <label>Minimalna waga (%)<input type="number" min="0" max="100" step="1" value={min} disabled={busy} onChange={e=>{setMin(e.target.value);setResult(undefined)}}/></label>
+      <label>Maksymalna waga (%)<input type="number" min="0" max="100" step="1" value={max} disabled={busy} onChange={e=>{setMax(e.target.value);setResult(undefined)}}/></label>
+      <label>Maksymalny obrót netto (%)<input type="number" min="0" max="100" step="1" value={turnover} disabled={busy} onChange={e=>{setTurnover(e.target.value);setResult(undefined)}} placeholder="Bez limitu"/></label>
+      <label>Koszt od obrotu brutto (pb)<input type="number" min="0" max="1000" step="1" value={cost} disabled={busy} onChange={e=>{setCost(e.target.value);setResult(undefined)}} placeholder="Nie podano"/></label>
+    </details>}
+    <button className="card full" disabled={busy||!Object.keys(positions).length||(!future&&!valid)} onClick={check}>{busy?"Pobieranie danych…":title}</button>
     {error&&<p role="alert">{error}</p>}
     {result&&<div role="status">
       <b>{future?"Porównanie historycznych ścieżek":"Wariant minimalnej wariancji"}</b>
@@ -259,16 +269,17 @@ function BrowserAnalytics({positions,kind}:{positions:Record<string,number>;kind
           <p>{result.observations} obserwacji · {result.as_of} · {Array.from(new Set(Object.values(result.sources??{}).map(v=>v.source).filter(Boolean))).join(", ")}</p>
           {future?
             <>
-              <small>3 miesiące · {result.paths} wspólnych ścieżek · P10 / mediana / P90 · USD</small>
-              {result.history?.at(-1)?.real.map((row,i)=><p key={i}>{i?"Równe wagi":"Bieżące wagi"} · {row.map(currency).join(" / ")}</p>)}
+              <small>3 miesiące · {result.paths} wspólnych ścieżek · {result.history?.at(-1)?.real_extended?"P05 / P10 / mediana / P90 / P95":"P10 / mediana / P90"} · USD</small>
+              {(result.history?.at(-1)?.real_extended??result.history?.at(-1)?.real)?.map((row,i)=><p key={i}>{i?"Równe wagi":"Bieżące wagi"} · {row.map(currency).join(" / ")}</p>)}
               <small>Losowanie bloków historii, przywracanie wag co miesiąc, bez wpłat, opłat i podatków. Zakres nie jest skalibrowaną prognozą.</small>
             </>:
             <>
               <p>Zmienność roczna · {pc(result.metrics?.volatility??NaN)} → {pc(result.after?.metrics.volatility??NaN)}</p>
               {Object.entries(result.target??{}).map(([id,w])=><p key={id}>{id} · {pc(result.weights?.[id]??0)} → {pc(w)}</p>)}
-              <small>Minimum wariancji na próbie historycznej, obecne instrumenty, brak krótkiej sprzedaży, bez kosztów, podatków i celu zwrotu. Nie jest rekomendacją transakcji.</small>
+              {result.solver&&<><p>Obrót netto: {pc(result.solver.turnover)} · brutto: {pc(result.solver.gross_trade_fraction)}</p><p>Waga: {pc(result.solver.constraints.min_weight)} – {pc(result.solver.constraints.max_weight)} · maks. obrót: {result.solver.constraints.max_turnover==null?"bez limitu":pc(result.solver.constraints.max_turnover)}</p></>}
+              <small>Minimum wariancji na próbie historycznej, obecne instrumenty, brak krótkiej sprzedaży, podatków i celu zwrotu. {result.estimated_cost_fraction==null?"Koszty nieznane.":"Szacowany koszt jednorazowy: "+pc(result.estimated_cost_fraction)+" wartości aktywów."} Nie jest rekomendacją transakcji.</small>
             </>}
-        </>:<p>{result.reason==="at_least_two_assets"?"Wymagane co najmniej dwa wycenione instrumenty.":result.status==="stale"?"Historia nieaktualna.":"Brak wystarczających danych historycznych."}</p>}
+        </>:<p>{result.reason==="at_least_two_assets"?"Wymagane co najmniej dwa wycenione instrumenty.":result.status==="stale"?"Historia nieaktualna.":result.reason?.includes("feasible")?"Brak rozwiązania spełniającego zadane ograniczenia.":"Brak wystarczających danych historycznych."}</p>}
     </div>}
   </section>;
 }

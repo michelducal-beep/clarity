@@ -75,3 +75,15 @@ def test_matched_balance_anomalies_do_not_claim_dilution():
     assert "does not establish shareholder dilution" in r["anomaly_details"][1]["limitations"]
     p["history"][-1]["metrics"]["shares_outstanding"]["tag"]="OtherShares"
     assert "reported_shares_increase_ge_10pct" not in fundamental_trends(p)["signals"]
+
+
+def test_future_extended_quantiles_preserve_legacy_on_same_paths():
+    import quant_lab
+    plan=quant_lab.Plan(weights=[.6,.4],target=[.5,.5],returns=[[.01,-.01] if i%2 else [-.01,.02] for i in range(80)],
+                        initial=1000,months=3,inflation=0)
+    result=quant_lab.project(plan)
+    assert result["extended_quantiles"]==["p05","p10","p50","p90","p95"]
+    for period in result["history"]:
+        for old,new in zip(period["real"],period["real_extended"]):
+            assert new==sorted(new)
+            assert old==pytest.approx(new[1:4])

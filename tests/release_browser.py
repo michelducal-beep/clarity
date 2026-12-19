@@ -132,6 +132,7 @@ def check(page, width, engine):
         page.goto(base+"/#live")
     assert request.value.post_data_json["visible_positions"]=={}
     has(page,"Portfel demonstracyjny")
+    wait_js(page,"() => navigator.serviceWorker.controller !== null",30)
     # Controlled owned-book fixture. A different date distinguishes this
     # integration test from historical automatically seeded demo rows.
     page.evaluate("""() => localStorage.setItem('clarity.trades.v2',JSON.stringify([
@@ -228,12 +229,24 @@ def check(page, width, engine):
         assert result["status"]=="success", result
         assert abs(sum(result["target"].values())-1)<1e-8
         has(page,"Wariant minimalnej wariancji")
+        page.get_by_text("Ograniczenia i koszt transakcji",exact=True).click()
+        page.get_by_label("Maksymalna waga (%)",exact=True).fill("80")
+        page.get_by_label("Maksymalny obrót netto (%)",exact=True).fill("10")
+        page.get_by_label("Koszt od obrotu brutto (pb)",exact=True).fill("20")
+        with page.expect_response(lambda r:r.url.endswith("/live/dashboard-optimization"),timeout=20000) as response:
+            click(page,"Minimalna wariancja · dane dostawców")
+        result=response.value.json()
+        assert result["status"]=="success" and result["solver"]["constraints"]["max_weight"]==.8
+        assert result["solver"]["turnover"]<=.1000001 and result["cost_bps"]==20
+        has(page,"Szacowany koszt jednorazowy")
         page.get_by_text("Zaawansowane ustawienia Future Lab",exact=True).click()
         with page.expect_response(lambda r:r.url.endswith("/live/dashboard-future"),timeout=20000) as response:
             click(page,"Future Lab · dane dostawców")
         result=response.value.json()
         assert result["status"]=="success", result
         assert result["initial_usd"]==31500 and result["paths"]==500
+        assert result["extended_quantiles"]==["p05","p10","p50","p90","p95"]
+        has(page,"P05 / P10 / mediana / P90 / P95")
         has(page,"Porównanie historycznych ścieżek")
         route(page,"stress")
         with page.expect_response(lambda r:r.url.endswith("/live/dashboard-risk"),timeout=20000) as response:

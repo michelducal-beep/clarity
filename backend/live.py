@@ -608,7 +608,7 @@ async def simulate_visible(c, available, valuation, quotes=None):
     base = dict(basis="browser_weights", snapshot_id=valuation["snapshot_id"], weight_basis="invested_instruments_only",
                 cash_status="not_supplied_by_browser", **c.model_dump())
     def failure(status, reason, **extra):
-        return dict(base, status=status, reason=reason, **extra)
+        return analysis_contract.attach(dict(base, status=status, reason=reason, **extra),valuation["snapshot_id"],"investment_simulation",extra=c.model_dump())
 
     asset = available.get(c.asset_id)
     if not asset or asset.get("activity", "active") != "active":
@@ -630,7 +630,7 @@ async def simulate_visible(c, available, valuation, quotes=None):
     proposed = {k: v*(1-fraction) for k,v in weights.items()}
     proposed[c.asset_id] = proposed.get(c.asset_id, 0) + fraction
     report = await live_features.analyze(weights, available, after=proposed)
-    return dict(report, **base, total_usd=total, proposed=proposed)
+    return analysis_contract.attach(dict(report, **base, total_usd=total, proposed=proposed),valuation["snapshot_id"],"investment_simulation",extra=c.model_dump())
 
 
 @router.post("/dashboard-simulation")
@@ -700,7 +700,7 @@ async def optimize_weights(weights, available, *, min_weight=0., max_weight=1., 
     after = result["after"]["metrics"]["volatility"]
     if fit["in_sample_improvement"] and after > before + 1e-8:
         return {"status":"insufficient_evidence", "reason":"optimization_not_improved"}
-    return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "panel_receipt":panel["panel_receipt"], "objective":"long-only minimum variance, existing assets, fully invested", "solver":fit, "cost_bps":cost_bps, "estimated_cost_fraction":fit["gross_trade_fraction"]*cost_bps/10000 if cost_bps is not None else None, "limitations":"in-sample estimate; no return target, taxes or execution; not a trade recommendation"}
+    return {**{k:result.get(k) for k in ("status","as_of","start","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "panel_receipt":panel["panel_receipt"], "objective":"long-only minimum variance, existing assets, fully invested", "solver":fit, "cost_bps":cost_bps, "estimated_cost_fraction":fit["gross_trade_fraction"]*cost_bps/10000 if cost_bps is not None else None, "limitations":"in-sample estimate; no return target, taxes or execution; not a trade recommendation"}
 
 
 async def project_weights(weights, total, available, *, cash_usd=0, cash_known=False, panel=None):
@@ -719,8 +719,9 @@ async def project_weights(weights, total, available, *, cash_usd=0, cash_known=F
     # every path by the same cash value commutes with portfolio quantiles.
     if cash_usd:
         for period in result["history"]:
-            period["real"] = [[v+cash_usd for v in row] for row in period["real"]]
-    return dict(result, status="success", as_of=panel["dates"][-1], observations=len(panel["dates"]),
+            for key in ("real","real_extended"):
+                period[key] = [[v+cash_usd for v in row] for row in period[key]]
+    return dict(result, status="success", as_of=panel["dates"][-1], start=panel["dates"][0], observations=len(panel["dates"]),
                 sources=panel["sources"],panel_receipt=panel["panel_receipt"], initial_usd=total,
                 invested_usd=total-cash_usd, cash_usd=cash_usd if cash_known else None,
                 cash_policy="fixed_idle_usd_no_interest" if cash_known else "browser_cash_not_supplied_excluded",
@@ -1207,7 +1208,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         if isinstance(row,dict) and name in {"portfolio_risk","optimization","future","benchmark","lookthrough",
                  "risk_model_validation","allocation_validation","monte_carlo_validation"}:
             if visible and name in {"portfolio_risk","optimization","future"}:
-                return analysis_contract.attach(row, facts.get("portfel_interfejsu",{}).get("snapshot_id"), name)
+                return analysis_contract.attach(row, facts.get("portfel_interfejsu",{}).get("snapshot_id"), name,
+                    extra={"min_weight":0.0,"max_weight":1.0,"max_turnover":None,"cost_bps":None} if name=="optimization" else None)
             row.setdefault("snapshot_id",facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"])
             row.setdefault("weight_basis","invested_instruments_only")
         return row

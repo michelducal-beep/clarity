@@ -26,3 +26,5 @@ python backend/news_v2_acceptance.py --v6-model --report v6-owner-acceptance.jso
 ```
 Windows owner command: `powershell -ExecutionPolicy Bypass -File .\news_acceptance_v2.ps1 -V6Model -ReportPath v6-owner-acceptance.json`.
 Use the already authorized local server setup, configured installed Qwen3 8B, RTX 3070 and provider credentials only locally. No secret values in reports or repository. V6 runner attempts a fixed 120 authored questions and requires >=100 completed real syntheses; independent reviewer assesses resulting answers. Re-run real documented provider and empirical acceptance with authorized sources separately. No production release or main merge until every mandatory gate is independently satisfied.
+
+Initial checkpoint 369fc4103ad5e2f5541b60e02fe27b542ac72b90, CI 50537404737: FAILED (TS2345 optional AbortSignal). Corrected signature and re-ran local typecheck/Node/build. Subsequent implementation adds constrained solver UI and extended quantiles. The final gate requires the follow-up commit workflow to actually pass.
