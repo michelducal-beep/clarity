@@ -3,10 +3,11 @@
 import asyncio
 import hashlib
 import json
-from datetime import datetime, UTC, date
+from datetime import datetime, UTC, date, timedelta
 import numpy as np
 from pydantic import BaseModel
 from typing import Literal
+from quant import validated_panel
 import live_features as lf
 import store
 
@@ -41,10 +42,18 @@ class Result(BaseModel):
     benchmark_index: list[float] = []
     rolling_correlation: list[float | None] = []
     input_id: str | None = None
+    relative_wealth_fraction: float | None = None
+    tracking_error_annualized: float | None = None
+    information_ratio: float | None = None
+    annualization: int | None = None
+    methodology: str = "common-dates-v2; fixed current instrument weights, arithmetic excess and relative wealth separated"
+    weight_basis: str = "invested_instruments_only"
 
 
 def calculate(weights, benchmark, series, today, stale, sources):
-    panel = lf.aligned_returns(series, str(today))
+    if "__benchmark__" in weights or set(series)!=set(weights)|{"__benchmark__"}:
+        raise ValueError("Missing or ambiguous benchmark identity")
+    panel = lf.aligned_returns(series, str(today-timedelta(days=1)))
     dates = panel["dates"]
     if (
         len(dates) < 60
@@ -53,8 +62,12 @@ def calculate(weights, benchmark, series, today, stale, sources):
     ):
         raise ValueError()
     r = np.asarray(panel["returns"])
-    p = r @ np.asarray([weights.get(k, 0) for k in panel["assets"]])
-    b = r[:, -1]
+    w,r=validated_panel([weights.get(k,0) for k in panel["assets"]],r)
+    p = r @ w
+    b = r[:,panel["assets"].index("__benchmark__")]
+    annual=365 if sources and all(v.startswith("CoinGecko/") for v in sources.values()) else 252
+    active=p-b
+    te=float(active.std(ddof=1)*np.sqrt(annual))
     pi = 100 * np.cumprod(1 + p)
     bi = 100 * np.cumprod(1 + b)
 
@@ -74,6 +87,9 @@ def calculate(weights, benchmark, series, today, stale, sources):
         return_fraction=float(pi[-1] / 100 - 1),
         benchmark_fraction=float(bi[-1] / 100 - 1),
         excess_fraction=float((pi[-1] - bi[-1]) / 100),
+        relative_wealth_fraction=float(pi[-1]/bi[-1]-1) if bi[-1]>0 else None,
+        tracking_error_annualized=te, information_ratio=float(active.mean()*annual/te) if te>1e-12 else None,
+        annualization=annual,
         dates=dates,
         portfolio_index=pi.tolist(),
         benchmark_index=bi.tolist(),
@@ -89,7 +105,7 @@ def calculate(weights, benchmark, series, today, stale, sources):
 
 async def compare(weights, registry, benchmark):
     today = datetime.now(UTC).date()
-    if not weights or len(weights) > 50:
+    if not weights or len(weights) > 50 or "__benchmark__" in weights or benchmark not in REFERENCES:
         return Result(status="unsupported", benchmark=benchmark)
     try:
         pairs = {key: lf.mapping(registry[key]) for key in weights}
@@ -111,7 +127,10 @@ async def compare(weights, registry, benchmark):
     for key, pair in pairs.items():
         record, fallback = rows[pair]
         sources[key] = "/".join(pair)
-        series[key] = {day: v["price"] for day, v in record["bars"].items()}
+        try:
+            series[key] = lf.history_series(record,*pair,today)
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+            return Result(status="insufficient_evidence", benchmark=benchmark)
         stale |= fallback or (today - date.fromisoformat(max(series[key]))).days > (
             2 if pair[0] == "CoinGecko" else 5
         )

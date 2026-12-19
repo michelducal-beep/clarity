@@ -469,7 +469,8 @@ async def risk(book: Book = "main"):
         result["screen"] = await asyncio.to_thread(
             live_features.screen, p["weights"], registry, datetime.now(UTC).date()
         )
-    return result
+    return dict(result, weight_basis="invested_instruments_only", cash_usd=p["cash_usd"],
+                invested_usd=p["invested_usd"], account_total_usd=p["total_usd"], portfolio_revision=p["revision"])
 
 
 @router.post("/simulate")
@@ -490,7 +491,10 @@ async def simulate(c: Candidate, book: Book = "main"):
     after = {k: v * (1 - fraction) for k, v in p["weights"].items()}
     after[c.asset_id] = after.get(c.asset_id, 0) + fraction
     result = await live_features.analyze(p["weights"], rows, after=after)
-    result.update(funding=c.funding, amount_usd=amount, proposed=after)
+    result.update(funding=c.funding, amount_usd=amount, proposed=after,
+                  weight_basis="invested_instruments_only", portfolio_revision=p["revision"],
+                  invested_usd_before=invested,invested_usd_after=invested+(amount if c.funding!="rebalance" else 0),
+                  cash_usd_before=p["cash_usd"],cash_usd_after=p["cash_usd"]-(amount if c.funding=="cash" else 0))
     return result
 
 
@@ -513,7 +517,7 @@ def browser_registry(registry):
         ("AAPL", "equity", {"eod": "AAPL.US", "twelve": "AAPL", "sec": "320193"}),
         ("BTC", "crypto", {"coingecko": "bitcoin"}),
     ):
-        available[ticker] = dict(id=ticker, ticker=ticker, name={"NVDA":"NVIDIA","AAPL":"Apple","BTC":"Bitcoin"}[ticker], kind=kind, currency="USD", mic="XNAS" if kind=="equity" else None, providers=mapping)
+        available.setdefault(ticker, dict(id=ticker, ticker=ticker, name={"NVDA":"NVIDIA","AAPL":"Apple","BTC":"Bitcoin"}[ticker], kind=kind, currency="USD", mic="XNAS" if kind=="equity" else None, providers=mapping))
     return available
 
 
@@ -536,6 +540,7 @@ def visible_valuation(visible_positions, quotes):
          for k in sorted(visible_positions)}], sort_keys=True, default=str).encode()).hexdigest()
     return dict(
         snapshot_id=snapshot_id, basis="pozycje widoczne w aplikacji", positions=positions, total_usd=total,
+        weight_basis="invested_instruments_only", cash_status="not_supplied_by_browser",
         weights=weights, capital_hhi=sum(w*w for w in weights.values()) if weights else None,
         stale=any(v["status"] == "stale" for v in positions.values()), missing=missing,
     )
@@ -552,7 +557,8 @@ async def simulate_visible(c, available, valuation, quotes=None):
     """Compare the visible instrument portfolio, never the private ledger.
     Cash is excluded: the browser's PLN ledger cannot attest USD liquidity.
     """
-    base = dict(basis="browser_weights", **c.model_dump())
+    base = dict(basis="browser_weights", snapshot_id=valuation["snapshot_id"], weight_basis="invested_instruments_only",
+                cash_status="not_supplied_by_browser", **c.model_dump())
     def failure(status, reason, **extra):
         return dict(base, status=status, reason=reason, **extra)
 
@@ -604,11 +610,20 @@ async def historical_panel(weights, available):
             return {"status": "provider_unavailable"}
         if any(fallback or (today-date.fromisoformat(max(record["bars"]))).days > (2 if record["source"] == "CoinGecko" else 5) for record, fallback in records):
             return {"status": "stale"}
-        series = {k: {d: v["price"] for d,v in record["bars"].items()} for k,(record,_) in zip(ids,records)}
+        series = {k: live_features.history_series(record,*pair,today) for k,(record,_),pair in zip(ids,records,mappings)}
         panel = live_features.aligned_returns(series, str(today-timedelta(days=1)))
         if len(panel["dates"]) < 60 or panel["quality"]["largest_gap"] > 10 or (today-date.fromisoformat(panel["dates"][-1])).days > 5:
             return {"status": "insufficient_evidence"}
-        return dict(panel, status="success", sources={k: {"source": record["source"], "symbol":record["symbol"], "last":max(record["bars"])} for k,(record,_) in zip(ids,records)})
+        sources = {k: {"source": record["source"], "symbol":record["symbol"], "last":max(series[k]),
+                      "retrieved":record["retrieved"], "return_basis":"adjusted_close" if record["source"]=="EODHD" else "crypto_usd_price",
+                      "data_hash":hashlib.sha256(json.dumps(series[k],sort_keys=True,allow_nan=False).encode()).hexdigest()}
+                   for k,(record,_) in zip(ids,records)}
+        if any((record["source"],record["symbol"])!=pair for (record,_),pair in zip(records,mappings)):
+            return {"status":"insufficient_evidence","reason":"history_identity_mismatch"}
+        # Exactly the sampled returns, aligned calendar, weights and provenance.
+        receipt = hashlib.sha256(json.dumps([panel,weights,sources,live_features.METHOD],
+                                           sort_keys=True,allow_nan=False).encode()).hexdigest()
+        return dict(panel, status="success", sources=sources, panel_receipt=receipt)
     except (ValueError, KeyError, TypeError, ArithmeticError, IndexError):
         return {"status": "insufficient_evidence"}
 
@@ -634,29 +649,41 @@ async def optimize_weights(weights, available):
     target /= target.sum()
     if objective(target)>objective(w)+1e-8:
         return {"status":"insufficient_evidence", "reason":"optimization_not_improved"}
-    result = await live_features.analyze(weights, available, after=dict(zip(ids,target.tolist())))
-    if result["status"] != "success":
-        return {"status":result["status"],"reason":result.get("reason")}
+    try:
+        result = await asyncio.to_thread(live_features.compute_panel,panel,weights,dict(zip(ids,target.tolist())),available)
+    except (ValueError,ArithmeticError,np.linalg.LinAlgError):
+        return {"status":"insufficient_evidence","reason":"risk_panel_invalid"}
+    result.update(status="success",methodology=live_features.METHOD,sources=panel["sources"])
     before = result["metrics"]["volatility"]
     after = result["after"]["metrics"]["volatility"]
     if after > before + 1e-8:
         return {"status":"insufficient_evidence", "reason":"optimization_not_improved"}
-    return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "objective":"long-only minimum variance, existing assets, fully invested", "limitations":"in-sample estimate; no return target, taxes, costs or personal constraints; not a trade recommendation"}
+    return {**{k:result.get(k) for k in ("status","as_of","observations","metrics","after","delta","quality","methodology","sources","weights")}, "target":dict(zip(ids,target.tolist())), "panel_receipt":panel["panel_receipt"], "objective":"long-only minimum variance, existing assets, fully invested", "limitations":"in-sample estimate; no return target, taxes, costs or personal constraints; not a trade recommendation"}
 
 
-async def project_weights(weights, total, available):
-    if not total or not 0 < total <= 1e15:
+async def project_weights(weights, total, available, *, cash_usd=0, cash_known=False):
+    if (not total or not 0 < total <= 1e15 or type(cash_usd) not in (int,float) or not np.isfinite(cash_usd) or not 0 <= cash_usd < total):
         return {"status":"insufficient_evidence"}
     panel = await historical_panel(weights, available)
     if panel["status"] != "success":
         return panel
     w = [weights[k] for k in panel["assets"]]
     try:
-        plan = quant_lab.Plan(weights=w, target=[1/len(w)]*len(w), returns=panel["returns"], initial=total, months=3, inflation=0, fee=0)
+        plan = quant_lab.Plan(weights=w, target=[1/len(w)]*len(w), returns=panel["returns"], initial=total-cash_usd, months=3, inflation=0, fee=0)
         result = await asyncio.to_thread(quant_lab.project, plan)
     except (ValueError, ArithmeticError):
         return {"status":"insufficient_evidence"}
-    return dict(result, status="success", as_of=panel["dates"][-1], observations=len(panel["dates"]), sources=panel["sources"], initial_usd=total, method="historical paired block bootstrap, 21 common sessions per month", assumptions="current allocation versus equal weights, monthly rebalance, no flows, fees or inflation; not event-conditioned or calibrated forecast")
+    # Cash is a known fixed amount, not a risky investment. Translation of
+    # every path by the same cash value commutes with portfolio quantiles.
+    if cash_usd:
+        for period in result["history"]:
+            period["real"] = [[v+cash_usd for v in row] for row in period["real"]]
+    return dict(result, status="success", as_of=panel["dates"][-1], observations=len(panel["dates"]),
+                sources=panel["sources"],panel_receipt=panel["panel_receipt"], initial_usd=total,
+                invested_usd=total-cash_usd, cash_usd=cash_usd if cash_known else None,
+                cash_policy="fixed_idle_usd_no_interest" if cash_known else "browser_cash_not_supplied_excluded",
+                method="historical paired block bootstrap, 21 common observations per model month",
+                assumptions="current allocation versus equal weights in invested sleeve, monthly rebalance of invested sleeve, no flows, fees or inflation; not event-conditioned or calibrated forecast")
 
 
 @router.post("/dashboard-optimization")
@@ -665,7 +692,7 @@ async def browser_optimization(req: BrowserPositions):
         async with asyncio.timeout(90):
             available, valuation = await browser_snapshot(req.visible_positions)
             result = await optimize_weights(valuation["weights"], available)
-            return dict(result, basis="browser_weights")
+            return dict(result, basis="browser_weights",snapshot_id=valuation["snapshot_id"],weight_basis="invested_instruments_only")
     except TimeoutError:
         return dict(status="provider_unavailable", basis="browser_weights")
 
@@ -676,7 +703,7 @@ async def browser_future(req: BrowserPositions):
         async with asyncio.timeout(90):
             available, valuation = await browser_snapshot(req.visible_positions)
             result = await project_weights(valuation["weights"], valuation["total_usd"], available)
-            return dict(result, basis="browser_weights")
+            return dict(result, basis="browser_weights",snapshot_id=valuation["snapshot_id"],weight_basis="invested_instruments_only")
     except TimeoutError:
         return dict(status="provider_unavailable", basis="browser_weights")
 
@@ -761,9 +788,9 @@ async def browser_risk(req: BrowserPositions):
         async with asyncio.timeout(90):
             available, valuation = await browser_snapshot(req.visible_positions)
             if not valuation["weights"]:
-                return dict(status="insufficient_evidence", missing=valuation["missing"], basis="browser_weights")
+                return dict(status="insufficient_evidence", missing=valuation["missing"], basis="browser_weights",snapshot_id=valuation["snapshot_id"])
             result = await live_features.analyze(valuation["weights"], available)
-            return dict(result, basis="browser_weights")
+            return dict(result, basis="browser_weights",snapshot_id=valuation["snapshot_id"],weight_basis="invested_instruments_only")
     except TimeoutError:
         return dict(status="provider_unavailable", basis="browser_weights")
 
@@ -950,7 +977,9 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             if not weights or len(weights)>50 or not set(weights)<=set(available):
                 return {"status": "insufficient_evidence"}
             result = await live_features.analyze(weights, available)
-            return {k: result.get(k) for k in ("status", "assets", "metrics", "as_of", "observations", "methodology", "sources", "missing", "sensitivity", "replay", "quality", "individual", "sentiment_groups")}
+            return {**{k: result.get(k) for k in ("status", "assets", "metrics", "as_of", "observations", "methodology", "sources", "missing", "sensitivity", "replay", "quality", "individual", "sentiment_groups")},
+                    "snapshot_id":facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"],
+                    "weight_basis":"invested_instruments_only", "cash_usd":None if visible else p.get("cash_usd")}
         if name == "macro":
             panel = await asyncio.to_thread(regimes.panel, False)
             priority = ("DFF", "CPIAUCSL", "DGS10", "DGS2", "UNRATE", "VIXCLS", "NFCI", "BAMLH0A0HYM2", "DFII10", "DTWEXBGS")
@@ -1017,7 +1046,11 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return {"status":"requires_parameters", "required":"asset_id, amount_usd, funding"}
         if name == "future":
             total = facts.get("portfel_interfejsu", {}).get("total_usd") if visible else p.get("total_usd")
-            return await project_weights(analysis_weights(), total, available)
+            if visible:
+                return await project_weights(analysis_weights(), total, available)
+            if p.get("cash_usd") is None:
+                return {"status":"insufficient_evidence","reason":"account_cash_not_verified"}
+            return await project_weights(analysis_weights(), total, available, cash_usd=p["cash_usd"],cash_known=True)
         if name == "stress":
             return {k: await historical_stress(k) for k in chosen if k in registry}
         if name == "news":
@@ -1036,7 +1069,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
     if not visible and (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
-    return dict(reply, tools=tools)
+    return dict(reply, tools=tools, snapshot_id=facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"],
+                snapshot_basis="visible_positions_and_quotes" if visible else "ledger_revision")
 
 
 @router.post("/news")

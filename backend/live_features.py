@@ -15,6 +15,7 @@ import regimes
 import providers
 import store
 from market_data import aligned_returns
+from quant import historical_tail, validated_panel
 
 VERSION = "live-usd-1"
 
@@ -22,8 +23,10 @@ METHOD = {
     "version": VERSION,
     "recent_index": "Up to 21 common periods rebased to 100",
     "replay": "90 calendar days, first close on or before start, maximum 5-day offset, overlapping windows, at least 30 endpoints",
-    "diagnostics_version": "PCA-risk-1/fear-1",
-    "diagnostics": "v2 zero annual hurdle, 95% historical loss, rolling 60 common returns",
+    "diagnostics_version": "PCA-risk-1/fear-1/tail-mass-v2",
+    "diagnostics": "v3 zero annual hurdle, 95% historical signed loss exact tail mass, rolling 60 common returns",
+    "annualization": "365 for crypto-only panels; 252 for equity or mixed common-close panels; intervals can span weekends/holidays and close times differ. Descriptive approximation, not a calendar-day forecast.",
+    "risk_scope": "fixed current weights of priced instruments, excludes unverified cash; adjusted equity closes and crypto price returns",
     "index": "Daily fixed weights on intersecting dates; no flows or execution costs",
     "risk": "Ledoit-Wolf volatility, Euler contributions; sample Pearson and PCA",
     "stress": "21-session RMS downside percentile versus up to 252 previous windows, minimum 60",
@@ -126,6 +129,31 @@ async def fetch_history(source, symbol, start, end):
     return rows
 
 
+def history_series(record, source, symbol, today):
+    """Validate cached/provider identity and timestamps; only completed dates."""
+    if record.get("source") != source or record.get("symbol") != symbol:
+        raise ValueError("History identity mismatch")
+    retrieval = record.get("retrieved")
+    if not isinstance(retrieval,str):
+        raise ValueError("Missing retrieval date")
+    acquired = datetime.fromisoformat(retrieval)
+    if len(retrieval)==10:
+        if acquired.date()>datetime.now(UTC).date():
+            raise ValueError("Future retrieval date")
+    elif acquired.tzinfo is None or acquired>datetime.now(UTC):
+        raise ValueError("Invalid retrieval timestamp")
+    bars=record["bars"]
+    result={}
+    for d,bar in bars.items():
+        parsed=date.fromisoformat(d)
+        if parsed.isoformat()!=d or parsed>=today:
+            raise ValueError("Uncompleted or invalid history date")
+        result[d]=number(bar["price"])
+    if not result:
+        raise ValueError("Empty history")
+    return result
+
+
 async def history(source, symbol, today, span=365):
     uid = f"{VERSION}:{source}:{symbol}"
     if span != 365:
@@ -133,9 +161,17 @@ async def history(source, symbol, today, span=365):
     prior = store.get_record("live_bars", uid)
     end = (today - timedelta(days=1)).isoformat()
     start = (today - timedelta(days=span)).isoformat()
+    if prior:
+        try:
+            # Cache can be reused on weekend/holiday within the same checked
+            # day. No masking an overdue observation or wrong instrument.
+            history_series(prior,source,symbol,today)
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+            prior=None
     old = prior["bars"] if prior else {}
-    if prior and prior["checked"] == str(today) and max(old) == end:
-        return prior, False
+    if prior and prior["checked"] == str(today):
+        age=(today-date.fromisoformat(max(old))).days
+        return prior, age > (2 if source=="CoinGecko" else 5)
     try:
         # Use a 14-day overlap to detect restatements around splits/dividends.
         since = (
@@ -298,7 +334,9 @@ def portfolio_key(portfolios):
 
 
 def summarize(r, ids, registry, weights, days, annual):
-    w = np.array([weights.get(i, 0.0) for i in ids])
+    if not set(weights) <= set(ids) or len(ids) != len(set(ids)) or len(days) != len(r):
+        raise ValueError("Invalid aligned portfolio")
+    w, r = validated_panel([weights.get(i, 0.0) for i in ids], r)
     p = r @ w
     cov = LedoitWolf().fit(r).covariance_ * annual
     volatility = float(np.sqrt(max(0.0, w @ cov @ w)))
@@ -346,6 +384,13 @@ def summarize(r, ids, registry, weights, days, annual):
         "beta_vs_spy": beta,
         "volatility": volatility,
         "capital_hhi": float(w @ w),
+        "largest_position": float(w.max()),
+        "top3_concentration": float(np.sort(w)[-3:].sum()),
+        "top5_concentration": float(np.sort(w)[-5:].sum()),
+        "standalone_volatility": np.sqrt(np.maximum(np.diag(cov),0)).tolist(),
+        "diversification_ratio": float(w @ np.sqrt(np.maximum(np.diag(cov),0)) / volatility) if volatility > 1e-12 else None,
+        "percentage_risk_contribution": (contributions / volatility).tolist() if contributions is not None else None,
+        "risk_hhi_basis": "absolute_signed_euler_contributions",
         "effective_holdings": float(1 / (w @ w)),
         "effective_bets": float(sum(groups) ** 2 / np.dot(groups, groups))
         if sum(groups) > 1e-18
@@ -360,7 +405,7 @@ def summarize(r, ids, registry, weights, days, annual):
         else None,
         "exposures": exposures,
         "drawdown": min(series["drawdown"]),
-        "es": float(-np.mean(np.sort(p)[: math.ceil(0.05 * len(p))])),
+        "es": historical_tail(p)["es"],
         "downside": float(np.sqrt(annual * np.mean(np.minimum(p, 0) ** 2))),
         "worst": float(p.min()),
         "worst_date": days[int(p.argmin())],
@@ -391,6 +436,11 @@ def summarize(r, ids, registry, weights, days, annual):
 
 def compute(series, weights, after, registry, today):
     panel = aligned_returns(series, str(today - timedelta(days=1)))
+    return compute_panel(panel, weights, after, registry)
+
+
+def compute_panel(panel, weights, after, registry):
+    """Reuse the exact aligned panel for risk and optimization; never re-fetch."""
     ids, days = panel["assets"], panel["dates"]
     if len(days) < 60 or panel["quality"]["largest_gap"] > 10:
         raise ValueError()
@@ -403,7 +453,8 @@ def compute(series, weights, after, registry, today):
         observations=len(days),
         annualization=annual,
         quality=panel["quality"],
-        start=min(set.intersection(*(set(s) for s in series.values()))),
+        start=panel["start"],
+        annualization_basis="crypto_calendar_365" if annual == 365 else "common_equity_observations_252",
     )
     report["sentiment_groups"] = signals.breadth(r, ids, registry, days, emotion)
     report["individual"] = {
@@ -492,8 +543,11 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
     series = {}
     sources = {}
     stale = False
-    for uid, (record, fallback) in zip(ids, answers):
-        series[uid] = {d: v["price"] for d, v in record["bars"].items()}
+    for uid, pair, (record, fallback) in zip(ids, pairs, answers):
+        try:
+            series[uid] = history_series(record,*pair,today)
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+            return dict(result,status="insufficient_evidence",missing=[uid],reason="history_provenance_invalid")
         last = max(series[uid])
         age = (today - date.fromisoformat(last)).days
         is_old = fallback or age > (2 if record["source"] == "CoinGecko" else 5)
@@ -521,6 +575,8 @@ async def analyze(weights: dict[str, float], registry: dict, after=None):
             "source": record["source"],
             "symbol": record["symbol"],
             "retrieved": record["retrieved"],
+            "return_basis": "adjusted_close" if record["source"]=="EODHD" else "crypto_usd_price",
+            "data_hash":hashlib.sha256(json.dumps(series[uid],sort_keys=True,allow_nan=False).encode()).hexdigest(),
             "last": last,
             "stale": is_old,
         }

@@ -352,6 +352,9 @@ def value(rows: list[dict], quotes: dict[str, dict]) -> dict:
         "missing": missing,
         "stale": stale,
         "cash_usd": float(state.cash),
+        "invested_usd": None if missing else float(invested),
+        "weight_basis": "invested_instruments_only",
+        "account_weights": {} if missing or not total else {**{k: float(v / total) for k,v in values.items()}, "CASH": float(state.cash / total)},
         "total_usd": None if missing else float(total),
         "cost_usd": float(sum(state.costs.values())),
         "realized_usd": float(state.realized),
@@ -362,7 +365,7 @@ def value(rows: list[dict], quotes: dict[str, dict]) -> dict:
         "fees_usd": float(state.fees),
         "net_flows_usd": float(sum(v for _, v in state.flows)),
         "weights": {}
-        if missing
+        if missing or not invested
         else {k: float(v / invested) for k, v in values.items()},
         "flows": [
             {"at": d.isoformat(), "amount_usd": float(v)} for d, v in state.flows

@@ -1,7 +1,7 @@
 """UTC end-of-day book. Missing prices never inherit a previous mark."""
 
 from datetime import datetime, UTC, timedelta
-from decimal import Decimal, localcontext
+from decimal import Decimal, InvalidOperation, localcontext
 import re
 import live_book as ledger
 import live_features as features
@@ -37,10 +37,14 @@ def reconstruct(rows, series, today):
                 if not units:
                     continue
                 price = series.get(key, {}).get(str(day))
-                if price is None:
+                try:
+                    mark = Decimal(str(price))
+                    if not mark.is_finite() or not 0 < mark <= Decimal("1e18"):
+                        raise ValueError("Invalid mark")
+                except (InvalidOperation, ValueError, TypeError):
                     missing += 1
                     break
-                value += units * Decimal(str(price))
+                value += units * mark
             else:
                 twr = (
                     state.multiplier * value / state.base - 1

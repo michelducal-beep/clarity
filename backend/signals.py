@@ -2,6 +2,7 @@
 
 import math
 import numpy as np
+from quant import historical_tail
 
 
 def change(series, n):
@@ -46,8 +47,7 @@ def regime(p, days):
 def diagnostic(r, w, ids, days, p, annual, cov, exposures):
     daily = float(p.std(ddof=1))
     downside = float(np.mean(np.minimum(p, 0) ** 2) ** 0.5)
-    k = math.ceil(len(p) * 0.05)
-    ordered = np.sort(p)
+    tail = historical_tail(p)
     concentration = {}
     for dimension, mix in exposures.items():
         known = {label: v for label, v in mix.items() if label != "unknown" and v > 0}
@@ -76,8 +76,10 @@ def diagnostic(r, w, ids, days, p, annual, cov, exposures):
         )
     return dict(
         covariance=cov.tolist(),
-        var_95=float(-ordered[k - 1]),
-        tail_count=k,
+        var_95=tail["var"],
+        tail_count=tail["tail_count"],
+        tail_mass=tail["tail_mass"],
+        loss_method=tail,
         sharpe_zero=float(p.mean() / daily * math.sqrt(annual))
         if daily > 1e-12
         else None,

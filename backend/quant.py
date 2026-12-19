@@ -3,21 +3,57 @@ from scipy.stats import rankdata
 from sklearn.covariance import LedoitWolf
 
 
-def analyze(weights, returns):
+def validated_panel(weights, returns):
+    """Common long-only simple-return validation; no synthetic missing values."""
     w = np.asarray(weights, dtype=float)
     r = np.asarray(returns, dtype=float)
     if (
         w.ndim != 1
+        or not len(w)
         or r.ndim != 2
         or r.shape[1] != len(w)
         or len(r) < 30
         or not np.isfinite(r).all()
+        or (r <= -1).any()
         or not np.isfinite(w).all()
         or (w < 0).any()
         or not np.isclose(w.sum(), 1, atol=1e-8, rtol=0)
     ):
         raise ValueError("Invalid aligned returns or weights")
-    cov = LedoitWolf().fit(r).covariance_ * 252
+    return w, r
+
+
+def historical_tail(returns, confidence=.95):
+    """Empirical signed loss VaR (nearest rank) and exact tail-mass ES.
+
+    Scores are descriptive fractions per observation, not guarantees. A
+    gain-only sample can have negative signed-loss VaR/ES.
+    """
+    p = np.asarray(returns, dtype=float)
+    if p.ndim != 1 or not len(p) or not np.isfinite(p).all() or (p <= -1).any() or not 0 < confidence < 1:
+        raise ValueError("Invalid loss sample")
+    loss = np.sort(-p)[::-1]
+    mass = len(loss) * (1 - confidence)
+    # Avoid a fictitious extra observation at a mathematically integer mass.
+    nearest = round(mass)
+    if nearest >= 1 and abs(mass-nearest) <= 1e-10:
+        mass = float(nearest)
+    whole = int(mass)
+    remainder = mass - whole
+    count = int(np.ceil(mass))
+    es = (loss[:whole].sum() + (remainder * loss[whole] if remainder else 0)) / mass
+    return dict(var=float(loss[count-1]), es=float(es), tail_count=count, tail_mass=float(mass),
+                confidence=confidence, observations=len(loss), unit="fraction", horizon="one_observation",
+                method="historical_exact_tail_mass_v2")
+
+
+def analyze(weights, returns, *, annualization=252):
+    w, r = validated_panel(weights, returns)
+    if type(annualization) is not int or annualization not in (252, 365):
+        raise ValueError("Explicit observation calendar required")
+    cov = LedoitWolf().fit(r).covariance_ * annualization
+    if not np.isfinite(cov).all():
+        raise ValueError("Nonfinite covariance")
     vol = float(np.sqrt(max(w @ cov @ w, 0)))
     sd = np.sqrt(np.diag(cov))
 
@@ -35,7 +71,7 @@ def analyze(weights, returns):
         ]
 
     return dict(
-        downside=float(np.sqrt(252 * np.mean(np.minimum(r @ w, 0) ** 2))),
+        downside=float(np.sqrt(annualization * np.mean(np.minimum(r @ w, 0) ** 2))),
         volatility=vol,
         risk_contribution=(w * (cov @ w) / vol).tolist() if vol else None,
         diversification_ratio=float(w @ sd / vol) if vol else None,
@@ -44,7 +80,8 @@ def analyze(weights, returns):
         spearman=corr(rankdata(r, axis=0)),
         rolling={str(n): corr(r[-n:]) for n in (30, 90, 252) if len(r) >= n},
         observations=len(r),
-        method="Ledoit-Wolf; annualization 252",
+        method=f"Ledoit-Wolf; annualization {annualization}",
+        annualization=annualization,
     )
 
 
@@ -116,22 +153,22 @@ def covariance_models(r):
     }
 
 
-def diagnostics(weights, returns, benchmark=None):
+def diagnostics(weights, returns, benchmark=None, *, annualization=252):
     """Compare covariance estimates without fitting on the terminal window."""
     from scipy.cluster.hierarchy import linkage
     from scipy.spatial.distance import squareform
 
     r = np.asarray(returns, float)
     w = np.asarray(weights, float)
-    baseline = analyze(w, r)
+    baseline = analyze(w, r, annualization=annualization)
     p = r @ w
     b = np.asarray(benchmark, float) if benchmark is not None else r[:, 0]
-    if b.shape != p.shape or not np.isfinite(b).all():
+    if b.shape != p.shape or not np.isfinite(b).all() or (b <= -1).any():
         raise ValueError("Invalid benchmark")
     split = int(0.8 * len(p))
-    realized = float(p[split:].std(ddof=1) * np.sqrt(252))
+    realized = float(p[split:].std(ddof=1) * np.sqrt(annualization))
     estimates = {
-        k: float(np.sqrt(max(w @ c @ w, 0) * 252))
+        k: float(np.sqrt(max(w @ c @ w, 0) * annualization))
         for k, c in covariance_models(r[:split]).items()
     }
     cov = covariance_models(r)
@@ -152,10 +189,7 @@ def diagnostics(weights, returns, benchmark=None):
     )
     growth = np.r_[0, np.cumsum(np.log1p(p))]
     dd = np.expm1(growth - np.maximum.accumulate(growth))
-    loss = np.sort(-p)[::-1]
-    mass = len(p) * 0.05
-    k = int(mass)
-    es = (loss[:k].sum() + (mass - k) * loss[k]) / mass
+    loss = historical_tail(p)
     tail = r[b < 0]
     corr = np.array(baseline["pearson"], float)
     tree = None
@@ -169,12 +203,15 @@ def diagnostics(weights, returns, benchmark=None):
         effective=effective,
         variance_shares=(eig[::-1] / eig.sum()).tolist() if eig.sum() > 1e-18 else None,
         clusters=tree,
-        downside_corr=analyze(w, tail)["pearson"] if len(tail) >= 30 else None,
+        downside_corr=analyze(w, tail, annualization=annualization)["pearson"] if len(tail) >= 30 else None,
         tail_days=len(tail),
         beta=float(np.cov(p, b)[0, 1] / b.var(ddof=1)) if b.std() > 1e-12 else None,
         drawdown=float(dd.min()),
-        var=float(loss[int(np.ceil(mass)) - 1]),
-        es=float(es),
+        var=loss["var"],
+        es=loss["es"],
+        loss_method=loss,
+        benchmark_basis="supplied_reference" if benchmark is not None else "first_asset_proxy_not_market_benchmark",
+        annualization=annualization,
         realized=realized,
         estimates=estimates,
         train=split,

@@ -96,6 +96,9 @@ def context(book, items):
             at=book["as_of"],
             status=book["status"],
             total_usd=book["total_usd"] if fresh else None,
+            cash_usd=book.get("cash_usd") if fresh else None,
+            invested_usd=book.get("invested_usd") if fresh else None,
+            weight_basis="invested_instruments_only",
             positions=len(book["holdings"]),
         )
     }
