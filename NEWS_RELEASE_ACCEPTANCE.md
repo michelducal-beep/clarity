@@ -76,3 +76,38 @@ Regresja przeglądarkowa: Chromium/WebKit 16/16 online/offline (4 szerokości ×
 Łączne przełączniki PublicSources+Model oznaczają tylko rzeczywiste pobrane zdarzenia, bez dopełniania fikcyjnymi. W próbie 35 dostępnych klastrów, 0 rzeczywistych generacji, FRED DFF access_denied; peak RSS procesu Python 156069888 B, GPU brak. Próg 50 rzeczywiście zakończonych analiz pozostaje niezrealizowany; raport oddziela próby od realnie wygenerowanych tokenów. Status insufficient_cases przy nieosiągnięciu 50.
 
 Ostateczna lokalna regresja: Python 421/421, Node 25/25, TS/build/Ruff PASS, browser 16/16, chat browser 8/8, chat replay 126/126. Kryteria i status nie zmieniły się po dodaniu 5 regresji. Tabela grup procentowych w FUNCTIONALITY_MATRIX.md. Poprzedni CI 50435629124 success, pierwszy CI V2 50482127448 rozpoczęty.
+
+## V3.0 — 19.12.2026, §63 (odrębny mianownik)
+
+Stan: **NOT_RELEASE_READY**. Baza zdalna 6e61c277, CI 50482482887 success; pierwszy commit V3 74696ea. Nie zmieniono main ani UI. Zamrożony korpus 300 oficjalnych nagłówków Fed 2021–2025 (674 pobrane, 60 z każdego rocznika); 59/60 komunikatów holdout ma deklarowaną minutę publikacji EST/EDT i powiązany URL. To retrospektywne materiały źródłowe, nie niezależne etykiety, ceny lub stan wiedzy historycznej. Izolowany replay 59 artykułów → 59 klastrów → 59 pending; Qwen 0/50, brak konfiguracji i GPU. W osobnej próbie live: Fed niedostępny, ECB 15 (6 w 168 h), FRED DFF access_denied, SEC/Marketaux niekonfigurowane. Poprzednia próba Fed 20 + ECB 15 pozostaje historycznym wynikiem, nie bieżącą dostępnością. Raport źródłowy: NEWS_V3_ACCEPTANCE_EVIDENCE.json.
+
+| §63 | Kryterium | Status | Dowód / ograniczenie |
+|---:|---|---|---|
+| 1 | Okno 168 h | VERIFIED | regresja granic UTC |
+| 2 | Jawne pokrycie źródeł | PARTIAL | realne snapshoty, archiwum Fed; niepełna ciągłość i coverage |
+| 3 | Dedup F1 >= .95 | BROKEN | wcześniejszy challenge .667 → .933 po dostrojeniu; nowy kontrolowany 24/24, nie niezależny |
+| 4 | Encje F1 >= .95 | PARTIAL | poprzednie 8 przypadków F1 1.0; brak niezależnych etykiet rzeczywistych |
+| 5 | Macro-F1 >= .90 | PARTIAL | 150 kontrolowanych 1.0, brak niezależnej klasyfikacji |
+| 6 | Recall >= .95 | PARTIAL | 20 kontrolowanych 1.0, brak reprezentatywnego corpus etykiet |
+| 7 | >=50 realnych analiz Qwen3 | BLOCKED_EXTERNAL | 59 dostępnych materiałów, 0 generacji |
+| 8 | Kompletność >=95% | BLOCKED_EXTERNAL | mianownik 0 |
+| 9 | Jakość >=90/100 | BLOCKED_EXTERNAL | brak generacji, review eksperckiego i user test |
+| 10 | 0 krytycznych błędów faktograficznych | BLOCKED_EXTERNAL | kontrolowany walidator, brak realnego zbioru ocenionego |
+| 11 | 0 krytycznych matematycznych | VERIFIED | kontrolowane wzory i niezależne testy referencyjne; nie kalibracja |
+| 12 | Fallback <3% | BLOCKED_EXTERNAL | mianownik 0 |
+| 13 | Ucięcie <2% | BLOCKED_EXTERNAL | mianownik 0 |
+| 14 | 100% krytycznych testów matematycznych | VERIFIED | kontrolowane ścieżki, ekspozycja, test chronologiczny |
+| 15 | Scenariusze empiryczne poza próbą | BLOCKED_EXTERNAL | mechanizm walk-forward, brak odpowiednich rzeczywistych zweryfikowanych zwrotów |
+| 16 | 0 nieautoryzowanych zmian UI | VERIFIED | wyłącznie backend, skrypt odbioru, dokumentacja |
+| 17 | 0 otwartych P0/P1 | BROKEN | brak dedup progu, modelu, źródeł i kalibracji |
+
+**V3: 4/17 VERIFIED (23,5%), 4 PARTIAL, 2 BROKEN, 7 BLOCKED_EXTERNAL.** V2: 4/15 (26,7%) bez zmiany definicji. Wyniki nie są porównywalnymi procentami ukończenia kodu; progi nie obniżono. Statusy BLOCKED_EXTERNAL dotyczą dowodów na prawdziwych danych, nie całkowitego braku implementacji.
+
+Odbiór właściciela, istniejący skrypt (bez płatnych API):
+```powershell
+git switch develop
+git pull --ff-only origin develop
+.\news_acceptance_v2.ps1 -HistoricalCorpus -PublicSources -Model
+```
+Sam `-HistoricalCorpus -Model` korzysta z 59 zamrożonych rzeczywistych dokumentów, bez aktualnych zapytań do publicznych źródeł. Nie zastępuje testu źródeł; w obu wariantach jakość wymaga niezależnego review. Model 0/50 jest blokadą, nie zaliczonym benchmarkiem. Wariant sam -Model pozostaje kontrolowanym replayem, nie realnym odbiorem.
+Regresja V3 P0 CI 50485115342 success. P1 local Python 430/430, Node 25/25, TS/build/Ruff PASS, testy News/Research 40/40; kontrolowany import 10 zatwierdzonych zwrotów kwalifikuje się do próbki, 0 OOS. Raport odbiorowy liczy zakończony transport z dodatnimi tokenami, nie samą próbę lub uciętą odpowiedź. Maks. 60 realnych zdarzeń, stop po 50 zakończonych transportach, kompletność strukturalna oddzielnie >=95% wszystkich prób kwalifikujących się przypadków. Brak realnego transportu: nieobliczalne metryki.

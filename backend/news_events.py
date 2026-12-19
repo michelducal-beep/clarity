@@ -79,6 +79,10 @@ def normalize(row, raw=None, provider=None):
     record["content_status"] = "excerpt" if record["excerpt"] else "headline_only"
     record["content_hash"] = digest({k: record[k] for k in (
         "title", "published", "url", "source", "excerpt", "tags", "language", "source_type")})
+    if provider == "Fed_historical_replay" and record["source_type"] == "official":
+        record["historical_provenance"] = {k: raw.get(k) for k in (
+            "corpus_id", "publication_precision", "release_time_evidence", "detail_retrieved_at", "scope")}
+        record["content_hash"] = digest([record["content_hash"],record["historical_provenance"]])
     return record
 
 
@@ -367,7 +371,7 @@ def ingest(articles):
                     related.append(k)
             event["possible_conflicting_events"] = sorted(related)[:10]
             event["evidence_status"] = "multiple_publishers_unverified_independence" if len(event["sources"]) > 1 else "single_publisher"
-            ev = [{k: r[k] for k in ("article_id", "title", "excerpt", "published", "first_seen", "source", "provider", "url", "content_status", "content_hash", "source_status")} | {"matching":r.get("matching")} for r in rows[:8]]
+            ev = [{k: r[k] for k in ("article_id", "title", "excerpt", "published", "first_seen", "source", "provider", "url", "content_status", "content_hash", "source_status")} | {"matching":r.get("matching")} | ({"historical_provenance":r["historical_provenance"]} if "historical_provenance" in r else {}) for r in rows[:8]]
             event["article_evidence"] = ev
             event["categories"] = sorted({c for r in rows for c in impact.categories(r["title"] + " " + r["excerpt"])})
             if len(event["categories"]) > 1 and "other" in event["categories"]:

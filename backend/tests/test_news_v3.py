@@ -17,7 +17,7 @@ def test_frozen_corpus_and_details_integrity():
     assert len([v for v in r["records"] if v["split"]=="holdout"])==60
     assert all(v["publication_precision"]=="date" and "published_at" not in v for v in r["records"])
     d=news_archive.frozen_details()
-    assert d["accepted"]==29 and all(v["publication_precision"]=="minute_declared_release" for v in d["records"])
+    assert d["accepted"]==59 and d["requested"]==60 and all(v["publication_precision"]=="minute_declared_release" for v in d["records"])
 
 def test_detail_never_fabricates_timestamp():
     row={"publication_date":"2025-02-19","url":"https://www.federalreserve.gov/newsevents/pressreleases/monetary20250219a.htm","id":"id"}
@@ -64,3 +64,43 @@ def test_priority_and_aging(clock):
     job,event=ne.claim_job()
     assert event["id"]==a
     assert ne.queue_report()["active"]==2
+
+
+def test_walk_forward_no_future_labels_and_overlap():
+    import news_calibration as nc
+    from datetime import datetime, timedelta, timezone
+    start=datetime(2020,1,1,tzinfo=timezone.utc)
+    rows=[]
+    for i in range(65):
+        entry=start+timedelta(days=i*3)
+        rows.append(dict(event_id=str(i),entry=entry,outcome=entry+timedelta(days=1),
+                         known_at=entry+timedelta(days=2),
+                         benchmark=0., **{"return": (.01,.02,.03,.04,.05)[i%5]}))
+    cutoff=start+timedelta(days=220)
+    result=nc.calibrate_joint(rows,cutoff)
+    assert result["sample"]==65 and result["evaluated"]==25
+    assert result["pinball_loss"]<result["zero_pinball_loss"]
+    assert result["pinball_loss"]<result["benchmark_pinball_loss"]
+    late=[dict(r,known_at=cutoff) for r in rows]
+    assert nc.calibrate_joint(late,cutoff)["evaluated"]==0
+    duplicate=dict(rows[3],event_id="dup")
+    assert nc.calibrate_joint([*rows,duplicate],cutoff)["sample"]==65
+    assert nc.calibrate_joint(rows,start+timedelta(days=20))["status"]=="insufficient_evidence"
+
+
+def test_research_requires_approved_provenance(clock):
+    import store, news_calibration as nc, research_lab as lab
+    from datetime import datetime, timezone
+    event=dict(id="current",category="rates",title="Fed raises interest rates")
+    r=nc.reviewed_joint(event,{"NVDA":1.0},5,datetime.now(timezone.utc))
+    assert r["sample"]==0 and all(p["evaluated"]==0 for p in r["phases"].values())
+    store.archive(lab.ARCHIVE,{"unreviewed": {"asset":"NVDA","verified":True}})
+    assert nc.reviewed_joint(event,{"NVDA":1.0},5,datetime.now(timezone.utc))["sample"]==0
+
+def test_replay_preserves_publication_evidence(clock):
+    row=news_archive.frozen_details()["records"][0]
+    uid,=lc.archive_articles([row],True,provider="Fed_historical_replay")
+    event=store.get_record(ne.EVENTS,uid)
+    assert event["article_evidence"][0]["historical_provenance"]["release_time_evidence"]==row["release_time_evidence"]
+    assert event["article_evidence"][0]["historical_provenance"]["scope"]=="retrospective_source_replay"
+    assert event["acquired"]>event["published"]

@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field, StrictBool
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 import live_book as ledger
 import live_context
@@ -63,11 +63,17 @@ class BrowserNews(BrowserPositions):
 class BrowserEventScenario(BrowserPositions):
     event_id: str = Field(min_length=1,max_length=120)
     revision: str = Field(min_length=1,max_length=120)
-    shocks: dict[str, Annotated[float,Field(gt=-1,le=1,allow_inf_nan=False)]] = Field(min_length=1,max_length=50)
-    assumption_note: str = Field(min_length=15,max_length=500)
+    shocks: dict[str, Annotated[float,Field(gt=-1,le=1,allow_inf_nan=False)]] | None = Field(default=None,min_length=1,max_length=50)
+    assumption_note: str | None = Field(default=None,min_length=15,max_length=500)
     horizon: Literal[1,5,20] = 5
     paths: int = Field(default=5000,ge=1000,le=10000)
     seed: int = Field(default=42,ge=0,le=2**32-1)
+
+    @model_validator(mode="after")
+    def paired_assumption(self):
+        if (self.shocks is None) != (self.assumption_note is None):
+            raise ValueError("Provide both a manual shock and its assumption, or neither")
+        return self
 
 
 class BrowserSimulation(BrowserPositions):
@@ -706,7 +712,7 @@ def cached_event_panel(weights,registry):
 
 @router.post("/dashboard-news-scenario")
 async def browser_news_scenario(req: BrowserEventScenario):
-    """Explicit hypothesis only. No private scenario is persisted or sent to AI."""
+    """Research-only automatic assessment or explicit hypothesis. No private scenario is persisted or sent to AI."""
     available,v=await browser_snapshot(req.visible_positions)
     weights=v["weights"]
     base=dict(basis="browser_weights",snapshot_id=v["snapshot_id"],event_id=req.event_id)
@@ -715,24 +721,30 @@ async def browser_news_scenario(req: BrowserEventScenario):
         raise HTTPException(404,"Unknown event")
     if req.revision!=row.get("revision"):
         raise HTTPException(409,"Event revision changed")
-    if not weights or not v["total_usd"]:
-        return dict(base,status="insufficient_evidence",reason="incomplete_valuation",missing=v["missing"])
+    if not weights or not v["total_usd"] or v["missing"]:
+        return dict(base,status="insufficient_evidence",scenario_level="C",reason="incomplete_valuation",missing=v["missing"])
+    if req.shocks is None:
+        import news_calibration
+        research=await asyncio.to_thread(news_calibration.reviewed_joint,row,weights,req.horizon,datetime.fromisoformat(row["published"]))
+        return dict(base,revision=req.revision,status="insufficient_evidence",scenario_level="C",
+                    reason="empirical_scenario_not_validated",research=research,
+                    explanation="Brak potwierdzonej kalibracji dla bieżącej ceny. Nie szacujemy wpływu liczbowo.")
     registry=market_scope_registry(available,req.visible_positions)
     exposure=await asyncio.to_thread(live_context._exposure,row,weights,registry,live_context._index(registry),store.records("edges"))
     if not set(req.shocks)<=set(exposure["symbols"]) & set(weights):
         raise HTTPException(422,"Shock requires a linked held asset")
     panel=await asyncio.to_thread(cached_event_panel,weights,registry)
     if panel["status"]!="success":
-        return dict(base,**panel)
+        return dict(base,scenario_level="C",**panel)
     ids=panel["assets"]
     try:
         result=await asyncio.to_thread(quant_lab.event_project,[weights[k] for k in ids],panel["returns"],v["total_usd"],
             [req.shocks.get(k,0) for k in ids],horizon=req.horizon,paths=req.paths,seed=req.seed)
     except (ValueError,ArithmeticError):
-        return dict(base,status="insufficient_evidence",reason="simulation_invalid")
+        return dict(base,status="insufficient_evidence",scenario_level="C",reason="simulation_invalid")
     result["contributions"]={name:dict(zip(ids,values)) for name,values in result["contributions"].items()}
     # Receipt returned to authorized client only; no portfolio stored in archive.
-    result.update(base,revision=row.get("revision"),assumptions_origin="explicit_user_hypothesis",
+    result.update(base,revision=row.get("revision"),scenario_level="B",assumptions_origin="explicit_user_hypothesis",
                   assumption_note=req.assumption_note,shocks=req.shocks,assets=ids,sources=panel["sources"],
                   observations=len(panel["dates"]),as_of=panel["dates"][-1],history_quality=panel["quality"])
     result["receipt"]=hashlib.sha256(json.dumps(dict(event_id=req.event_id,revision=req.revision,

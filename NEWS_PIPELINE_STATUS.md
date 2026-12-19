@@ -29,3 +29,8 @@ Fourth iteration: decision receipts and conservative ambiguity handling are pers
 
 ## V2 2026-12-19
 Rzeczywista próba Fed 20/ECB 15, 9 w 168 h; completeness unknown (RSS). Marketaux paginacja i resume kontrolowane, rzeczywisty klucz niedostępny; SEC zakres emitentów ograniczony i bez konfiguracji, FRED brak danych. Każde zdarzenie ma rewizję/kolejkę, osobne retry transportu i błędów walidacji. Statusy okna: NEWS_SEVEN_DAY_COVERAGE.md. 0/50 model; dedup final F1 .667 niższy niż .95. 416/416 backend.
+
+## V3
+P0: economic-content-6, blokady sprzecznych faz i znaków, oficjalne oddzielne URL; ostatni kontrolowany challenge .933 (<.95), brak niezależnych etykiet. Prompt v4 z zależnościami claim_id/depends_on; niepoprawne i cykliczne zależności są odrzucane, niezależne twierdzenia pozostają; diagnostyka per job (hash kontekstu, wiek, czas, powody walidacji), context packing stopniowo redukuje karty zamiast wyrzucać źródła. Priorytet ordinalny, aging co 6 h; queue_report podaje stany, wiek, dobowe wejścia/ukończenia. Nie zmierzono rzeczywistej przepustowości Qwen.
+P0/P2: Fed 300 rzeczywistych nagłówków z 2021–25, 59 dokładnych komunikatów w izolowanym replay. Bieżące pokrycie w próbie V3: ECB 15 (6 w 168h), Fed provider_unavailable, FRED access_denied, SEC/Marketaux not_configured. Bez nowych kluczy, bez obejścia ograniczeń i bez płatnych wywołań. 59 pending, 0 wykonanych w próbie archiwalnej; brak właścicielskiego modelu.
+P1: automatyczne sprawdzenie scenariusza z publicznego Research Lab, tylko jawnie zatwierdzone zwroty, wspólne daty, waluta i horyzont. Poziom C przy braku kalibracji; B przy jawnym założeniu. A nieaktywne do udokumentowanej empirycznej walidacji i ceny w zgodnej fazie.

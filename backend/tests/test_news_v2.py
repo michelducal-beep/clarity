@@ -142,6 +142,13 @@ def test_event_scenario_endpoint_cache_and_scope(clock,monkeypatch):
     store.archive("live_bars",{f"{lf.VERSION}:EODHD:NVDA.US":dict(source="EODHD",symbol="NVDA.US",retrieved=datetime.now(timezone.utc).isoformat(),bars=series)})
     result=asyncio.run(live.browser_news_scenario(req))
     assert result["status"]=="hypothetical_conditional" and result["sources"]["NVDA"]["data_hash"]
+    assert result["scenario_level"]=="B"
+    automatic={k:v for k,v in params.items() if k not in ("shocks","assumption_note")}
+    auto=asyncio.run(live.browser_news_scenario(live.BrowserEventScenario(**automatic)))
+    assert auto["scenario_level"]=="C" and auto["research"]["sample"]==0
+    assert "conditional" not in auto
+    with pytest.raises(ValueError):
+        live.BrowserEventScenario(**dict(automatic,shocks={"NVDA":.1}))
     assert result["calibration"]=="not_event_calibrated" and result["paired_difference"]["mean"]>0
     assert len(result["receipt"])==64
     assert asyncio.run(live.browser_news_scenario(req))["receipt"]==result["receipt"]
@@ -227,3 +234,10 @@ def test_public_acceptance_does_not_pad_or_count_transport_failure(clock,monkeyp
     assert result["attempted"]==result["available"]==1
     assert result["evaluated"]==result["complete"]==0 and result["status"]=="insufficient_cases"
     assert len(store.records(ne.EVENTS))==1
+    async def clipped(*args,**kwargs):
+        ne.providers.ollama_trace.set(({"status":"error","stop":"length","generated_tokens":120},))
+        return False
+    monkeypatch.setattr(ne,"process_one",clipped)
+    result=asyncio.run(acceptance.model_examples(public_events=[event]))
+    assert result["generated_token_cases"]==1 and result["evaluated"]==0
+    assert result["truncated_or_invalid_cases"]==1

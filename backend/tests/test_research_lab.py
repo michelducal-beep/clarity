@@ -154,6 +154,11 @@ def test_operator_review_bridge_to_verified_findings(client):
         assert client.post("observed/review",json=payload).json()==r.json()
         assert client.post("observed/review",json=dict(payload,decision="reject")).status_code==409
     assert len(lab.load_events())==10
+    import news_calibration as calibration
+    target=dict(id="new",category="earnings",title="NVDA earnings update")
+    report=calibration.reviewed_joint(target,{"NVDA":1.0},1,datetime.now(UTC))
+    assert report["sample"]==10
+    assert all(phase["evaluated"]==0 for phase in report["phases"].values())
     hit=findings.retrieve(datetime.now(UTC),["NVDA"],"earnings")
     assert len(hit)==1 and hit[0]["sample"]==10
     assert all(r["validation_status"]=="observed_unverified" for r in observed.event_outcomes(candidates[0]["event"]))

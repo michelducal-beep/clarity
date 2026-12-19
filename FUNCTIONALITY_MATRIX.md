@@ -20,7 +20,7 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap aktualnych wobec równych wag na historii dostawców, 500 ścieżek, P10/P50/P90. Odczyt historycznego stresu dostawców w UI. Mapa stresu i zaawansowane scenariusze nadal modelowe. Walidacja niezależna otwarta. |
 | Makro i benchmarki | P1 | 1/1/1/½/0 | 70% | 70% | test_live_features, porównanie SPY, regimes. Brak odbioru świeżych źródeł. |
 | Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% | 70% | SEC, profile, aliasy, test jawnego identyfikatora. Faktyczne pokrycie dostawców otwarte. |
-| Wiadomości i wpływ | P1 | 1/1/1/1/0 | 70% | 80% | Trwałe klastry i wersje, jedna kolejka lokalnej semantyki niezależna od portfela, źródła i hipotezy w UI; 150 tytułów, 75 ekspozycji, pełny proces kontrolowany i PostgreSQL; oddzielna bramka dyrektywy: 14/20 (70%) zweryfikowanych kryteriów; dedup końcowy nietknięty challenge F1 .667, realny model i źródła otwarte. |
+| Wiadomości i wpływ | P1 | 1/1/1/1/½ | 70% | 90% | V3: wcześniejszy wynik 80%; częściowy odbiór rzeczywistego archiwum Fed (300 nagłówków, 59 komunikatów); dedup dostrajany .933, realny model i pełne źródła otwarte. Kryteria V3 osobno poniżej. |
 | Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Niepokrywające się analogie, append-only obserwacje z OLS CAR i kontrolowany cykl ręcznej weryfikacji cen → Research Lab → Factory; niezależne dane otwarte. |
 | Clarity AI | P0 | 1/1/1/1/0 | 70% | 80% | 126 przypadków regresyjnych, integracja czatu i zmiany portfela. Realna jakość, VRAM, RTX 3070 otwarte. |
 | Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; kontrolowany import 10 zatwierdzonych obserwacji news do Factory; widok Integracje; zachowanie kolejności wersji i równoległych rewizji sprawdzone na SQLite i PostgreSQL. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
@@ -80,3 +80,15 @@ Follow-up: sprawdzono niespójne strony i rzeczywisty tryb public-source+model (
 | Razem | 4/15 | 26,7% |
 
 Mianowniki to wyłącznie określone bramki, nie szacowany poziom ukończenia kodu. Szczegółowy rejestr 26 etapów ma 5 VERIFIED (19,2%), 17 PARTIAL, 1 BROKEN, 3 BLOCKED_EXTERNAL. 421/421 testów backendowych (5 dodatkowych po pierwszym commicie V2) to pass rate, nie coverage kodu.
+
+## 2026-12-19 — V3: nowy mianownik §63
+| Grupa odbiorowa V3 | VERIFIED / wymagane | Procent |
+|---|---:|---:|
+| Źródła i okno | 1/2 | 50% |
+| Dedup, encje, klasyfikacja, relevance | 0/4 | 0% |
+| Qwen, kompletność, ekonomia, fakty, fallback, truncation | 0/6 | 0% |
+| Matematyka i scenariusze | 2/3 | 66,7% |
+| Brak zmian UI i otwartych P0/P1 | 1/2 | 50% |
+| Razem | 4/17 | 23,5% |
+
+Wcześniejsza rubryka modułowa K/T/I/U/R jest osobna. News 80% → 90% (1/1/1/1/½; częściowy odbiór R: 300 realnych nagłówków i 59 faktycznych komunikatów, ale producentowe źródła/model brakuje); Research Lab 70% → 70% (testowana ścieżka empiryczna, brak rzeczywistych review); Clarity AI 80% → 80% (diagnostyka i walidacja poprawione, GPU nadal 0); Diagnostyka 70% → 70% (kontrolowane metryki i rzeczywista niedostępność, niepełny odbiór sprzętowy); inne moduły bez zmiany. Ocena ½ R to przyjęta jawna interpretacja częściowego odbioru rzeczywistej usługi, nie 90% gotowości do wydania. V2 4/15 i V1 14/20 zapisane historycznie. Brak poprawnej realnej F1/oceny ekonomicznej. 

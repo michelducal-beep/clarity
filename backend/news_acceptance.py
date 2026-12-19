@@ -134,8 +134,10 @@ async def model_examples(*, public_events=None):
     if public_events is None:
         selected = [(c,t,None) for index in range(10) for c,titles in CASES.items() for t in titles[index:index+1]][:50]
     else:
-        selected=[(e["category"],e["title"],e) for e in sorted(public_events,key=lambda r:(r["published"],r["id"]))[:50]]
+        selected=[(e["category"],e["title"],e) for e in sorted(public_events,key=lambda r:(r["published"],r["id"]))[:60]]
     output = []
+    def completed_transport(row):
+        return any(t.get("status")=="complete" and (t.get("generated_tokens") or 0)>0 for t in row["transport"])
     for i,(category,title,event) in enumerate(selected):
         if event is None:
             published = (datetime.now(timezone.utc)-timedelta(days=1+3*i)).isoformat()
@@ -151,8 +153,10 @@ async def model_examples(*, public_events=None):
         result = store.get_record(ne.ANALYSES, event["revision"])
         job = store.get_record(ne.JOBS,event["revision"])
         output.append(dict(category=category,title=title,event_id=uid,revision=event["revision"],sources=[{k:a.get(k) for k in ("article_id","url","source","published","content_status")} for a in event["article_evidence"]],job=job["status"],analysis=result,elapsed_ms=elapsed_ms,transport=list(providers.ollama_trace.get()),diagnostics=job.get("diagnostics")))
+        if sum(completed_transport(r) for r in output)>=50:
+            break
     import statistics
-    latencies=sorted(r["elapsed_ms"] for r in output if any((t.get("generated_tokens") or 0)>0 for t in r["transport"]))
+    latencies=sorted(r["elapsed_ms"] for r in output if completed_transport(r))
     generated=len(latencies)
     rubric={"facts":25,"economic_mechanism":25,"tools_and_data":15,"personalization":15,"clear_language":10,"sources_and_uncertainty":10}
     for r in output:
@@ -160,10 +164,13 @@ async def model_examples(*, public_events=None):
     performance={"generated_cases":generated,"median_ms":statistics.median(latencies) if latencies else None,
                  "p95_ms":latencies[max(0,__import__("math").ceil(.95*len(latencies))-1)] if latencies else None}
 
-    complete=sum(bool(r["analysis"] and r["analysis"].get("completeness")=="structured") for r in output)
-    return dict(status="requires_independent_review" if generated>=50 and complete>=50 else "insufficient_cases",
+    complete=sum(bool(completed_transport(r) and r["analysis"] and r["analysis"].get("completeness")=="structured") for r in output)
+    completeness=complete/len(output) if output else None
+    return dict(status="requires_independent_review" if generated>=50 and completeness>=.95 else "insufficient_cases",
                 dataset_scope=dataset_scope,target_cases=50,available=len(public_events) if public_events is not None else 50,
-                attempted=len(output),evaluated=generated,complete=complete,expert_rubric=rubric,expert_score=None,performance=performance,
+                attempted=len(output),evaluated=generated,complete=complete,completeness_rate=completeness,
+                generated_token_cases=sum(any((t.get("generated_tokens") or 0)>0 for t in r["transport"]) for r in output),
+                expert_rubric=rubric,expert_score=None,performance=performance,
                 persisted=sum(r["analysis"] is not None for r in output),
                 actual_transport_cases=sum(bool(r["transport"]) for r in output),
                 truncated_or_invalid_cases=sum(any(t.get("stop") in ("length","invalid_json") or t.get("done_reason")=="length" for t in r["transport"]) for r in output),

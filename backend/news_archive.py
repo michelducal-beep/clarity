@@ -175,12 +175,12 @@ def parse_detail(raw, row):
                 detail_retrieved_at=datetime.now(timezone.utc).isoformat(),scope="retrospective_source_replay")
 
 
-async def enrich_holdout(limit=30):
+async def enrich_holdout(limit=30, *, offset=0):
     """Explicit, bounded owner-run request. No keys, no production ingestion."""
     import asyncio
-    if not 1<=limit<=60:
-        raise ValueError("Historical detail limit is 1–60")
-    rows=[r for r in frozen()["records"] if r["split"]=="holdout"][:limit]
+    if not 1<=limit<=60 or not 0<=offset<60 or offset+limit>60:
+        raise ValueError("Historical detail window must fit 60 holdout items")
+    rows=[r for r in frozen()["records"] if r["split"]=="holdout"][offset:offset+limit]
     async def one(row):
         try:
             raw=await providers.fetch(row["url"],{},raw=True)

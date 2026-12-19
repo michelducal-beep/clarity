@@ -9,3 +9,5 @@ W izolowanej bazie 35 przyjętych artykułów: Fed 20 (3 w oknie; 17 XII 17:00�
 - PostgreSQL 16: rzeczywisty test migracji z wersji 2, zachowanie starego snapshotu, oba indeksy, dokładna granica 168 h, 24 równoczesne artykuły w jednym klastrze PASS. SQLite: testy granic, korekt, niepełnej paginacji, migracji i >100 zdarzeń.
 
 Ponowna próba po dodaniu statusu FRED 19 XII 12:34 CET: Fed 20 (3 w oknie), ECB 15 (6), FRED DFF access_denied, Marketaux/SEC not_configured. Cztery negatywne testy Marketaux: przedwczesna pusta strona, powtórzenie artykułu, zmieniony total, publikacja poza zakresem. Żaden nie certyfikuje okna; cursor resetowany po niespójności. Zmienna page limit również nie certyfikuje pełnego zakresu.
+
+V3 actual separate isolated run: 168 h 2026-12-12T12:04:23Z–2026-12-19T12:04:23Z. ECB 15, 6 in window, Fed provider_unavailable, FRED DFF access_denied, SEC/Marketaux not configured. Earlier successful Fed 20 not counted in this run. Historical Fed replay (59 2025 cases) is isolated and does not count towards current seven-day source coverage.

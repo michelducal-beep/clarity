@@ -15,3 +15,6 @@ Known-link recall is measured separately from economic inference: a fixed synthe
 
 ## V2
 `impact_v2` oddziela globalną skalę ekonomiczną, skalę emitenta, sektor (jeśli treść uzasadnia), ekspozycję portfela, maks. 5 instrumentów, ryzyko, źródło i poziom pewności. Reguły ordinalne dla typu i zakresu; drobna aktualizacja vs materialny guidance vs kryzys ciągłości. Nie są mierzoną stratą, ceną, ani kalibrowanym efektem. Nieznany kierunek bez konkretnej hipotezy; relacja nie dowodzi wpływu. Wagi rozstrzygają remis, nie wyznaczają skali globalnej. Udział ETF i istniejące zweryfikowane relacje zachowane. Ranking V2 w API, frontend dotychczasowy. Patrz EVENT_CONDITIONAL_MONTE_CARLO.md i SECTOR_KNOWLEDGE_BASE.md.
+
+## V3: konserwatywne zależności i skala
+Rozdzielono oczekiwanie na zdarzenie, podjętą decyzję, protokół, propozycję i korektę; znak wielkości i odrębna metryka nie mogą zniknąć w normalizacji. Walidator semantyczny claim_id/depends_on odrzuca twierdzenia zależne od obalonej przesłanki lub cyklu oraz niepotwierdzoną encję podmiotu, zachowuje niezależne twierdzenia. Skala ekonomiczna nadal ordinalna (nie kwota i nie prognoza); priorytet kolejki to ta skala, z awansem oczekujących zadań co 6 h. Brak niezależnych danych i modelu nie pozwala skalibrować oceny.

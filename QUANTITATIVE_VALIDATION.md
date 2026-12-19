@@ -11,3 +11,6 @@ Fourth iteration: explicit controlled known-link event recall (20 examples, 12 r
 
 ## V2: event-conditional
 `event_project` stosuje parowane bloki, ten sam seed i stan cen/wag, jawny szok tylko na powiązanych held assets. Wzory, przypadki analityczne, zerowy szok, korelacja, P10/P50/P90 i różnica per path: EVENT_CONDITIONAL_MONTE_CARLO.md. Nowe testy referencyjne PASS w regresji 416/416; zachowane 75 dotychczasowe obliczenia ekspozycji. Brak niezależnej walidacji matematyki przez człowieka i kalibracji na reakcjach realnych. Nie wolno interpretować ścieżek syntetycznych jako prognozy.
+
+## V3
+Test kontrolowany chronologii: 65 niepokrywających się okien → 25 ocen expanding-window, min. 40 wcześniejszych; opóźnienie wszystkich akceptacji do końca → 0 ocen; duplikat/okno nakładające się nie zwiększa n; early cutoff daje insufficient_evidence. Pinball sprawdzany względem benchmarku i zera. Test C przy braku publicznej zatwierdzonej historii i B przy jawnych parametrach; nie dopuszcza jednego z pary shock/note bez drugiego. To test implementacji, nie niezależna prognoza. Wymagania walidacji rzeczywistej, przedziały wg reżimów/sektorów i niezależny baseline pozostają otwarte.

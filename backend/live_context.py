@@ -477,7 +477,7 @@ def _context(uid, weights, registry):
     event["impact_v2"]["risk_share"]=risk.get("affected_risk_share")
     return dict(
         presentation=econ.presentation(event,history,scenario_context,mechanics),
-        event_simulation={"status":"requires_explicit_event_parameters","endpoint":"/live/dashboard-news-scenario","horizons":[1,5,20],"calibration":"not_event_calibrated"},
+        event_simulation={"status":"research_check_or_explicit_hypothesis","automatic_level":"C","manual_level":"B","endpoint":"/live/dashboard-news-scenario","horizons":[1,5,20],"calibration":"not_event_calibrated"},
         sector_mechanisms=mechanics,
         scenario_context=scenario_context,
         sensitivity=[dict(assumed_shock=shock, contribution=math.fsum(weights.get(k, 0) * shock for k in event["symbols"]),
