@@ -20,7 +20,7 @@ Procent jest jawnie zdefiniowanym wskaźnikiem **pokrycia kryteriów technicznyc
 | Future Lab i stres | P2 | 1/1/1/½/0 | 70% | 70% | Bootstrap aktualnych wobec równych wag na historii dostawców, 500 ścieżek, P10/P50/P90. Odczyt historycznego stresu dostawców w UI. Mapa stresu i zaawansowane scenariusze nadal modelowe. Walidacja niezależna otwarta. |
 | Makro i benchmarki | P1 | 1/1/1/½/0 | 70% | 70% | test_live_features, porównanie SPY, regimes. Brak odbioru świeżych źródeł. |
 | Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% | 70% | SEC, profile, aliasy, test jawnego identyfikatora. Faktyczne pokrycie dostawców otwarte. |
-| Wiadomości i wpływ | P1 | 1/1/1/1/0 | 70% | 80% | Trwałe klastry i wersje, jedna kolejka lokalnej semantyki niezależna od portfela, źródła i hipotezy w UI; 150 tytułów, 75 ekspozycji, pełny proces kontrolowany i PostgreSQL; oddzielna bramka dyrektywy: 14/20 (70%) zweryfikowanych kryteriów; dedup nowy challenge F1 .222, realny model i źródła otwarte. |
+| Wiadomości i wpływ | P1 | 1/1/1/1/0 | 70% | 80% | Trwałe klastry i wersje, jedna kolejka lokalnej semantyki niezależna od portfela, źródła i hipotezy w UI; 150 tytułów, 75 ekspozycji, pełny proces kontrolowany i PostgreSQL; oddzielna bramka dyrektywy: 14/20 (70%) zweryfikowanych kryteriów; dedup końcowy nietknięty challenge F1 .667, realny model i źródła otwarte. |
 | Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% | 70% | Rzeczywisty silnik i test historyczny syntetyczny, analogie archiwum. Niepokrywające się analogie, append-only obserwacje z OLS CAR i kontrolowany cykl ręcznej weryfikacji cen → Research Lab → Factory; niezależne dane otwarte. |
 | Clarity AI | P0 | 1/1/1/1/0 | 70% | 80% | 126 przypadków regresyjnych, integracja czatu i zmiany portfela. Realna jakość, VRAM, RTX 3070 otwarte. |
 | Centrum wiedzy i Factory | P1 | 1/1/1/½/0 | 70% | 70% | test_factory, test_knowledge; kontrolowany import 10 zatwierdzonych obserwacji news do Factory; widok Integracje; zachowanie kolejności wersji i równoległych rewizji sprawdzone na SQLite i PostgreSQL. Produkcyjny zakres dostawców i pełny przebieg sprzętowy otwarte. |
@@ -42,13 +42,13 @@ Równe kryteria techniczne i odbiorowe, niezależne od wcześniejszej pięciopol
 | 1 | Wspólne archiwum kontrolowanych źródeł | VERIFIED |
 | 2 | Bieżące realne źródła i limity na komputerze właściciela (Fed 20 + ECB 10 lokalnie, FRED HTTP 403) | BLOCKED_EXTERNAL |
 | 3 | Identyfikator, rewizja, korekty, współbieżność SQLite/PG | VERIFIED |
-| 4 | F1 deduplikacji >=.95 na holdout | BROKEN (.222 nowy challenge; .545→1.00 na poprzednim zestawie po dostrojeniu) |
-| 5 | F1 encji >=.95 na nietkniętym holdout | VERIFIED (kontrolowany challenge F1 .952; jeden FP; niezależny real-world odbiór otwarty) |
+| 4 | F1 deduplikacji >=.95 na holdout | BROKEN (.667 ostatni nietknięty challenge; .545→1.00 i .222→1.00 poprzednie zestawy po dostrojeniu) |
+| 5 | F1 encji >=.95 na nietkniętym holdout | VERIFIED (końcowy kontrolowany challenge F1 1.00, 8 przypadków; niezależny real-world odbiór otwarty) |
 | 6 | Macro-F1 >=.90 na 150 jasnych oznaczonych tytułach | VERIFIED (1.00, kontrolowane) |
 | 7 | Wznowienie kolejki w innym procesie, backoff awarii | VERIFIED |
 | 8 | 50 rzeczywistych generacji Qwen i >=95% kompletności | BLOCKED_EXTERNAL |
 | 9 | Walidacja cytatu, liczb, schematu na poziomie twierdzeń | VERIFIED |
-| 10 | 75 referencyjnych obliczeń ekspozycji | VERIFIED |
+| 10 | 75 referencyjnych obliczeń ekspozycji + recall jawnych powiązań 12/12, 0 FP w 20 kontrolowanych tytułach | VERIFIED |
 | 11 | Referencyjny rozkład ryzyka i brak niepełnej historii | VERIFIED |
 | 12 | Referencyjny szok z jawnymi założeniami | VERIFIED |
 | 13 | Referencyjny OLS CAR, append-only oraz historyczne okna | VERIFIED |
@@ -60,4 +60,4 @@ Równe kryteria techniczne i odbiorowe, niezależne od wcześniejszej pięciopol
 | 19 | Cykl Factory z wyraźnym zatwierdzeniem operatora rzeczywistych ścieżek cen (test kontrolowany, nie ocena ekonomiczna) | VERIFIED |
 | 20 | Sprzęt właściciela RTX 3070/Ollama/Windows i odbiór realny | BLOCKED_EXTERNAL |
 
-**14/20 = 70% VERIFIED**; 1 BROKEN, 0 PARTIAL, 5 BLOCKED_EXTERNAL. 15/20 (75%) ma przynajmniej kontrolowaną próbę techniczną lub test pośredni; nie jest to procent coverage linii kodu. Kryterium 4 nie jest zaliczone, nawet jeśli oba zestawy regresyjne mają F1 1.00. Kryterium 5 jest zaliczone wyłącznie na nowym nietkniętym syntetycznym challenge (nie niezależnym zbiorze rynkowym). RELEASE_READY = NIE.
+**14/20 = 70% VERIFIED**; 1 BROKEN, 0 PARTIAL, 5 BLOCKED_EXTERNAL. 15/20 (75%) ma przynajmniej kontrolowaną próbę techniczną lub test pośredni; nie jest to procent coverage linii kodu. Kryterium 4 nie jest zaliczone, nawet jeśli trzy zestawy regresyjne mają F1 1.00. Kryterium 5 jest zaliczone wyłącznie na nowym nietkniętym syntetycznym challenge (nie niezależnym zbiorze rynkowym). RELEASE_READY = NIE.

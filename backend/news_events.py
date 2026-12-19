@@ -23,6 +23,7 @@ JOBS = "news_semantic_jobs_v1"
 ANALYSES = "news_semantic_analysis_v1"
 VERSION = "news-semantic-1"
 PROMPT_VERSION = "news-economist-2"
+MATCH_VERSION = "economic-lexical-4"
 HOURS = 48
 
 
@@ -87,6 +88,22 @@ def normalize(row, raw=None, provider=None):
 _ALIASES = (
     (r"\bfederal reserve\b", "fed"), (r"\beuropean central bank\b", "ecb"),
     (r"\bbank of england\b", "boe"), (r"\bbank of japan\b", "boj"),
+    (r"\beuropean union\b", "eu"),
+    (r"\b(?:euro area|eurozone)\b", "eurozone"),
+    (r"\b(?:policy rates?|interest rates?)\b", "interest rates"),
+    (r"\b(?:holds?|leaves?|keeps?|maintains?) interest rates (?:steady|unchanged|on hold)\b", "hold interest rates"),
+    (r"\b(?:jobless rate|unemployment rate)\b", "unemployment rate"),
+    (r"\bunemployment rate (?:increases?|rises?|climbs?)\b", "unemployment rate rise"),
+    (r"\b(?:inflation|cpi) (?:slows?|eases?|moderates?)\b", "inflation fall"),
+    (r"\b(?:inflation|cpi)\b", "inflation"),
+    (r"\b(?:posts?|reports?|reported)\b", "report"),
+    (r"\b(?:quarterly|annual) sales (?=of [\$€£])", lambda m: m[0].split()[0]+" revenue "),
+    (r"\brevenue outlook\b", "revenue guidance"),
+    (r"\b(?:weak|weakens?|weakening)\b", "weak"),
+    (r"\b(?:amid|as)\b", "amid"),
+    (r"\b(?:stricter|tighter) (?:requirements|rules)\b", "strict regulation"),
+    (r"\b(?:crypto|cryptocurrency) exchanges?\b", "crypto exchanges"),
+    (r"\b(?:prolongs?|extends?|extended)\b", "extend"),
     (r"\bbasis points?\b", "bps"), (r"\bborrowing costs?\b", "interest rates"),
     (r"\b(?:leaves?|keeps?|maintains?) (interest rates?|policy rates?) (?:steady|unchanged|on hold)\b", "hold interest rates"),
     (r"\bnonfarm\b", ""), (r"\brevised (?:lower|down|downward)\b", "revised down"),
@@ -119,8 +136,12 @@ def tokens(title):
 
 def signature(row):
     title = canonical_title(row["title"])
-    numbers = tuple(sorted(re.findall(r"\d+(?:[.,]\d+)?%?", row["title"])))
-    verbs = frozenset(re.findall(r"\b(?:raise|cut|fall|rise|beat|miss|approve|reject|deny|confirm|hold|extend|halts?|resumes?|imposes?|lifts?|worsens?|not|no|podnosi|obniża|spada|rośnie)\b", title))
+    # Keep magnitude, currency and percentage/basis-point distinctions. A
+    # conservative false negative is safer than silently merging $5m/$5bn.
+    numeric = re.compile(r"(?<!\w)(?:(usd|eur|gbp|pln|jpy|\$|€|£|¥)\s*)?(\d+(?:[.,]\d+)?)(?:\s*(%|bps?|basis points?|million|billion|trillion|mn|bn|tn|mln|mld|usd|eur|gbp|pln|jpy)\b|\s*(%))?", re.I)
+    units={"$":"usd","€":"eur","£":"gbp","¥":"jpy","mn":"million","mln":"million","bn":"billion","mld":"billion","tn":"trillion","bp":"bps","basis point":"bps","basis points":"bps"}
+    numbers = tuple((units.get(c,c), n, units.get(u or pct,u or pct)) for c,n,u,pct in numeric.findall(row["title"].casefold()))
+    verbs = frozenset(re.findall(r"\b(?:raise|cut|fall|rise|beat|miss|approve|reject|deny|confirm|hold|extend|halts?|resumes?|imposes?|lifts?|worsens?|propos(?:e|es|ed)|discuss(?:es|ed)?|implement(?:s|ed)?|not|no|podnosi|obniża|spada|rośnie)\b", title))
     aliases = {"NASDAQ":"XNAS","NYSE":"XNYS","NYSE ARCA":"ARCX"}
     entities = frozenset((t["symbol"], aliases.get(t.get("mic") or t.get("exchange") or "", t.get("mic") or t.get("exchange") or ""))
                          for t in row.get("tags", []) if t.get("symbol"))
@@ -140,7 +161,7 @@ def issuer_order(title):
 
 _ANCHORS = (
     frozenset("fed ecb boe boj fomc opec".split()),
-    frozenset("us uk eu china japan canada mexico germany france brazil india russia australia".split()),
+    frozenset("us uk eu eurozone china japan canada mexico germany france brazil india russia australia".split()),
     frozenset("january february march april may june july august september october november december".split()),
     frozenset("quarterly annual monthly weekly q1 q2 q3 q4".split()),
     frozenset("oil gold gas copper silver wheat".split()),
@@ -215,18 +236,26 @@ def ingest(articles):
                     store.archive_in(sql, ARTICLES, {aid: dict(prior, fetched_at=stamp)})
                 continue
             uid = prior["event_id"] if prior else None
+            decision = dict(version=MATCH_VERSION, mode="same_article_revision" if prior else "new_cluster")
             if uid is None:
                 ranked = sorted(((similarity(event, article), key)
                                  for key, event in candidates.items()), reverse=True)
-                if ranked and ranked[0][0] >= .72:
-                    uid = ranked[0][1]
+                top = [(score,key) for score,key in ranked if score >= .72]
+                decision["candidates"] = [{"event_id":key,"score":round(score,6)} for score,key in top[:5]]
+                # Do not silently choose an arbitrary cluster when two
+                # materially distinct events match nearly equally.
+                if top and (len(top)==1 or top[0][0]-top[1][0] >= .08):
+                    uid = top[0][1]
+                    decision.update(mode="lexical_match",matched_event=uid)
                 else:
                     uid = article["id"]
+                    if top:
+                        decision["mode"]="ambiguous_new_cluster"
                     if uid in candidates or read(sql, EVENTS, uid):
                         uid = digest(["event", aid])
             old = candidates.get(uid) or read(sql, EVENTS, uid)
             stamp = now().isoformat()
-            article = dict(article, event_id=uid, first_seen=prior["first_seen"] if prior else article["acquired"],
+            article = dict(article, event_id=uid, matching=decision, first_seen=prior["first_seen"] if prior else article["acquired"],
                            fetched_at=stamp)
             store.archive_in(sql, ARTICLES, {aid: article})
             refs = dict(old.get("article_refs", {})) if old else {}
@@ -261,7 +290,7 @@ def ingest(articles):
                     related.append(k)
             event["possible_conflicting_events"] = sorted(related)[:10]
             event["evidence_status"] = "multiple_publishers_unverified_independence" if len(event["sources"]) > 1 else "single_publisher"
-            ev = [{k: r[k] for k in ("article_id", "title", "excerpt", "published", "first_seen", "source", "provider", "url", "content_status", "content_hash", "source_status")} for r in rows[:8]]
+            ev = [{k: r[k] for k in ("article_id", "title", "excerpt", "published", "first_seen", "source", "provider", "url", "content_status", "content_hash", "source_status")} | {"matching":r.get("matching")} for r in rows[:8]]
             event["article_evidence"] = ev
             event["categories"] = sorted({c for r in rows for c in impact.categories(r["title"] + " " + r["excerpt"])})
             if len(event["categories"]) > 1 and "other" in event["categories"]:

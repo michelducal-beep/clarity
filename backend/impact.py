@@ -133,7 +133,7 @@ def named_issuer_in_title(name, text):
     if name.casefold() == "apple":
         # Agricultural/food uses are not evidence of Apple Inc. Marketaux
         # explicit instrument tags are handled separately, not by this rule.
-        if re.search(r"\b(?:orchards?|harvests?|crops?|fruit|cider|juice|growers?|pomology|produce|apples)\b",text,re.I) and not re.search(r"\b(?:AAPL|Apple Inc|iPhone|iPad|MacBook|App Store)\b",text,re.I):
+        if re.search(r"\b(?:orchards?|harvests?|crops?|fruit|cider|juice|growers?|pomology|produce|pie|sauce|apples)\b",text,re.I) and not re.search(r"\b(?:AAPL|Apple Inc|iPhone|iPad|MacBook|App Store)\b",text,re.I):
             return False
     return True
 

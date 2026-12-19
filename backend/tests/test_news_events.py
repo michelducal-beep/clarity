@@ -377,3 +377,37 @@ def test_opt_in_official_fred_json_adapter(monkeypatch,db):
     monkeypatch.setenv("FRED_API_KEY","invalid")
     with pytest.raises(providers.IntegrationUnavailable):
         run(providers.fred())
+
+
+def test_matching_receipt_and_distinct_magnitude(db):
+    a=article(db,"NVDA quarterly revenue guidance of $5 billion","one")
+    b=article(db,"NVDA quarterly revenue guidance of $5 million","two")
+    first,=lc.archive_articles([a])
+    second,=lc.archive_articles([b])
+    assert first!=second
+    c=article(db,"NVIDIA quarterly revenue guidance of $5 billion","three")
+    assert lc.archive_articles([c])=={first}
+    rows=store.get_record(ne.EVENTS,first)["article_evidence"]
+    match=next(r["matching"] for r in rows if r["source"]=="three")
+    assert match["mode"]=="lexical_match" and match["matched_event"]==first
+    assert match["candidates"][0]["score"]==1.0 and match["version"]==ne.MATCH_VERSION
+
+
+def test_ambiguous_near_tie_remains_separate(db,monkeypatch):
+    x,=lc.archive_articles([article(db,"NVDA quarterly earnings increase","one")])
+    y,=lc.archive_articles([article(db,"NVDA quarterly earnings fall","two")])
+    assert x!=y
+    # Controlled ambiguity isolates clustering policy from lexical scoring.
+    monkeypatch.setattr(ne,"similarity",lambda a,b:.84 if a["id"]==x else .80)
+    z,=lc.archive_articles([article(db,"NVDA quarterly earnings announced","three")])
+    assert z not in (x,y)
+    event=store.get_record(ne.EVENTS,z)
+    evidence=event["article_evidence"][0]["matching"]
+    assert evidence["mode"]=="ambiguous_new_cluster" and len(evidence["candidates"])==2
+
+
+def test_controlled_portfolio_relevance_recall():
+    from news_acceptance import relevance_benchmark
+    result=relevance_benchmark()
+    assert result["cases"]==20
+    assert result["recall"]>=.95 and result["fp"]==0

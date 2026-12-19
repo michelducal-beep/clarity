@@ -63,6 +63,58 @@ def matching_benchmark(filename="news_entity_pairs.json"):
                             failures=[dict(title=t,expected=sorted(e),predicted=sorted(p)) for t,e,p in outcomes if e!=p]))
 
 
+def relevance_benchmark():
+    """Controlled known-link recall, not economic relevance on a real portfolio."""
+    at=datetime.now(timezone.utc)-timedelta(days=2)
+    stamp=(at-timedelta(days=1)).isoformat()
+    registry={
+        "AAPL":dict(ticker="AAPL",name="Apple",mic="XNAS",kind="equity"),
+        "NVDA":dict(ticker="NVDA",name="NVIDIA",mic="XNAS",kind="equity"),
+        "SPY":dict(ticker="SPY",name="SPDR fund",mic="ARCX",kind="etf"),
+        "BTC":dict(ticker="BTC",name="Bitcoin",kind="crypto"),
+    }
+    # Fabricated proof labels are confined to this unpersisted fixture.
+    edge=dict(source="interest rates",target="AAPL",relationship="controlled_factor",
+              verified=True,evidence="synthetic factor link",observed_at=stamp,weight=.5)
+    future=dict(edge,source="future supplier",observed_at=(at+timedelta(days=1)).isoformat())
+    unverified=dict(edge,source="unverified vendor",verified=False)
+    compositions=[dict(fund="SPY",weights={"NVDA":.1},observed_at=stamp,evidence="synthetic ETF composition")]
+    weights={"AAPL":.6,"SPY":.4}
+    cases=[
+        (True,"Apple announces quarterly earnings"),
+        (True,"AAPL issues margin guidance"),
+        (True,"Apple Inc revises cash flows"),
+        (True,"NVIDIA reports quarterly revenue"),
+        (True,"NVDA chip sales weaken"),
+        (True,"SPY ETF publishes distribution"),
+        (True,"SPDR fund updates disclosure"),
+        (True,"Interest rates increase after meeting"),
+        (True,"Interest rates decline after inflation report"),
+        (True,"NVDA and Apple report divergent results"),
+        (True,"SPY and Bitcoin move lower"),
+        (True,"NVIDIA and BTC report mixed sentiment"),
+        (False,"Bitcoin exchange announces new product"),
+        (False,"BTC market volatility rises"),
+        (False,"Apple harvest delayed by rain"),
+        (False,"Copper inventories increase"),
+        (False,"Gold futures rally"),
+        (False,"Future supplier announces contract"),
+        (False,"Unverified vendor issues new guidance"),
+        (False,"European Union publishes tax plan"),
+    ]
+    predictions=[]
+    for expected,title in cases:
+        row=lc._article(dict(title=title,source="controlled",published_at=at.isoformat()))
+        result=lc._exposure(row,weights,registry,lc._index(registry),[edge,future,unverified],compositions)
+        predictions.append((expected,title,bool(result["exposure"])))
+    tp=sum(e and p for e,_,p in predictions)
+    fp=sum(not e and p for e,_,p in predictions)
+    fn=sum(e and not p for e,_,p in predictions)
+    return dict(cases=len(cases),tp=tp,fp=fp,fn=fn,recall=tp/max(1,tp+fn),
+                failures=[dict(title=t,expected=e,predicted=p) for e,t,p in predictions if e!=p],
+                scope="synthetic explicit known links only; not independent economic relevance")
+
+
 async def model_examples():
     # Use only the configured local service, never cloud or live portfolio data.
     model = os.getenv("OLLAMA_MODEL")
@@ -100,7 +152,9 @@ if __name__ == "__main__":
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).with_name(".env"))
     report = {"deterministic": benchmark(), "matching": matching_benchmark(), "matching_holdout": dict(matching_benchmark("news_matching_holdout.json"), status="tuned_regression_not_independent"),
-              "matching_challenge": matching_benchmark("news_matching_challenge.json")}
+              "matching_challenge": dict(matching_benchmark("news_matching_challenge.json"), status="tuned_regression_not_independent"),
+              "matching_final_challenge": matching_benchmark("news_matching_final_challenge.json"),
+              "portfolio_relevance": relevance_benchmark()}
     if args.model:
         with tempfile.TemporaryDirectory() as work:
             os.environ["CLARITY_DB"] = str(Path(work)/"acceptance.sqlite3")
