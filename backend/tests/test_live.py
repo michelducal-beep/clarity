@@ -275,8 +275,8 @@ def test_stress_contract(client, monkeypatch):
         for i in range(1, 365)
     }
 
-    async def history(*args):
-        return dict(bars=bars), False
+    async def history(source,symbol,today,*args):
+        return dict(bars=bars,source=source,symbol=symbol,retrieved=m.now().isoformat()), False
 
     monkeypatch.setattr(live.live_features, "history", history)
     path = "/live/stress?asset_id=BTC"
@@ -537,3 +537,32 @@ def test_cluster_alert_concurrent_update_without_second_push(client):
     assert not live.notify("main",[dict(row,revision="r2",importance=.90,title="updated")])
     update,=store.records("live_alerts:main")
     assert update["uid"]==item["uid"] and update["revision"]=="r2" and update["read"]
+
+
+@pytest.mark.parametrize("route",["risk-validation","optimization-validation","simulation-validation"])
+def test_dashboard_quantitative_validation_receipts(client,monkeypatch,route):
+    import numpy as np
+    from datetime import UTC,datetime,timedelta
+    dates=[str(datetime.now(UTC).date()-timedelta(days=300-i)) for i in range(300)]
+    panel=dict(status="success",assets=["NVDA","AAPL"],returns=np.random.default_rng(42).normal(0,.01,(300,2)).tolist(),
+               dates=dates,sources={"NVDA":{"source":"controlled"},"AAPL":{"source":"controlled"}},panel_receipt="a"*64)
+    async def snapshot(positions):
+        assert positions=={"AAPL":1,"NVDA":1}
+        return {"AAPL":{"kind":"equity"},"NVDA":{"kind":"equity"}},dict(weights={"NVDA":.4,"AAPL":.6},snapshot_id="controlled-snapshot")
+    async def history(weights,available):
+        assert weights=={"NVDA":.4,"AAPL":.6}
+        return panel
+    monkeypatch.setattr(live,"browser_snapshot",snapshot)
+    monkeypatch.setattr(live,"historical_panel",history)
+    path="/live/dashboard-"+route
+    data={"visible_positions":{"AAPL":1,"NVDA":1}}
+    assert client.post(path,json=data,headers={"Authorization":"invalid"}).status_code==401
+    result=client.post(path,json=data)
+    assert result.status_code==200
+    report=result.json()
+    assert report["status"]=="evaluated_not_certified"
+    assert report["snapshot_id"]=="controlled-snapshot"
+    assert report["panel_receipt"]=="a"*64
+    assert report["weight_basis"]=="invested_instruments_only"
+    panel["status"]="stale"
+    assert client.post(path,json=data).json()["status"]=="stale"

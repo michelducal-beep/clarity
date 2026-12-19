@@ -20,12 +20,15 @@ _SPECS = {
     "future": ("Bootstrap scenarios", "method observations assumptions", "per scenario", "quant_lab.project", "Not a calibrated forecast", "panel", "Scenariusz portfela"),
     "stress": ("Historical stress episodes", "", "per episode", "historical_stress", "Not crisis prediction", "panel", "Stres BTC"),
     "research_validation": ("Walk-forward checks", "asset category validation", "fractions and counts", "research_lab", "Not proof of future accuracy", "panel", "Backtest NVDA"),
+    "risk_model_validation": ("Chronological VaR and covariance validation","coverage covariance_qlike status","fractions and counts","quant_validation.risk_backtest","Not certified or reconstructed holdings","panel","Walidacja ryzyka portfela"),
+    "allocation_validation": ("Chronological allocation benchmark","metrics status","fractions","quant_validation.optimization_backtest","Gross costs unknown; static universe","panel","Backtest optymalizacji portfela"),
+    "monte_carlo_validation": ("Chronological simulation benchmark","metrics status","fractions","quant_validation.simulation_backtest","Not event-calibrated","panel","Kalibracja Monte Carlo portfela"),
     "investment_simulation": ("Proposed purchase impact", "status", "USD and fractions", "live.simulate", "Do not invent funding or amount", "panel", "Symuluj zakup"),
 }
 _REQUIRED = {"quotes", "history", "fundamentals", "asset_intelligence", "relationships", "stress"}
 _OPTIONAL = {"research", "research_validation"}
 _LIST = {"news", "event_research", "research_validation"}
-_BOOK = {"portfolio_risk", "lookthrough", "optimization", "benchmark", "future", "news"}
+_BOOK = {"portfolio_risk", "lookthrough", "optimization", "benchmark", "future", "news", "risk_model_validation", "allocation_validation", "monte_carlo_validation"}
 
 
 def _entry(name, description, fields, units, source, limits, latency, example):
@@ -148,6 +151,15 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict) ->
     tools = []
     for intent in intents:
         tools.extend(_RULES.get(intent, ("", ""))[1].split())
+    if "portfolio" in intents and re.search(r"walidacj|validat|backtest|kalibracj|calibrat|poza prob",text):
+        specific=[]
+        if re.search(r"var|es\b|ryzyk|risk|kowarian|covarian",text):
+            specific.append("risk_model_validation")
+        if "optimization" in intents:
+            specific.append("allocation_validation")
+        if re.search(r"monte carlo|bootstrap|symul|simulat|scenari|scenaru",text):
+            specific.append("monte_carlo_validation")
+        tools=specific+tools
     detailed = re.search(r"kompleks|calosciow|szczegolow|detailed|comprehensive|pelna analiz", text)
     if "portfolio" in intents and (not tools or detailed):
         tools.extend("portfolio_risk benchmark lookthrough".split())

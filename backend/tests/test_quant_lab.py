@@ -95,3 +95,16 @@ def test_quality():
                 }
             }
         )
+
+
+def test_explicit_stress_api_not_calibrated():
+    body=dict(weights=[.5,.5],factors=["equity","rates"],units=["fraction","fraction"],
+              exposures=[[1,0],[0,2]],bounds=[[-.2,0],[-.06,0]],assumption_note="Controlled factor assumptions only")
+    response=client.post("/lab/stress-scenario",json=dict(body,shocks=[-.08,-.06]))
+    assert response.status_code==200
+    assert response.json()["portfolio_return"]==pytest.approx(-.1)
+    assert response.json()["status"]=="hypothetical_only"
+    reverse=client.post("/lab/reverse-stress",json=dict(body,scales=[.1,.1],target_loss=.2))
+    assert reverse.status_code==200 and reverse.json()["status"]=="infeasible"
+    assert client.post("/lab/stress-scenario",json=dict(body,shocks=[-.1,-.1])).status_code==422
+    assert client.post("/lab/stress-scenario",json=dict(body,units=["fraction"],shocks=[-.08,-.06])).status_code==422

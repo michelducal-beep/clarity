@@ -140,3 +140,34 @@ def test_coin_and_fallback(isolated, monkeypatch):
     assert stale["retrieved_at"] == response["retrieved_at"]
     changed = asyncio.run(lp.profile(dict(asset, providers={"coingecko": "another"})))
     assert not changed["metrics"] and changed["status"] == "rate_limited"
+
+
+def test_extended_sec_annual_metrics_units_and_periods():
+    doc=facts()
+    gaap=doc["facts"]["us-gaap"]
+    def add(tag,rows,unit="USD"):
+        gaap[tag]={"units":{unit:rows}}
+    def balance(y,v):
+        row=annual(y,v); row.pop("start"); return row
+    add("OperatingIncomeLoss",[annual(2022,20)])
+    add("DepreciationDepletionAndAmortization",[annual(2022,5)])
+    add("InterestExpense",[annual(2022,4)])
+    add("Assets",[balance(2021,100),balance(2022,140)])
+    add("StockholdersEquity",[balance(2021,40),balance(2022,60)])
+    add("EarningsPerShareDiluted",[annual(2022,-.4)],"USD/shares")
+    add("WeightedAverageNumberOfDilutedSharesOutstanding",[annual(2022,30)],"shares")
+    add("CommonStockDividendsPerShareDeclared",[annual(2022,.1)],"USD/shares")
+    m=lp.sec_history(doc,"0000000001",datetime(2024,1,1,tzinfo=UTC))[-1]["metrics"]
+    assert m["ebitda_proxy"]["value"]==25
+    assert m["interest_coverage"]["value"]==5
+    assert m["roa"]["value"]==pytest.approx(-.1)
+    assert m["roe"]["value"]==pytest.approx(-.24)
+    assert m["eps_diluted"]["unit"]=="USD/shares"
+    assert m["weighted_average_diluted_shares"]["unit"]=="shares"
+    assert m["dividend_per_share"]["value"]==.1
+    # A missing quarter, different start date or nonpositive denominator never synthesizes a ratio.
+    add("InterestExpense",[annual(2022,0)])
+    add("DepreciationDepletionAndAmortization",[annual(2022,5,start="2022-01-05")])
+    add("StockholdersEquity",[balance(2021,-40),balance(2022,60)])
+    m=lp.sec_history(doc,"0000000001",datetime(2024,1,1,tzinfo=UTC))[-1]["metrics"]
+    assert not {"ebitda_proxy","interest_coverage","roe"} & m.keys()

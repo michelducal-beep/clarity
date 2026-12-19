@@ -159,3 +159,34 @@ def test_mc_no_future_leakage_and_iid_equivalence():
     b=simulation_backtest(w,r,window=120,horizon=5,block=1)
     assert a["windows"][0]==b["windows"][0]
     assert a["windows"][1]["models"]["iid"]==a["windows"][1]["models"]["moving_block"]
+
+
+def test_quantitative_acceptance_refuses_unconfigured_model(monkeypatch):
+    import asyncio
+    import quantitative_acceptance as qa
+    monkeypatch.delenv("OLLAMA_MODEL",raising=False)
+    result=asyncio.run(qa.model_examples())
+    assert result==dict(status="blocked",reason="Configured local Qwen3 8B required",evaluated=0,target_cases=50)
+    report=qa.controlled()
+    assert report["results"]["risk"]["test_records"]==245
+    assert report["results"]["optimization_gross"]["test_windows"]==11
+    assert report["results"]["simulation"]["test_windows"]==12
+
+
+def test_explicit_and_reverse_factor_stress():
+    from quant_validation import stress_scenario,reverse_stress
+    w=[.5,.5]; e=[[1,0],[0,2]]; b=[[-.2,0],[-.06,0]]
+    forward=stress_scenario(w,e,[-.08,-.06],bounds=b)
+    assert forward["asset_returns"]==pytest.approx([-.08,-.12])
+    assert forward["contributions"]==pytest.approx([-.04,-.06])
+    assert forward["portfolio_return"]==pytest.approx(-.1)
+    reverse=reverse_stress(w,e,b,[.1,.1],.1)
+    assert reverse["shocks"]==pytest.approx([-.08,-.06])
+    assert reverse["scaled_l1"]==pytest.approx(1.4)
+    assert reverse_stress(w,e,b,[.1,.1],.2)["status"]=="infeasible"
+    constrained=reverse_stress(w,e,b,[.1,.1],.1,constraints=([[1,-1]],[0]))
+    assert constrained["portfolio_return"]==pytest.approx(-.1)
+    with pytest.raises(ValueError):
+        stress_scenario(w,e,[-.08,-.06],bounds=b,constraints=([[-1,1]],[0]))
+    with pytest.raises(ValueError):
+        stress_scenario([1],[[10]],[-.2],bounds=[[-.2,0]])

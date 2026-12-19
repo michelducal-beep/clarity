@@ -52,3 +52,15 @@ def test_resolve_explicit_registry_identity_without_ticker_collision():
     assert resolve_assets("Wybrane aktywo SEC:789019:Nasdaq:MSFT. Oceń fundamenty.", [], available) == ["SEC:789019:Nasdaq:MSFT"]
     assert resolve_assets("Ocena CG:bitcoin.", [], available) == ["CG:bitcoin"]
     assert resolve_assets("Ocena UNKNOWN:MSFT.", [], available) == []
+
+
+@pytest.mark.parametrize("query,tool",[
+    ("Walidacja ryzyka portfela VaR","risk_model_validation"),
+    ("Backtest optymalizacji portfela","allocation_validation"),
+    ("Kalibracja Monte Carlo portfela","monte_carlo_validation"),
+])
+def test_quantitative_validation_planning(query,tool):
+    result=route(query,[],ASSETS,FACTS)
+    assert result["calls"][0]==dict(tool=tool,assets=[])
+    ToolRequest.model_validate(result["calls"][0])
+    assert tool in TOOL_REGISTRY

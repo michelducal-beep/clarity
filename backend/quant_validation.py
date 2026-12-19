@@ -229,3 +229,66 @@ def simulation_backtest(weights,returns,*,window=120,horizon=20,paths=1000,block
     return dict(status="evaluated_not_certified",windows=records,metrics=metrics,training_window=window,
                 horizon=horizon,paths=paths,block=min(block,horizon),seed=seed,
                 limitations="Current static universe; no event conditioning; small OOS sample, no model selection, no calibration certification.")
+
+
+def stress_scenario(weights, exposures, shocks, *, bounds, constraints=None):
+    """Explicit local linear factor sensitivity, no estimated probabilities."""
+    w=np.asarray(weights,dtype=float)
+    e=np.asarray(exposures,dtype=float)
+    x=np.asarray(shocks,dtype=float)
+    b=np.asarray(bounds,dtype=float)
+    if (w.ndim!=1 or not 1<=len(w)<=50 or e.ndim!=2 or e.shape[0]!=len(w) or not 1<=e.shape[1]<=20
+            or x.shape!=(e.shape[1],) or b.shape!=(e.shape[1],2) or not all(np.isfinite(a).all() for a in (w,e,x,b))
+            or (w<0).any() or abs(w.sum()-1)>1e-8 or (b[:,0]>b[:,1]).any()
+            or (x<b[:,0]-1e-8).any() or (x>b[:,1]+1e-8).any()):
+        raise ValueError("Invalid explicit stress assumptions")
+    if constraints is not None:
+        a,c=constraints
+        a,c=np.asarray(a,dtype=float),np.asarray(c,dtype=float)
+        if (a.ndim!=2 or a.shape[1]!=len(x) or c.shape!=(len(a),) or len(a)>40
+                or not np.isfinite(a).all() or not np.isfinite(c).all() or (a@x>c+1e-8).any()):
+            raise ValueError("Factor constraints violated")
+    asset=e@x
+    if not np.isfinite(asset).all() or (asset<=-1).any() or (asset>10).any():
+        raise ValueError("Linearized asset return outside supported domain")
+    contributions=w*asset
+    return dict(status="hypothetical_only",portfolio_return=float(contributions.sum()),
+                asset_returns=asset.tolist(),contributions=contributions.tolist(),shocks=x.tolist(),
+                method="explicit_linear_factor_sensitivity_v1",
+                limitations=["User-supplied factor units, sensitivities and bounds; not estimated from market data.",
+                             "First-order simultaneous shocks; no nonlinear repricing, liquidity or path effects.",
+                             "No event probabilities or causal claims."])
+
+
+def reverse_stress(weights,exposures,bounds,scales,target_loss,*,constraints=None):
+    """Find the smallest scaled L1 explicit factor shock attaining target loss."""
+    from scipy.optimize import linprog
+    w,e,b,s=map(lambda v:np.asarray(v,dtype=float),(weights,exposures,bounds,scales))
+    if (w.ndim!=1 or not 1<=len(w)<=50 or e.ndim!=2 or e.shape[0]!=len(w) or not 1<=e.shape[1]<=20
+            or b.shape!=(e.shape[1],2) or s.shape!=(e.shape[1],) or not all(np.isfinite(a).all() for a in (w,e,b,s))
+            or (w<0).any() or abs(w.sum()-1)>1e-8 or (b[:,0]>b[:,1]).any()
+            or (s<=0).any() or not 0<target_loss<1):
+        raise ValueError("Invalid reverse stress assumptions")
+    n=e.shape[1]
+    eye=np.eye(n)
+    # x <= t, -x <= t; portfolio loss at least target; asset simple returns bounded.
+    a=np.vstack([np.c_[eye,-eye],np.c_[-eye,-eye],np.r_[w@e,np.zeros(n)],
+                 np.c_[e,np.zeros_like(e)],np.c_[-e,np.zeros_like(e)]])
+    c=np.r_[np.zeros(2*n),-target_loss,np.full(len(w),10.),np.full(len(w),.999999)]
+    if constraints is not None:
+        u,v=map(lambda q:np.asarray(q,dtype=float),constraints)
+        if u.ndim!=2 or u.shape[1]!=n or v.shape!=(len(u),) or len(u)>40 or not np.isfinite(u).all() or not np.isfinite(v).all():
+            raise ValueError("Invalid factor constraints")
+        a=np.vstack([a,np.c_[u,np.zeros_like(u)]])
+        c=np.r_[c,v]
+    fit=linprog(np.r_[np.zeros(n),1/s],A_ub=a,b_ub=c,bounds=[tuple(z) for z in b]+[(0,None)]*n,method="highs")
+    if fit.status==2:
+        return dict(status="infeasible",target_loss=target_loss,reason="No scenario within supplied bounds")
+    if not fit.success or not np.isfinite(fit.x).all() or (a@fit.x>c+1e-8).any():
+        return dict(status="insufficient_evidence",reason="No verified feasible solution")
+    result=stress_scenario(w,e,fit.x[:n],bounds=b,constraints=constraints)
+    if result["portfolio_return"]>-target_loss+1e-8:
+        return dict(status="insufficient_evidence",reason="Target not attained")
+    return dict(result,target_loss=target_loss,scaled_l1=float(np.abs(fit.x[:n]/s).sum()),
+                method="minimum_scaled_l1_explicit_reverse_stress_v1",
+                limitations=result["limitations"]+["Scaled L1 is a user-defined severity objective, not likelihood or distance under a calibrated distribution."])

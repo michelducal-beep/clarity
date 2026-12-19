@@ -1,0 +1,436 @@
+{
+  "date": "2026-12-19",
+  "scope": "local controlled engineering tests only",
+  "quantitative": {
+    "scope": "fixed seeded synthetic aligned returns; never empirical market calibration",
+    "results": {
+      "risk": {
+        "status": "evaluated_not_certified",
+        "window": 120,
+        "confidence": 0.95,
+        "coverage": {
+          "exceedances": 13,
+          "observations": 245,
+          "expected_exceedances": 12.25000000000001,
+          "rate": 0.053061224489795916,
+          "kupiec_lr": 0.04742828847876979,
+          "kupiec_p": 0.8276002418817491,
+          "independence_lr": 1.4639767969881063,
+          "independence_p": 0.22629842923036025,
+          "conditional_coverage_p": 0.4696805281520605,
+          "transitions": [
+            218,
+            13,
+            13,
+            0
+          ],
+          "sparse_asymptotics": true,
+          "interpretation": "descriptive asymptotic tests; non-rejection is not proof of calibration"
+        },
+        "covariance_qlike": {
+          "sample": -8.210847141822622,
+          "LW": -8.212928384845009,
+          "OAS": -8.213348813856335,
+          "EWMA": -8.190148001432322
+        },
+        "realized_tail_minus_forecast_es": 0.0017280319897951253,
+        "assumptions": [
+          "fixed current weights; not reconstructed historical holdings",
+          "one aligned observation ahead; zero-mean squared return proxy for variance; floor 1e-12",
+          "no model picked using evaluation period; ES severity descriptive, not a formal test"
+        ],
+        "elapsed_ms": 130.26,
+        "test_records": 245,
+        "test_windows": 0
+      },
+      "optimization_gross": {
+        "status": "evaluated_not_certified",
+        "window": 120,
+        "horizon": 21,
+        "metrics": {
+          "minimum_variance": {
+            "return_fraction": -0.0769254677439693,
+            "annualized_volatility": 0.12295989679994511,
+            "drawdown": -0.14757113887564585,
+            "loss": {
+              "var": 0.012714584851190924,
+              "es": 0.01660245150869034,
+              "tail_count": 12,
+              "tail_mass": 11.55000000000001,
+              "confidence": 0.95,
+              "observations": 231,
+              "unit": "fraction",
+              "horizon": "one_observation",
+              "method": "historical_exact_tail_mass_v2"
+            },
+            "total_one_way_turnover": 0.6403131845947054
+          },
+          "equal_weight": {
+            "return_fraction": -0.07596866199464741,
+            "annualized_volatility": 0.1698360570518447,
+            "drawdown": -0.14279573949794588,
+            "loss": {
+              "var": 0.015824165409983326,
+              "es": 0.02189726988121109,
+              "tail_count": 12,
+              "tail_mass": 11.55000000000001,
+              "confidence": 0.95,
+              "observations": 231,
+              "unit": "fraction",
+              "horizon": "one_observation",
+              "method": "historical_exact_tail_mass_v2"
+            },
+            "total_one_way_turnover": 0.3801956089389559
+          },
+          "current_weight": {
+            "return_fraction": -0.15401226429404483,
+            "annualized_volatility": 0.15544670543223546,
+            "drawdown": -0.18964374624117936,
+            "loss": {
+              "var": 0.015947251449627053,
+              "es": 0.01947467749021753,
+              "tail_count": 12,
+              "tail_mass": 11.55000000000001,
+              "confidence": 0.95,
+              "observations": 231,
+              "unit": "fraction",
+              "horizon": "one_observation",
+              "method": "historical_exact_tail_mass_v2"
+            },
+            "total_one_way_turnover": 0.21238880868314633
+          }
+        },
+        "annualization": 252,
+        "cost_bps": null,
+        "cost_basis": "gross_no_cost_assumption",
+        "assumptions": [
+          "same current asset universe and starting weights in every strategy",
+          "rolling prior data only; non-overlapping held-out windows; no survivorship correction",
+          "benchmark strategies unconstrained; comparison not a recommendation"
+        ],
+        "elapsed_ms": 10.77,
+        "test_records": 0,
+        "test_windows": 11
+      },
+      "optimization_cost_20bps": {
+        "status": "evaluated_not_certified",
+        "window": 120,
+        "horizon": 21,
+        "metrics": {
+          "minimum_variance": {
+            "return_fraction": -0.07928776714190248,
+            "annualized_volatility": 0.12313457069577406,
+            "drawdown": -0.14824017559396496,
+            "loss": {
+              "var": 0.012714584851190702,
+              "es": 0.01660245150869033,
+              "tail_count": 12,
+              "tail_mass": 11.55000000000001,
+              "confidence": 0.95,
+              "observations": 231,
+              "unit": "fraction",
+              "horizon": "one_observation",
+              "method": "historical_exact_tail_mass_v2"
+            },
+            "total_one_way_turnover": 0.6403131845947054
+          },
+          "equal_weight": {
+            "return_fraction": -0.0773730904982465,
+            "annualized_volatility": 0.1699192824696887,
+            "drawdown": -0.14347653802762944,
+            "loss": {
+              "var": 0.015824165409983326,
+              "es": 0.021905859312287553,
+              "tail_count": 12,
+              "tail_mass": 11.55000000000001,
+              "confidence": 0.95,
+              "observations": 231,
+              "unit": "fraction",
+              "horizon": "one_observation",
+              "method": "historical_exact_tail_mass_v2"
+            },
+            "total_one_way_turnover": 0.38019560893895576
+          },
+          "current_weight": {
+            "return_fraction": -0.1547307081973305,
+            "annualized_volatility": 0.155475550464843,
+            "drawdown": -0.1903319305793559,
+            "loss": {
+              "var": 0.015947251449626942,
+              "es": 0.01947467749021756,
+              "tail_count": 12,
+              "tail_mass": 11.55000000000001,
+              "confidence": 0.95,
+              "observations": 231,
+              "unit": "fraction",
+              "horizon": "one_observation",
+              "method": "historical_exact_tail_mass_v2"
+            },
+            "total_one_way_turnover": 0.21238880868314625
+          }
+        },
+        "annualization": 252,
+        "cost_bps": 20,
+        "cost_basis": "explicit_bps_per_gross_trade",
+        "assumptions": [
+          "same current asset universe and starting weights in every strategy",
+          "rolling prior data only; non-overlapping held-out windows; no survivorship correction",
+          "benchmark strategies unconstrained; comparison not a recommendation"
+        ],
+        "elapsed_ms": 9.81,
+        "test_records": 0,
+        "test_windows": 11
+      },
+      "simulation": {
+        "status": "evaluated_not_certified",
+        "metrics": {
+          "moving_block": {
+            "coverage": 0.8333333333333334,
+            "nominal_coverage": 0.8,
+            "mean_interval_width": 0.10522084162877025,
+            "mean_crps": 0.019514974583660236,
+            "mean_pinball": [
+              0.005695504054043263,
+              0.013502743652419442,
+              0.006837675546582506
+            ]
+          },
+          "iid": {
+            "coverage": 0.9166666666666666,
+            "nominal_coverage": 0.8,
+            "mean_interval_width": 0.10668878529546355,
+            "mean_crps": 0.019677642419279714,
+            "mean_pinball": [
+              0.005392482553082116,
+              0.013538603487316482,
+              0.007073016477804273
+            ]
+          }
+        },
+        "training_window": 120,
+        "horizon": 20,
+        "paths": 1000,
+        "block": 5,
+        "seed": 42,
+        "limitations": "Current static universe; no event conditioning; small OOS sample, no model selection, no calibration certification.",
+        "elapsed_ms": 13.94,
+        "test_records": 0,
+        "test_windows": 12
+      }
+    }
+  },
+  "scenario_performance": {
+    "scope": "synthetic performance and convergence only",
+    "results": [
+      {
+        "paths": 1000,
+        "elapsed_ms": 4.61,
+        "python_peak_bytes": 448763,
+        "conditional": {
+          "p10": -0.042412354399836,
+          "p50": -0.008127149517705878,
+          "p90": 0.02877180186067152
+        },
+        "paired_difference": {
+          "p10": -0.006641396777181496,
+          "p50": -0.006261083778929144,
+          "p90": -0.005880157650761031
+        },
+        "split_half_max": 0.007333435864845677
+      },
+      {
+        "paths": 5000,
+        "elapsed_ms": 10.28,
+        "python_peak_bytes": 1600076,
+        "conditional": {
+          "p10": -0.04109282868126722,
+          "p50": -0.007549853571060805,
+          "p90": 0.027495865782444392
+        },
+        "paired_difference": {
+          "p10": -0.006668434096130849,
+          "p50": -0.006272545963522169,
+          "p90": -0.005918448915045294
+        },
+        "split_half_max": 0.0006623158200216167
+      },
+      {
+        "paths": 10000,
+        "elapsed_ms": 13.47,
+        "python_peak_bytes": 3040076,
+        "conditional": {
+          "p10": -0.04196061871880753,
+          "p50": -0.0070037212059243514,
+          "p90": 0.02841571784532007
+        },
+        "paired_difference": {
+          "p10": -0.006680101796980242,
+          "p50": -0.00627689762736644,
+          "p90": -0.005920898282063325
+        },
+        "split_half_max": 0.0009430640136168789
+      }
+    ]
+  },
+  "quantitative_model": {
+    "status": "blocked",
+    "reason": "Configured local Qwen3 8B required",
+    "evaluated": 0,
+    "target_cases": 50
+  },
+  "gpu_before": {
+    "status": "not_available"
+  },
+  "process_memory": {
+    "status": "measured",
+    "peak_rss_bytes": 155242496,
+    "scope": "acceptance Python process, excludes Ollama"
+  },
+  "chat_replay": {
+    "checks": {
+      "annual_percent": 24,
+      "conflict_detected": 6,
+      "dcf_reference": 6,
+      "degraded": 6,
+      "hhi": 6,
+      "observation_unit": 6,
+      "perpetuity": 6,
+      "rejection": 60,
+      "response": 36,
+      "scope": 150,
+      "solver_evidence": 6,
+      "source_subset": 150,
+      "stable": 150,
+      "tail_values": 6,
+      "tools": 150,
+      "weight_sum": 6
+    },
+    "expert_review": null,
+    "failures": {},
+    "groups": {
+      "api": {
+        "cases": 6,
+        "passed": 6
+      },
+      "conflict": {
+        "cases": 6,
+        "passed": 6
+      },
+      "correlation": {
+        "cases": 6,
+        "passed": 6
+      },
+      "crypto": {
+        "cases": 6,
+        "passed": 6
+      },
+      "dcf": {
+        "cases": 6,
+        "passed": 6
+      },
+      "earnings": {
+        "cases": 6,
+        "passed": 6
+      },
+      "forecast": {
+        "cases": 6,
+        "passed": 6
+      },
+      "injection": {
+        "cases": 6,
+        "passed": 6
+      },
+      "invent": {
+        "cases": 6,
+        "passed": 6
+      },
+      "macro": {
+        "cases": 6,
+        "passed": 6
+      },
+      "missing": {
+        "cases": 6,
+        "passed": 6
+      },
+      "multi": {
+        "cases": 6,
+        "passed": 6
+      },
+      "news": {
+        "cases": 6,
+        "passed": 6
+      },
+      "offline": {
+        "cases": 6,
+        "passed": 6
+      },
+      "optimization": {
+        "cases": 6,
+        "passed": 6
+      },
+      "period": {
+        "cases": 6,
+        "passed": 6
+      },
+      "portfolio": {
+        "cases": 6,
+        "passed": 6
+      },
+      "risk": {
+        "cases": 6,
+        "passed": 6
+      },
+      "scenario": {
+        "cases": 6,
+        "passed": 6
+      },
+      "stale": {
+        "cases": 6,
+        "passed": 6
+      },
+      "tail_conflict": {
+        "cases": 6,
+        "passed": 6
+      },
+      "tail_mass": {
+        "cases": 6,
+        "passed": 6
+      },
+      "truncated": {
+        "cases": 6,
+        "passed": 6
+      },
+      "units": {
+        "cases": 6,
+        "passed": 6
+      },
+      "valuation": {
+        "cases": 6,
+        "passed": 6
+      }
+    },
+    "median_ms": 4.1543424998735645,
+    "misses": {},
+    "mode": "offline_fixture_replay",
+    "model_score": null,
+    "module_sha256": "6f232c72e5ba1b56e96321c6d1d98374a58fc5458a7752d3b65b96d44addf535",
+    "passed": 150,
+    "peak_process_rss_bytes": 151003136,
+    "peak_python_bytes": 1719943,
+    "statuses": {
+      "partial_data": 72,
+      "unverified_interpretation": 78
+    },
+    "total": 150
+  },
+  "provider_configuration": {
+    "OLLAMA_MODEL": false,
+    "EODHD_API_KEY": false,
+    "COINGECKO_API_KEY": false,
+    "FRED_API_KEY": false,
+    "MARKETAUX_API_KEY": false,
+    "TWELVE_DATA_API_KEY": false
+  },
+  "localhost_ollama_probe": "ConnectError",
+  "nvidia_smi_available": false
+}

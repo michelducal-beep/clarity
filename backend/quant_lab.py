@@ -229,3 +229,62 @@ def simulation_validation(req: SimulationValidation):
     from quant_validation import simulation_backtest
     return simulation_backtest(req.weights,req.returns,window=req.window,horizon=req.horizon,
                                paths=req.paths,block=req.block,seed=req.seed)
+
+
+Factor = Annotated[float, Field(ge=-10000,le=10000,allow_inf_nan=False)]
+
+
+class FactorStress(BaseModel,extra="forbid"):
+    weights: Vector
+    factors: list[Annotated[str,Field(min_length=1,max_length=80)]] = Field(min_length=1,max_length=20)
+    units: list[Annotated[str,Field(min_length=1,max_length=40)]] = Field(min_length=1,max_length=20)
+    exposures: list[Annotated[list[Factor],Field(min_length=1,max_length=20)]] = Field(min_length=1,max_length=50)
+    bounds: list[tuple[Factor,Factor]] = Field(min_length=1,max_length=20)
+    constraint_matrix: list[Annotated[list[Factor],Field(min_length=1,max_length=20)]] | None = Field(default=None,min_length=1,max_length=40)
+    constraint_limits: list[Factor] | None = Field(default=None,min_length=1,max_length=40)
+    assumption_note: str = Field(min_length=15,max_length=1000)
+
+    @model_validator(mode="after")
+    def check_factors(self):
+        n=len(self.factors)
+        if (len(set(self.factors))!=n or len(self.units)!=n or len(self.exposures)!=len(self.weights)
+            or len(self.bounds)!=n or any(len(row)!=n for row in self.exposures)
+            or abs(sum(self.weights)-1)>1e-8 or any(lo>hi for lo,hi in self.bounds)
+            or (self.constraint_matrix is None)!=(self.constraint_limits is None)):
+            raise ValueError("Align explicit factors, assets, units and bounds")
+        if self.constraint_matrix is not None and (len(self.constraint_matrix)!=len(self.constraint_limits) or
+                any(len(row)!=n for row in self.constraint_matrix)):
+            raise ValueError("Align factor constraints")
+        return self
+
+    def constraints(self):
+        return None if self.constraint_matrix is None else (self.constraint_matrix,self.constraint_limits)
+
+
+class ShockStress(FactorStress):
+    shocks: list[Factor] = Field(min_length=1,max_length=20)
+
+
+class ReverseStress(FactorStress):
+    scales: list[Annotated[float,Field(ge=1e-6,le=10000,allow_inf_nan=False)]] = Field(min_length=1,max_length=20)
+    target_loss: float = Field(gt=0,lt=1,allow_inf_nan=False)
+
+
+@router.post("/stress-scenario")
+def stress_scenario(req: ShockStress):
+    from quant_validation import stress_scenario as solve
+    try:
+        return dict(solve(req.weights,req.exposures,req.shocks,bounds=req.bounds,constraints=req.constraints()),
+                    factors=req.factors,units=req.units,assumption_note=req.assumption_note)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc))
+
+
+@router.post("/reverse-stress")
+def reverse_stress(req: ReverseStress):
+    from quant_validation import reverse_stress as solve
+    try:
+        return dict(solve(req.weights,req.exposures,req.bounds,req.scales,req.target_loss,constraints=req.constraints()),
+                    factors=req.factors,units=req.units,assumption_note=req.assumption_note)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc))

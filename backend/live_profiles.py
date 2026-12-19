@@ -22,6 +22,11 @@ ANNUAL = {
     "operating_income": ("OperatingIncomeLoss",),
     "operating_cash_flow": ("NetCashProvidedByUsedInOperatingActivities",),
     "capex": ("PaymentsToAcquirePropertyPlantAndEquipment",),
+    "depreciation_amortization": ("DepreciationDepletionAndAmortization",),
+    "interest_expense": ("InterestExpense",),
+    "eps_diluted": ("EarningsPerShareDiluted",),
+    "weighted_average_diluted_shares": ("WeightedAverageNumberOfDilutedSharesOutstanding",),
+    "dividend_per_share": ("CommonStockDividendsPerShareDeclared",),
 }
 BALANCE = {
     "assets": ("Assets",),
@@ -30,6 +35,7 @@ BALANCE = {
     "long_term_debt": ("LongTermDebtNoncurrent",),
     "cash": ("CashAndCashEquivalentsAtCarryingValue",),
 }
+UNITS = {"eps_diluted":"USD/shares","dividend_per_share":"USD/shares","weighted_average_diluted_shares":"shares"}
 COIN = {
     "price": "current_price",
     "market_cap": "market_cap",
@@ -64,7 +70,7 @@ def sec_history(doc, cik, as_of):
     by_period = {}
     for key, tags in (ANNUAL | BALANCE).items():
         for priority, tag in enumerate(tags):
-            for row in gaap.get(tag, {}).get("units", {}).get("USD", []):
+            for row in gaap.get(tag, {}).get("units", {}).get(UNITS.get(key,"USD"), []):
                 if row.get("form") not in ("10-K", "10-K/A") or row.get("fp") != "FY":
                     continue
                 try:
@@ -81,7 +87,7 @@ def sec_history(doc, cik, as_of):
                 except (KeyError, ValueError, TypeError):
                     continue
                 value = row.get("val")
-                if not number(value) or (key == "capex" and value < 0):
+                if not number(value) or (key in {"capex","depreciation_amortization","interest_expense","dividend_per_share","weighted_average_diluted_shares"} and value < 0):
                     continue
                 rank = (filed, -priority)
                 bucket = by_period.setdefault(end, {})
@@ -89,7 +95,7 @@ def sec_history(doc, cik, as_of):
                     continue
                 item = metric(
                     value,
-                    "USD",
+                    UNITS.get(key,"USD"),
                     "reported",
                     tag=tag,
                     filed=str(filed),
@@ -142,6 +148,25 @@ def sec_history(doc, cik, as_of):
                 "USD",
                 "derived",
             )
+        if "operating_income" in m and "depreciation_amortization" in m:
+            op,da=m["operating_income"],m["depreciation_amortization"]
+            if op["start"]==da["start"]:
+                m["ebitda_proxy"]=metric(op["value"]+da["value"],"USD","derived",
+                    basis="operating income plus reported D&A, not adjusted or separately reported EBITDA")
+        if "operating_income" in m and "interest_expense" in m:
+            op,interest=m["operating_income"],m["interest_expense"]
+            if op["start"]==interest["start"] and interest["value"]>0:
+                m["interest_coverage"]=metric(op["value"]/interest["value"],"ratio","derived",
+                    basis="operating income / reported interest expense, same annual period")
+        if ("net_income" in m and history and 350 <= (end-date.fromisoformat(history[-1]["end"])).days<=378
+                and 0 < (date.fromisoformat(m["net_income"]["start"])-date.fromisoformat(history[-1]["end"])).days<=7):
+            prior=history[-1]["metrics"]
+            for field,key in (("assets","roa"),("equity","roe")):
+                if field in m and field in prior and min(m[field]["value"],prior[field]["value"])>0:
+                    mean=(m[field]["value"]+prior[field]["value"])/2
+                    m[key]=metric(m["net_income"]["value"]/mean,"fraction","derived",
+                        basis="annual net income / mean beginning and ending reported balance")
+                    available=max(available,date.fromisoformat(prior[field]["filed"])+timedelta(days=1))
         history.append(
             dict(end=str(end), available_at=f"{available}T00:00:00+00:00", metrics=m)
         )
@@ -191,7 +216,7 @@ async def profile(asset: dict):
     crypto = asset.get("kind") == "crypto"
     key = str(mapping.get("coingecko" if crypto else "sec") or "")
     source = "CoinGecko" if crypto else "SEC companyfacts"
-    method = "coin_market_v1" if crypto else "us_gaap_annual_usd_v1"
+    method = "coin_market_v1" if crypto else "us_gaap_annual_usd_v2"
     base = dict(
         asset_id=identifier,
         source=source,

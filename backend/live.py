@@ -1105,6 +1105,22 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                     report = await asyncio.to_thread(research_lab.evaluate, group, 20)
                     reports.append(dict(asset=key[0], category=key[1], benchmark=key[2], currency=key[3], horizon=key[4], validation={k:v for k,v in report.items() if k != "trace"}))
             return reports or {"status": "insufficient_evidence"}
+        if name in ("risk_model_validation","allocation_validation","monte_carlo_validation"):
+            weights=analysis_weights()
+            panel=await historical_panel(weights,available)
+            if panel["status"]!="success":
+                return panel
+            args=([weights[k] for k in panel["assets"]],panel["returns"])
+            fn={"risk_model_validation":quant_validation.risk_backtest,
+                "allocation_validation":quant_validation.optimization_backtest,
+                "monte_carlo_validation":quant_validation.simulation_backtest}[name]
+            kwargs={"annualization":365 if all(available[k].get("kind")=="crypto" for k in weights) else 252} if name=="allocation_validation" else {}
+            report=await asyncio.to_thread(fn,*args,**kwargs)
+            return dict({k:v for k,v in report.items() if k not in ("records","windows")},
+                        evaluated_observations=len(report.get("records",[])),evaluated_windows=len(report.get("windows",[])),
+                        panel_receipt=panel["panel_receipt"], as_of=panel["dates"][-1], sources=panel["sources"],
+                        snapshot_id=facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"],
+                        weight_basis="invested_instruments_only")
         if name == "optimization":
             return await optimize_weights(analysis_weights(), available)
         if name == "investment_simulation":
@@ -1263,7 +1279,7 @@ async def historical_stress(asset_id: str):
         record, fallback = await live_features.history(
             source, symbol, today, 1095 if source == "EODHD" else 365
         )
-        bars = record["bars"]
+        bars = live_features.history_series(record,source,symbol,today)
         dates = sorted(bars)
         crypto = source == "CoinGecko"
         if any(
@@ -1274,7 +1290,7 @@ async def historical_stress(asset_id: str):
         stale = fallback or (today - date.fromisoformat(dates[-1])).days > (
             2 if crypto else 5
         )
-        rows = [dict(date=d, adjusted_close=bars[d]["price"]) for d in dates]
+        rows = [dict(date=d, adjusted_close=bars[d]) for d in dates]
         context = await asyncio.to_thread(build_stress_context, asset_id, rows)
         return dict(
             context,

@@ -92,3 +92,32 @@ Mianowniki to wyłącznie określone bramki, nie szacowany poziom ukończenia ko
 | Razem | 4/17 | 23,5% |
 
 Wcześniejsza rubryka modułowa K/T/I/U/R jest osobna. News 80% → 90% (1/1/1/1/½; częściowy odbiór R: 300 realnych nagłówków i 59 faktycznych komunikatów, ale producentowe źródła/model brakuje); Research Lab 70% → 70% (testowana ścieżka empiryczna, brak rzeczywistych review); Clarity AI 80% → 80% (diagnostyka i walidacja poprawione, GPU nadal 0); Diagnostyka 70% → 70% (kontrolowane metryki i rzeczywista niedostępność, niepełny odbiór sprzętowy); inne moduły bez zmiany. Ocena ½ R to przyjęta jawna interpretacja częściowego odbioru rzeczywistej usługi, nie 90% gotowości do wydania. V2 4/15 i V1 14/20 zapisane historycznie. Brak poprawnej realnej F1/oceny ekonomicznej. 
+
+## 2026-12-19 — V4: ocena modułowa po rozszerzeniu ilościowym
+Zachowano identyczną rubrykę K/T/I/U/R i ocenę wcześniejszych modułów. Nowe obliczenia bez nowego UI i bez rzeczywistego odbioru dostawców/sprzętu nie podwyższają sztucznie U/R. Poniżej aktualizacja sześciu modułów i dwóch przekrojowych; pozostałe bez zmian.
+
+| Moduł | Priorytet | K/T/I/U/R | V3 → V4 | Nowy dowód / otwarta bramka |
+|---|---|---|---:|---|
+| Notowania, wycena USD / księga browser | P0 | 1/1/1/1/0 | 80% → 80% | spójne cash/invested, źródło/history mark/snapshot; autentyczne dane właściciela nieodebrane |
+| Księga serwerowa | P0 | 1/1/1/0/0 | 60% → 60% | rachunkowa kontrola NAV i idle USD; UI nadal wycofane |
+| Ryzyko i korelacje | P1 | 1/1/1/½/0 | 70% → 70% | 150 referencji ES, 245 OOS syntetycznych, 4 modele QLIKE, Kupiec/Christoffersen, AI tool; R otwarte |
+| Struktura i koncentracja kapitału | P1 | 1/1/1/1/0 | 80% → 80% | denominator, Euler signed, ratio, top3/5; real odbiór otwarty |
+| Dywersyfikacja i ETF | P1 | 1/1/1/½/0 | 70% → 70% | poprawiony zakres i jawne PCA/ETF model limitations; aktualne składy funduszy nieodebrane |
+| Symulator i optymalizacja | P1 | 1/1/1/½/0 | 70% → 70% | ograniczenia, koszty, jedno pokwitowanie, walk-forward 11 okien; broker lot/tax/sector/FX constraints i R otwarte |
+| Future Lab i stres | P1 | 1/1/1/½/0 | 70% → 70% | idle cash, common paths, 12 OOS, CRPS, reverse stress; brak realnych 2008/2020 i event calibration |
+| Makro i benchmarki | P1 | 1/1/1/½/0 | 70% → 70% | poprawiona identyfikacja benchmarku, TE/IR/wealth; PIT macro vintages i realne źródła otwarte |
+| Fundamenty i identyfikacja | P1 | 1/1/1/½/0 | 70% → 70% | DCF/DDM sensitivity, SEC v2 annual EPS/DPS/shares, ROA/ROE, coverage i EBITDA proxy; live SEC i peer data otwarte |
+| Reakcje historyczne / Research Lab | P2 | 1/1/1/½/0 | 70% → 70% | walidacja OOS ilościowa i receipt, nie importujemy syntetycznych fixture do historycznych obserwacji |
+| Clarity AI | P0 | 1/1/1/1/0 | 80% → 80% | 150/150 controlled replay, trzy nowe jawne narzędzia walidacyjne, 0/50 prawdziwych analiz Qwen |
+| Diagnostyka | P1 | 1/1/1/½/0 | 70% → 70% | rzeczywista odmowa/metryki CPU/RSS oraz skrypt Windows -QuantitativeModel; brak GPU |
+
+### V4 bramki §90–93 (odrębny mianownik, nie pokrycie kodu)
+| Grupa | VERIFIED / wymagane | Procent |
+|---|---:|---:|
+| Matematyka, wyłącznie określony kontrolowany zakres | 7/10 | 70% |
+| Empiria / certyfikacja | 0/7 | 0% |
+| AI, rzeczywiste analizy | 0/9 | 0% |
+| Integracja | 2/8 | 25% |
+| Łącznie | 9/34 | 26,5% |
+
+§90: VERIFIED dla krytycznych wykonanych referencji, spełnienia testowanych ograniczeń solvera, agregacji w zakresie fixture, kowariancji (testowane macierze), scenariuszy, jawnego missing, reprodukowalności. PARTIAL globalny brak błędów, wszystkie jednostki/waluty oraz pełny brak demo w zakresie real (UI ma jawnie modelowe obszary, nieweryfikowane wszystkie ścieżki). §91: brak niezależnego rynku/odpowiedniego datasetu, 7 bramek BLOCKED_EXTERNAL w zakresie postulowanej certyfikacji; implementacja chronologii testowana osobno, nie zalicza pełnej empirii. §92: 50 real i independent score oraz real fallback/truncation/critical errors BLOCKED_EXTERNAL, tool use/unit/snapshot/uncertainty PARTIAL (controlled tylko). §93: VERIFIED zachowanie UI (zero zmodyfikowanych src i styli), ograniczenia udokumentowane. PARTIAL: wszystkie critical engines shared data, wersjonowanie wszystkich wyników, chatbot i source of truth; BROKEN brak otwartych P0/P1 (V3 dedup, inne nieodebrane); lokalna pełna regresja 612/612, P0/P1 CI success, finalny push CI w chwili tego wpisu oczekiwany, kryterium pełnej regresji finalnej PARTIAL do potwierdzenia. RELEASE_READY NIE. Historyczne procenty V1–V3 bez zmiany.

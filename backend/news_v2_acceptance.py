@@ -165,6 +165,13 @@ async def execute(args):
             with GPUSampler() as sampler:
                 result["local_model"]=await acceptance.model_examples(public_events=public_events)
             result["gpu_during_model"]=sampler.report()
+        if args.quantitative or args.quantitative_model:
+            import quantitative_acceptance as qa
+            result["quantitative"]=qa.controlled()
+            if args.quantitative_model:
+                with GPUSampler() as sampler:
+                    result["quantitative_model"]=await qa.model_examples()
+                result["gpu_during_quantitative_model"]=sampler.report()
         import news_events
         result["queue"]=news_events.queue_report()
         result["gpu_after"]=device_metrics()
@@ -176,11 +183,13 @@ def main():
     parser.add_argument("--public-sources",action="store_true")
     parser.add_argument("--model",action="store_true")
     parser.add_argument("--historical-corpus",action="store_true")
+    parser.add_argument("--quantitative",action="store_true")
+    parser.add_argument("--quantitative-model",action="store_true")
     args=parser.parse_args()
     load_dotenv(Path(__file__).with_name(".env"))
     report=asyncio.run(execute(args))
     print(json.dumps(report,ensure_ascii=False,indent=2))
-    if args.model and report["local_model"]["status"] in ("blocked","insufficient_cases"):
+    if (args.model and report["local_model"]["status"] in ("blocked","insufficient_cases")) or (args.quantitative_model and report["quantitative_model"]["status"] in ("blocked","insufficient_cases")):
         raise SystemExit(2)
 
 if __name__=="__main__":
