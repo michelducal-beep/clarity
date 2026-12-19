@@ -8,7 +8,7 @@
 | 50 actual analyses | BLOCKED_EXTERNAL | 0/50; local Qwen configuration missing |
 | 100 extended analyses | BLOCKED_EXTERNAL | 0/100 |
 | Independent ≥90/100 | BLOCKED_EXTERNAL | no outputs/reviewer |
-| Zero critical errors | PARTIAL | concrete four reproductions fixed; 61 new regression cases; narrative semantics not formally validated |
+| Zero critical errors | PARTIAL | concrete four reproductions fixed; 62 new regression cases; narrative semantics not formally validated |
 | Completeness ≥95% | BLOCKED_EXTERNAL | no actual denominator |
 | Unjustified fallback <3% | BLOCKED_EXTERNAL | no actual denominator |
 | Truncation <2% | BLOCKED_EXTERNAL | no actual synthesis |

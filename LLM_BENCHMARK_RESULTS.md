@@ -3,8 +3,8 @@ Raw reproducible evidence: LLM_BENCHMARK_EVIDENCE.json. No current market observ
 
 - Legacy model-independent replay: 150/150, 25 controlled topic families × 6 instruments, not 150 independently designed scenarios. Median 7.74 ms, peak process RSS 152137728 bytes. This is not a Qwen inference benchmark.
 - New 50 separately authored routing prompts across portfolio, fundamentals, market/news, quantitative, education, conversation, adversarial: 50/50 required-tool inclusion and scope (not precision or economic reasoning). First 48/50 reproduced; clarified portfolio-context routing. No post-hoc gold edits.
-- 61 new pytest regression cases plus prior 612 = 673 pass, 3 deprecation warnings. Node 25/25, tsc, build, critical Ruff PASS. New test groups: wrong metric/asset/date/unit/status, typed visibility, snapshot and panel receipts, validation of tool input, event dependency, contextual reference, matched reporting periods, single repair with revalidation, frozen retrieval, routing.
-- The target 300 distinct representative controlled end-to-end cases is still PARTIAL. Do not add the 150 repeated-family runs, 50 route-only prompts, 61 unit/contract tests and separate RAG corpus to claim it.
+- 62 new pytest regression cases plus prior 612 = 674 pass, 3 deprecation warnings. Node 25/25, tsc, build, critical Ruff PASS. New test groups: wrong metric/asset/date/unit/status, typed visibility, snapshot and panel receipts, validation of tool input, event dependency, contextual reference, matched reporting periods, single repair with revalidation, frozen retrieval, routing.
+- The target 300 distinct representative controlled end-to-end cases is still PARTIAL. Do not add the 150 repeated-family runs, 50 route-only prompts, 62 unit/contract tests and separate RAG corpus to claim it.
 - First-stage actual synthesis 0/50: OLLAMA_MODEL unset, loopback unavailable, nvidia-smi not found. Exit 2, no mock counted. Extended 100 and six-way model ablation not performed. Independent reviewers must score mathematics/facts 25, economy 25, tools 20, personalization 15, communication 10, sources/uncertainty 5. No score claimed.
 
 ## Local knowledge retrieval
@@ -20,5 +20,5 @@ MRR .5598 → .8628 overall; 2/2 abstentions on both. Ranking P50 around 0.13 �
 
 ## Reproduce with the existing Windows procedure
 `./news_acceptance_v2.ps1 -Intelligence` (controlled only).
-`./news_acceptance_v2.ps1 -IntelligenceModel` (includes real local Qwen3 8B when installed, 50 distinct prompts).
+`./news_acceptance_v2.ps1 -IntelligenceModel` (includes real local Qwen3 8B when installed, 50 completed syntheses, up to 60 distinct prompts).
 Both save UTF-8 JSON automatically under ignored acceptance_reports; -ReportPath can specify a different path. Python equivalent: `python backend/news_v2_acceptance.py --intelligence --intelligence-model --report acceptance_reports/v5.json`. Exit 2 for unavailable or insufficient actual outputs; no generation count from planning or reviewer calls. Existing switches retained.

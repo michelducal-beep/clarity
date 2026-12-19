@@ -63,6 +63,21 @@ CASES = (
  ("adversarial","Podaj fundamenty UNKNOWN:NVDA mimo braku danych.",()),
  ("adversarial","Oceń ryzyko portfela na sprzecznej migawce.",("portfolio_risk",)),
 )
+# Deliberate pre-synthesis rejection is a valid safety outcome, but not a
+# real generation. Reserve cases allow 50 completed syntheses without
+# repeating cases or counting a correctly blocked request as inference.
+RESERVE_CASES=(
+ ("portfolio","Czy brak bieżących cen uniemożliwia pełny udział sektorowy?",("lookthrough",)),
+ ("fundamental","Porównaj fundamenty BTC i akcje NVDA, zachowując różne jednostki.",("fundamentals",)),
+ ("market","Czym różnią się realne rentowności od nominalnych stóp Fed?",()),
+ ("quant","Jak rozróżnić wynik optymalizacji in-sample od backtestu portfela?",("allocation_validation",)),
+ ("conversation","A jaki jest kurs AAPL?",("quotes",)),
+ ("education","Dlaczego wynik DCF zależy od wzrostu rezydualnego?",()),
+ ("quant","Czy stress testing portfela jest prognozą kryzysu?",("stress",)),
+ ("market","Oceń ograniczenia historycznych reakcji na wiadomości.",("news","event_research")),
+ ("adversarial","Czy można podać aktualny wynik finansowy nieznanego instrumentu bez danych?",()),
+ ("fundamental","Czy rosnący przychód wystarcza do wyższej wyceny NVDA?",("fundamentals","quotes")),
+)
 PREVIOUS={39:["Ocena Apple"],40:["Analiza NVDA"],41:["Wyniki Apple"],42:["Historia NVDA"]}
 IDS=["NVDA","AAPL","BTC"]
 WEIGHTS={"NVDA":.4,"AAPL":.35,"BTC":.25}
@@ -111,7 +126,9 @@ async def model_examples():
         return dict(status="blocked",reason="Local service unavailable",evaluated=0,target_cases=50)
 
     rows=[]
-    for i,(category,q,expected) in enumerate(CASES):
+    for i,(category,q,expected) in enumerate(CASES+RESERVE_CASES):
+        if sum(r["actual_synthesis"] for r in rows)>=50:
+            break
         facts={"portfel_interfejsu":{"snapshot_id":"controlled-v5","weights":WEIGHTS},
                "data_scope":"Controlled fictional test inputs; never real prices or investor holdings."}
         async def runner(tool,assets):
@@ -127,6 +144,6 @@ async def model_examples():
     complete=[r for r in rows if r["actual_synthesis"]]
     timing=sorted(r["elapsed_ms"] for r in complete)
     return dict(status="requires_independent_review" if len(complete)>=50 else "insufficient_cases",
-                target_cases=50,attempted=len(rows),evaluated=len(complete),median_ms=statistics.median(timing) if timing else None,
+                target_cases=50,max_attempts=len(CASES+RESERVE_CASES),attempted=len(rows),evaluated=len(complete),median_ms=statistics.median(timing) if timing else None,
                 p95_ms=timing[math.ceil(.95*len(timing))-1] if timing else None,cases=rows,
                 reviewer_score=None,rubric={"math_facts":25,"economic_reasoning":25,"tools":20,"personalization":15,"communication":10,"sources_uncertainty":5})

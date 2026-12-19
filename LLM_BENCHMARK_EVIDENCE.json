@@ -7,7 +7,7 @@
   },
   "results": {
     "python": {
-      "passed": 673,
+      "passed": 674,
       "failed": 0
     },
     "node": {
@@ -1391,6 +1391,11 @@
       "status": "measured",
       "peak_rss_bytes": 153878528,
       "scope": "acceptance Python process, excludes Ollama"
+    },
+    "actual_model_procedure": {
+      "target_completed_syntheses": 50,
+      "max_unique_attempts": 60,
+      "deliberate_pre_synthesis_block_not_counted": true
     }
   },
   "acceptance_exit_code": 2

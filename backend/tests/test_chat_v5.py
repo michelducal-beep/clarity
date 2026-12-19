@@ -166,3 +166,29 @@ def test_shared_sample_conflicts():
     facts["tool_future_2"]["panel_receipt"]="x"
     facts["tool_optimization_1"]["sources"]["A"]["data_hash"]="a"
     assert not evidence.checks(facts)
+
+
+def test_real_model_acceptance_reserve_counts_completed_synthesis_only(monkeypatch):
+    import intelligence_acceptance as ia
+    class Reply:
+        def raise_for_status(self): pass
+        def json(self): return {"models":[{"name":"qwen3:8b"}]}
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self,*args): pass
+        async def get(self,*args): return Reply()
+    async def simulate_acceptance_transport(question,*args):
+        # Deliberately blocked case has no synthesis. Mock is confined to this
+        # unit test and is never part of actual acceptance execution.
+        complete=question.question!=ia.CASES[49][1]
+        return {"answer":"fixture","status":"partial_data","diagnostics":{
+            "synthesis":{"status":"complete","generated_tokens":3} if complete else {},
+            "tools":[],"validation":[]}}
+    monkeypatch.setenv("OLLAMA_MODEL","qwen3:8b")
+    monkeypatch.setattr(ia.httpx,"AsyncClient",lambda **kwargs:Client())
+    monkeypatch.setattr(ia.providers,"model_url",lambda:"http://127.0.0.1:11434")
+    monkeypatch.setattr(ia.chat,"answer",simulate_acceptance_transport)
+    result=asyncio.run(ia.model_examples())
+    assert result["attempted"]==51 and result["evaluated"]==50
+    assert len({c["question"] for c in result["cases"]})==51
+    assert result["status"]=="requires_independent_review"
