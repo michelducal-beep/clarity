@@ -64,3 +64,19 @@ Równe kryteria techniczne i odbiorowe, niezależne od wcześniejszej pięciopol
 
 ## 2026-12-19 — V2: oddzielna macierz i procenty
 Najnowszy rejestr 26 modułów wraz z priorytetami i 15 bramkami: [NEWS_RELEASE_ACCEPTANCE.md](NEWS_RELEASE_ACCEPTANCE.md). Nie stosować subiektywnej oceny procentowej jako pomiaru. 26/26 etapów ma mechanizm lub ścieżkę integracji (nie pełną implementację). 4/15 bramek zweryfikowanych = 26,7%; 3 PARTIAL, 2 BROKEN, 6 BLOCKED_EXTERNAL. Testy Python 416/416, Node 25/25, chat replay 126/126 (zakres kontrolowany, to nie coverage kodu ani accuracy finansowa). Wymagana niezależna ocena ekonomiczna 90/100: nie zmierzono. Wiedza sektorowa 147/152 kontrolowany recall, dedup .667 (BROKEN), rzeczywisty Qwen 0/50. RELEASE_READY NIE.
+
+Follow-up: sprawdzono niespójne strony i rzeczywisty tryb public-source+model (0/50, 35 dostępnych realnych klastrów). Zaktualizowana regresja 421 Python, pozostałe metryki bez zmian.
+
+| Grupa odbiorowa V2 | VERIFIED / wymagane kryteria §46 | Procent |
+|---|---:|---:|
+| Okno wiadomości | 1/1 | 100% |
+| Deduplikacja | 0/1 | 0% |
+| Encje i klasyfikacja | 0/2 | 0% |
+| Wykrywanie istotnych zdarzeń | 0/1 | 0% |
+| AI, fakty, fallback, ucięcia, ocena użytkowa, 50 inferencji | 0/6 | 0% |
+| Matematyka (kontrolowany zakres) | 2/2 | 100% |
+| Zachowanie UI | 1/1 | 100% |
+| Brak otwartych P0/P1 | 0/1 | 0% |
+| Razem | 4/15 | 26,7% |
+
+Mianowniki to wyłącznie określone bramki, nie szacowany poziom ukończenia kodu. Szczegółowy rejestr 26 etapów ma 5 VERIFIED (19,2%), 17 PARTIAL, 1 BROKEN, 3 BLOCKED_EXTERNAL. 421/421 testów backendowych (5 dodatkowych po pierwszym commicie V2) to pass rate, nie coverage kodu.

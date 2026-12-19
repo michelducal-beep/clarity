@@ -66,8 +66,13 @@ git pull --ff-only origin develop
 .\news_acceptance_v2.ps1
 .\news_acceptance_v2.ps1 -PublicSources
 .\news_acceptance_v2.ps1 -Model
+.\news_acceptance_v2.ps1 -PublicSources -Model
 ```
 
-Skrypt tworzy izolowaną SQLite, nie sięga do portfela ani kluczy komercyjnych; publiczny test Fed/ECB/FRED bez kluczy tylko po jawnym przełączniku. Model wymaga skonfigurowanego lokalnego Qwen3 8B; brak modelu daje kod 2. Raport JSON zawiera czas, wynik i statusy, szczyt alokacji raportowany przez tracemalloc (nie całkowity RSS), przed/po nvidia-smi, jeśli dostępne (nie szczyt VRAM w trakcie generacji). Uruchom `ollama ps` i monitoring Windows podczas obliczeń, rzeczywisty pomiar RAM/VRAM szczytowy nadal otwarty. Nie publikować .env ani zawartości prywatnego portfela. Weryfikacja integracji z kluczami wyłącznie na sprzęcie właściciela, w istniejących budżetach. 
+Skrypt tworzy izolowaną SQLite, nie sięga do portfela ani kluczy komercyjnych; publiczny test Fed/ECB/FRED bez kluczy tylko po jawnym przełączniku. Model wymaga skonfigurowanego lokalnego Qwen3 8B; brak modelu daje kod 2. Raport JSON zawiera czas, wynik i statusy, szczyt alokacji raportowany przez tracemalloc (nie całkowity RSS), szczyt RSS procesu Python (nie Ollama) oraz próbki VRAM i GPU w trakcie generacji (jeśli nvidia-smi dostępny; nie gwarantują prawdziwego maksimum). Uruchom `ollama ps` i monitoring Windows podczas obliczeń, szczyt RAM Ollama nadal otwarty. Nie publikować .env ani zawartości prywatnego portfela. Weryfikacja integracji z kluczami wyłącznie na sprzęcie właściciela, w istniejących budżetach. 
 
 Regresja przeglądarkowa: Chromium/WebKit 16/16 online/offline (4 szerokości × 2 × 2) i 8/8 chat browser z jawnym statusem unverified_interpretation. Zewnętrzny CI nowej wersji wymaga potwierdzenia po publikacji.
+
+Łączne przełączniki PublicSources+Model oznaczają tylko rzeczywiste pobrane zdarzenia, bez dopełniania fikcyjnymi. W próbie 35 dostępnych klastrów, 0 rzeczywistych generacji, FRED DFF access_denied; peak RSS procesu Python 156069888 B, GPU brak. Próg 50 rzeczywiście zakończonych analiz pozostaje niezrealizowany; raport oddziela próby od realnie wygenerowanych tokenów. Status insufficient_cases przy nieosiągnięciu 50.
+
+Ostateczna lokalna regresja: Python 421/421, Node 25/25, TS/build/Ruff PASS, browser 16/16, chat browser 8/8, chat replay 126/126. Kryteria i status nie zmieniły się po dodaniu 5 regresji. Tabela grup procentowych w FUNCTIONALITY_MATRIX.md. Poprzedni CI 50435629124 success, pierwszy CI V2 50482127448 rozpoczęty.

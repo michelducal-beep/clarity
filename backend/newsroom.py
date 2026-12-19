@@ -247,7 +247,7 @@ async def poll_marketaux(now, prior):
     if isinstance(cursor,dict):
         try:
             start,end,page=datetime.fromisoformat(cursor["start"]),datetime.fromisoformat(cursor["end"]),int(cursor["page"])
-            if not floor-timedelta(days=1)<=start<=end<=now or not 1<=page<=200:
+            if not floor-timedelta(days=1)<=start<=end<=now or not 1<=page<=200 or len(cursor.get("seen",[]))>2000 or (page>1 and not cursor.get("seen")):
                 raise ValueError()
         except (ValueError,TypeError,KeyError):
             cursor=None
@@ -256,8 +256,11 @@ async def poll_marketaux(now, prior):
         if prior.get("query_complete") and prior.get("covered_through"):
             start=max(floor,datetime.fromisoformat(prior["covered_through"])-timedelta(hours=2))
         end,page=now,1
+    seen=set(cursor.get("seen",[])) if cursor else set()
+    expected_found=cursor.get("found") if cursor else None
+    expected_limit=cursor.get("limit") if cursor else None
     state=dict(prior,checked=_stamp(now),status="partial_coverage",query_complete=False)
-    state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page)
+    state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page,seen=sorted(seen),found=expected_found,limit=expected_limit)
     accepted=0
     changes=0
     try:
@@ -268,13 +271,30 @@ async def poll_marketaux(now, prior):
             if (not isinstance(data,list) or not all(type(meta.get(k)) is int for k in ("found","returned","limit","page"))
                 or meta["page"]!=page or not 1<=meta["limit"]<=10 or not 0<=meta["returned"]==len(data)<=meta["limit"] or meta["found"]<len(data)):
                 raise IntegrationUnavailable("Malformed Marketaux pagination")
+            # A short or repeated page is not evidence that the whole query
+            # was covered. A provider reindex can change the total even for
+            # a frozen end timestamp; restart rather than certify a gap.
+            from live_context import _article
+            normalized=[_article(r) for r in data]
+            ids={r["article_id"] for r in normalized if r}
+            remaining=max(0,meta["found"]-(page-1)*meta["limit"])
+            lower=(start-timedelta(seconds=1)).replace(microsecond=0)
+            upper=end.replace(microsecond=0)+timedelta(seconds=1)
+            if (len(ids)!=len(data) or seen.intersection(ids)
+                or len(data)!=min(remaining,meta["limit"])
+                or (expected_found is not None and meta["found"]!=expected_found)
+                or (expected_limit is not None and meta["limit"]!=expected_limit)
+                or any(not r or not lower<=datetime.fromisoformat(r["published"])<upper for r in normalized)):
+                state["cursor"]=None
+                raise IntegrationUnavailable("Malformed Marketaux inconsistent page scope")
             valid,changed=_changes(data)
-            if valid!=len(data):
-                raise IntegrationUnavailable("Malformed Marketaux article timestamps or fields")
+            expected_found=meta["found"]
+            expected_limit=meta["limit"]
+            seen.update(ids)
             await feed([0]*len(assets),public_payload=payload)
             accepted+=valid
             changes+=changed
-            complete=meta["returned"]<meta["limit"] or page*meta["limit"]>=meta["found"]
+            complete=page*meta["limit"]>=meta["found"]
             state.update(last_success=_stamp(now),items=accepted,changed=changes,found=meta["found"],query_complete=complete)
             if complete:
                 previous_start=prior.get("covered_from") if prior.get("covered_through") and datetime.fromisoformat(prior["covered_through"])>=start else None
@@ -282,7 +302,7 @@ async def poll_marketaux(now, prior):
                              covered_through=_stamp(end),cursor=None)
             else:
                 page+=1
-                state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page)
+                state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page,seen=sorted(seen),found=expected_found,limit=expected_limit)
             _record("marketaux",state)
             if complete or page>200:
                 break
@@ -308,7 +328,7 @@ async def poll_source(source, at=None):
                     dates.append(_stamp(dt))
             except (TypeError,ValueError,KeyError):
                 continue
-        row=dict(checked=_stamp(now),last_success=_stamp(now),status="success" if changed else "no_new_items",
+        row=dict(checked=_stamp(now),last_success=_stamp(now),status="partial_parse" if valid!=len(raw) else "success" if changed else "no_new_items",
                  fetched=len(raw),items=valid,changed=changed,response_oldest=min(dates,default=None),response_newest=max(dates,default=None),
                  query_complete=False,coverage_kind="issuer_filings_snapshot" if source=="sec" else "rss_snapshot")
     except Exception as exc:

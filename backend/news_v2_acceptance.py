@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 import time
 import tracemalloc
+import threading
+import sys
 from datetime import datetime, timezone
 import numpy as np
 from dotenv import load_dotenv
@@ -30,6 +32,62 @@ def device_metrics():
         return {"status":"measured","gpu":[dict(zip(("vram_total_mib","vram_used_mib","utilization_pct"),map(int,line.split(",")))) for line in p.stdout.splitlines()]}
     except (OSError,ValueError,subprocess.SubprocessError):
         return {"status":"not_available"}
+
+def peak_process_memory():
+    """OS-reported process peak RSS; excludes local Ollama process."""
+    try:
+        if sys.platform=="win32":
+            import ctypes
+            from ctypes import wintypes
+            class Counters(ctypes.Structure):
+                _fields_=[("cb",wintypes.DWORD),("PageFaultCount",wintypes.DWORD)]+[
+                    (field,ctypes.c_size_t) for field in ("PeakWorkingSetSize","WorkingSetSize","QuotaPeakPagedPoolUsage",
+                    "QuotaPagedPoolUsage","QuotaPeakNonPagedPoolUsage","QuotaNonPagedPoolUsage","PagefileUsage","PeakPagefileUsage")]
+            data=Counters();data.cb=ctypes.sizeof(data)
+            kernel=ctypes.windll.kernel32
+            kernel.GetCurrentProcess.restype=wintypes.HANDLE
+            fn=ctypes.windll.psapi.GetProcessMemoryInfo
+            fn.argtypes=[wintypes.HANDLE,ctypes.POINTER(Counters),wintypes.DWORD]
+            if not fn(kernel.GetCurrentProcess(),ctypes.byref(data),data.cb):
+                raise OSError()
+            peak=data.PeakWorkingSetSize
+        else:
+            import resource
+            peak=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*(1 if sys.platform=="darwin" else 1024)
+        return dict(status="measured",peak_rss_bytes=int(peak),scope="acceptance Python process, excludes Ollama")
+    except (OSError,AttributeError,ImportError):
+        return dict(status="not_available")
+
+class GPUSampler:
+    def __init__(self):
+        self.stop=threading.Event()
+        self.samples=0
+        self.peaks=[]
+        self.thread=None
+    def run(self):
+        while not self.stop.is_set():
+            report=device_metrics()
+            if report["status"]=="measured":
+                self.samples+=1
+                while len(self.peaks)<len(report["gpu"]):
+                    self.peaks.append(dict(vram_used_mib=0,utilization_pct=0))
+                for peak,sample in zip(self.peaks,report["gpu"]):
+                    for key in peak:
+                        peak[key]=max(peak[key],sample[key])
+            if self.stop.wait(2):
+                break
+    def __enter__(self):
+        if shutil.which("nvidia-smi"):
+            self.thread=threading.Thread(target=self.run,daemon=True)
+            self.thread.start()
+        return self
+    def __exit__(self,*args):
+        self.stop.set()
+        if self.thread:
+            self.thread.join(timeout=12)
+    def report(self):
+        return dict(status="sampled" if self.samples else "not_available",samples=self.samples,
+                    interval_seconds=2,peak_observed=self.peaks,scope="device-wide, observed samples not true peak")
 
 def scenarios():
     """Controlled common-return benchmark; NOT measured market paths."""
@@ -86,11 +144,19 @@ async def execute(args):
         if args.public_sources:
             result["sources"]=await run_sources()
         if args.model:
-            # Fresh isolated second DB avoids public pending jobs blocking
-            # the fixed benchmark cases. No account or portfolio read.
-            os.environ["CLARITY_DB"]=str(Path(work)/"model.sqlite")
-            result["local_model"]=await acceptance.model_examples()
+            # Request both switches to run actual inference on downloaded
+            # public events (no manufactured cases to pad to 50).
+            public_events=None
+            if args.public_sources:
+                import news_events
+                public_events=store.records(news_events.EVENTS)
+            else:
+                os.environ["CLARITY_DB"]=str(Path(work)/"model.sqlite")
+            with GPUSampler() as sampler:
+                result["local_model"]=await acceptance.model_examples(public_events=public_events)
+            result["gpu_during_model"]=sampler.report()
         result["gpu_after"]=device_metrics()
+        result["process_memory"]=peak_process_memory()
         return result
 
 def main():
@@ -101,7 +167,7 @@ def main():
     load_dotenv(Path(__file__).with_name(".env"))
     report=asyncio.run(execute(args))
     print(json.dumps(report,ensure_ascii=False,indent=2))
-    if args.model and report["local_model"]["status"]=="blocked":
+    if args.model and report["local_model"]["status"] in ("blocked","insufficient_cases"):
         raise SystemExit(2)
 
 if __name__=="__main__":

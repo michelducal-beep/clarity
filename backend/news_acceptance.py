@@ -116,27 +116,33 @@ def relevance_benchmark():
                 scope="synthetic explicit known links only; not independent economic relevance")
 
 
-async def model_examples():
+async def model_examples(*, public_events=None):
     # Use only the configured local service, never cloud or live portfolio data.
+    dataset_scope="real_public_archived_events" if public_events is not None else "controlled_authored_titles"
     model = os.getenv("OLLAMA_MODEL")
     if not model or not model.lower().startswith("qwen3:8b"):
-        return dict(status="blocked", reason="Configured local Qwen3 8B required", evaluated=0)
+        return dict(status="blocked", reason="Configured local Qwen3 8B required", evaluated=0,dataset_scope=dataset_scope,available=len(public_events) if public_events is not None else 50)
     import httpx
     try:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
             response = await client.get(providers.model_url()+"/api/tags")
             response.raise_for_status()
             if model not in {m["name"] for m in response.json()["models"]}:
-                return dict(status="blocked", reason="Local model not installed", evaluated=0)
+                return dict(status="blocked", reason="Local model not installed", evaluated=0,dataset_scope=dataset_scope)
     except Exception:
-        return dict(status="blocked", reason="Local service unavailable", evaluated=0)
-    selected = [(c,t) for index in range(10) for c,titles in CASES.items() for t in titles[index:index+1]][:50]
+        return dict(status="blocked", reason="Local service unavailable", evaluated=0,dataset_scope=dataset_scope)
+    if public_events is None:
+        selected = [(c,t,None) for index in range(10) for c,titles in CASES.items() for t in titles[index:index+1]][:50]
+    else:
+        selected=[(e["category"],e["title"],e) for e in sorted(public_events,key=lambda r:(r["published"],r["id"]))[:50]]
     output = []
-    for i,(category,title) in enumerate(selected):
-        published = (datetime.now(timezone.utc)-timedelta(days=1+3*i)).isoformat()
-        uid, = lc.archive_articles([dict(title=title, source=f"fixture-{i}", published_at=published)])
-        # Each example is distinct; previous cases cannot affect the prompt.
-        event = store.get_record(ne.EVENTS, uid)
+    for i,(category,title,event) in enumerate(selected):
+        if event is None:
+            published = (datetime.now(timezone.utc)-timedelta(days=1+3*i)).isoformat()
+            uid, = lc.archive_articles([dict(title=title, source=f"fixture-{i}", published_at=published)])
+            event = store.get_record(ne.EVENTS, uid)
+        else:
+            uid=event["id"]
         providers.ollama_trace.set(())
         started=time.perf_counter()
         await ne.process_one(model,event["revision"])
@@ -145,8 +151,11 @@ async def model_examples():
         result = store.get_record(ne.ANALYSES, event["revision"])
         job = store.get_record(ne.JOBS,event["revision"])
         output.append(dict(category=category,title=title,job=job["status"],analysis=result,elapsed_ms=elapsed_ms,transport=list(providers.ollama_trace.get())))
-    return dict(status="requires_independent_review", evaluated=len(output),
-                complete=sum(bool(r["analysis"] and r["analysis"].get("completeness") == "structured") for r in output),
+    generated=sum(any((t.get("generated_tokens") or 0)>0 for t in r["transport"]) for r in output)
+    complete=sum(bool(r["analysis"] and r["analysis"].get("completeness")=="structured") for r in output)
+    return dict(status="requires_independent_review" if generated>=50 and complete>=50 else "insufficient_cases",
+                dataset_scope=dataset_scope,target_cases=50,available=len(public_events) if public_events is not None else 50,
+                attempted=len(output),evaluated=generated,complete=complete,
                 persisted=sum(r["analysis"] is not None for r in output),
                 actual_transport_cases=sum(bool(r["transport"]) for r in output),
                 truncated_or_invalid_cases=sum(any(t.get("stop") in ("length","invalid_json") or t.get("done_reason")=="length" for t in r["transport"]) for r in output),

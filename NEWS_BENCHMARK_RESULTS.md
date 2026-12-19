@@ -37,3 +37,5 @@ Known-link portfolio event recall: 20 controlled titles, 12 expected relevant (d
 
 ## V2 2026-12-19
 Offline `backend/news_v2_acceptance.py`: 152 autorskich przypadków retrieval 147/152 (96.71%); wcześniejsze 150 prostych tytułów Macro-F1 1.0, nowa taksonomia bez niezależnej walidacji; final challenge 16 par F1 .667 (4 TP, 0 FP, 4 FN); encje 8 przypadków F1 1.0; relevance 20 kontrolowanych 12 TP, 0 FP/FN; realne 35 artykułów Fed/ECB i 9 w 168 h, nie pełne pokrycie. Qwen 0/50, brak GPU. Scenariusze 1000/5000/10000 ścieżek: syntetyczny performance, brak market calibration. 416/416 Python, 25/25 Node, 126/126 chat replay. Metryki niezależnego użytkownika i eksperta niezmierzone; raport CI artifact news-v2-acceptance.json. Szczegóły NEWS_RELEASE_ACCEPTANCE.md.
+
+Follow-up: 35 realnych klastrów do odbioru Qwen, model niedostępny 0/50. Skrypt mierzy szczyt RSS procesu Python (156069888 B w tej próbie) i próbkuje GPU jeśli dostępne. Nie utożsamia transportu z wygenerowanymi tokenami.

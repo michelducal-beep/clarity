@@ -185,3 +185,45 @@ def test_model_unit_magnitude_rejected(clock):
     bad=dict(good,kind="hypothesis",statement="Może to oznaczać $5 million.",direction="uncertain")
     result=ne.validate(json.dumps({"claims":[good,bad],"missing_data":[]}),event)
     assert result["discarded"]==1 and len(result["claims"])==1
+
+@pytest.mark.parametrize("problem",["early_empty","duplicate","changed_total","out_of_scope"])
+def test_marketaux_does_not_certify_inconsistent_query(clock,monkeypatch,problem):
+    monkeypatch.setenv("NEWS_MARKETAUX_MAX_PAGES","1")
+    a=raw(clock-timedelta(days=1),"NVIDIA earnings report","WireA")
+    async def news_page(start,end,page):
+        if page==1:
+            return dict(meta=dict(found=2,returned=1,limit=1,page=1),data=[a])
+        rows=[] if problem=="early_empty" else [a] if problem=="duplicate" else [
+            raw(clock-timedelta(days=8 if problem=="out_of_scope" else 2),"Apple earnings report","WireB")]
+        return dict(meta=dict(found=3 if problem=="changed_total" else 2,returned=len(rows),limit=1,page=2),data=rows)
+    monkeypatch.setattr(newsroom.providers,"news_page",news_page)
+    first=asyncio.run(newsroom.poll_source("marketaux",clock))
+    assert first["cursor"]["page"]==2
+    second=asyncio.run(newsroom.poll_source("marketaux",clock+timedelta(minutes=15)))
+    assert not second["query_complete"] and second["status"]=="parse_error" and second["cursor"] is None
+    assert len(store.records(ne.ARTICLES))==1
+
+def test_public_acceptance_does_not_pad_or_count_transport_failure(clock,monkeypatch):
+    import news_acceptance as acceptance
+    import httpx
+    uid,=lc.archive_articles([raw(clock-timedelta(hours=1),"NVIDIA earnings report","Fed-test")])
+    event=store.get_record(ne.EVENTS,uid)
+    monkeypatch.setenv("OLLAMA_MODEL","qwen3:8b")
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return {"models":[{"name":"qwen3:8b"}]}
+    class Client:
+        def __init__(self,*args,**kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self,*args): pass
+        async def get(self,*args): return Response()
+    async def transport_failure(*args,**kwargs):
+        ne.providers.ollama_trace.set(({"status":"error","generated_tokens":None},))
+        return False
+    monkeypatch.setattr(httpx,"AsyncClient",Client)
+    monkeypatch.setattr(ne,"process_one",transport_failure)
+    result=asyncio.run(acceptance.model_examples(public_events=[event]))
+    assert result["dataset_scope"]=="real_public_archived_events"
+    assert result["attempted"]==result["available"]==1
+    assert result["evaluated"]==result["complete"]==0 and result["status"]=="insufficient_cases"
+    assert len(store.records(ne.EVENTS))==1
