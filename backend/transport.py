@@ -29,6 +29,7 @@ HOSTS = {
     "www.ecb.europa.eu": "ECB",
     "www.federalreserve.gov": "Fed",
     "fred.stlouisfed.org": "FRED",
+    "api.stlouisfed.org": "FRED",
     "api.gleif.org": "GLEIF",
 }
 events = defaultdict(dict)

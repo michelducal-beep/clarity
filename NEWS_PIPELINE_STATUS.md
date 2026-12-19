@@ -20,3 +20,7 @@ Source polling remains explicitly enabled by existing NEWS_INTERVAL_MINUTES >= 1
 Updated acceptance register, detailed statuses and denominator: see [FUNCTIONALITY_MATRIX.md](FUNCTIONALITY_MATRIX.md). Controlled checks are not equivalent to actual external data/model quality. 
 
 Actual unauthenticated adapter integration in disposable SQLite: Fed returned 20, ECB returned 10; pipeline persisted all 30 distinct articles, 30 clusters and 30 pending jobs. Metadata checks PASS. FRED endpoint returned HTTP 403 (BLOCKED_EXTERNAL); the strict parser passes controlled dates but cannot resolve an access denial. No credentialed or paid probe was attempted.
+
+Third iteration: former 16-pair challenge 8/8 duplicate positives and 8/8 negatives now pass (tuned regression); new 16-pair challenge F1 .222 (1 TP, 0 FP, 7 FN) fails .95. New 12 entity cases F1 .952 (10 TP, 1 FP, 0 FN), controlled acceptance only. Real-world corpus remains unverified. Local prompt v2 uses only previously available archived public context, conditional hypotheses, horizons and countercases. New official FRED keyed route passes a controlled transport test; live keyed access not tested. No paid API was activated.
+ 
+The Research Lab candidate/review endpoints expose public outcome receipts and require explicit operator confirmation. Controlled test with 10 separate public events verifies the full settlement → approval → Factory finding path; real independent evidence, operator review and outcome horizon collection remain open.

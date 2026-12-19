@@ -54,12 +54,14 @@ def capture(items, registry):
 def settle():
     now = datetime.now(UTC)
     cache = {}
+    metadata = {}
 
     def prices(source, symbol):
         uid = f"{lf.VERSION}:{source}:{symbol}"
         if uid not in cache:
             row = store.get_record("live_bars", uid)
             cache[uid] = row["bars"] if row else {}
+            metadata[(source,symbol)] = {k:row.get(k) for k in ("source","symbol","retrieved","version")} if row else {}
         return cache[uid]
 
     updates = {}
@@ -108,6 +110,16 @@ def settle():
                         market_model=impact.market_model_reaction(aa,bb,len(pre),n)
                     except (KeyError,ValueError,TypeError,ArithmeticError):
                         pass
+                try:
+                    bars_used = {name:[{"date":d,"price":lf.number(t[d]["price"])} for d in days[:n+1]]
+                                 for name,t in (("asset",a),("benchmark",b))}
+                except (KeyError,ValueError,TypeError,ArithmeticError):
+                    continue
+                receipts = {name:metadata[(row["source"],row[field])] for name,field in (("asset","symbol"),("benchmark","benchmark"))}
+                provenance = dict(series=receipts, closes=bars_used, currency="USD", method="common daily adjusted closes for equities / USD prices for crypto")
+                proof_complete = all(v.get("source")==row["source"] and v.get("symbol")==row[field] and v.get("retrieved") and v.get("version")==lf.VERSION
+                                     for name,field in (("asset","symbol"),("benchmark","benchmark")) for v in [receipts[name]])
+                import news_events
                 updates[key] = dict(
                     row,
                     horizon=n,
@@ -118,6 +130,8 @@ def settle():
                     benchmark_return=y,
                     excess=x - y,
                     market_model=market_model,
+                    price_receipt=provenance, price_receipt_hash=news_events.digest(provenance),
+                    review_eligible=bool(proof_complete and row.get("event_revision")),
                     validation_status="observed_unverified",
                     limitations=["non_causal", "other_concurrent_events_not_controlled"],
                 )

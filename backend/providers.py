@@ -290,20 +290,15 @@ async def ecb():
 
 async def fred():
     from datetime import date
-    from regimes import parse
-
-    data = await fetch(
-        "https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": "DFF"}, raw=True
-    )
+    from regimes import fetch_series
     try:
-        # Share the date-bounded current-vintage parser; do not assume the
-        # final CSV row is chronologically latest or already observable.
-        values = parse("DFF", data, date.today())
+        # Use the same validated, current-vintage adapter as the macro panel.
+        values, input_id, transport = await fetch_series("DFF", date.today())
         day = max(values)
         rate = values[day]
         if not -100 < rate < 100:
             raise ValueError()
         return dict(series="DFF", date=date.fromisoformat(day),
-                    percent=rate, source="FRED")
+                    percent=rate, source="FRED", input_id=input_id, transport=transport)
     except (IndexError, ValueError, TypeError, UnicodeError):
         raise IntegrationUnavailable("Invalid FRED data")

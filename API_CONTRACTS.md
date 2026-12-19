@@ -82,3 +82,9 @@ Wszystkie endpointy /live/factory wymagają tokenu serwera. [Sterowanie kolejką
 - Job state `waiting_model` persists through local service outages, retrying with bounded backoff; validation errors have a finite retry allowance. Multi-label `categories`, `possible_conflicting_events`, `impact_score_version`, `importance_class`, `relevance_status` are additive. No automatic direction inference.
 - Event detail `context.portfolio_risk` is a current cached historical risk panel, missing status when stale or incomplete. `context.outcome_validation` is append-only observed unverified reaction for this event, separate from prior analogues; `market_model` is conditional OLS residual or insufficient_evidence. 
 - `GET /news/schedule` persists source health and last successful poll. `LIVE_DAILY_REACTIONS=1` with active news schedule permits public outcome series refresh (at most 24/day; existing adapter budgets still apply); no private portfolio required. 
+
+### Public observed research receipts
+- GET /research-lab/observed?limit=100 lists public settled outcomes, receipt hash, eligibility and prior review (authorized server routes).
+- POST /research-lab/observed/review with observation_id, decision (approve/reject), confirmed_by_operator=true, evidence_url (HTTPS), and note. Approval requires original event revision and validated provider price receipt, verifies point-in-time availability and recomputes paths; persists separate research record and review receipt. No model promotion, no portfolio contents, no trade. Duplicate identical review returns its receipt; conflict 409; incomplete/nonreproducible evidence 422.
+- Existing Factory synthesis uses the newly approved measured return observations under its sample requirements. Source evidence and prior model analysis are not changed.
+- Optional server-only FRED_API_KEY selects the official JSON observations API instead of CSV; the key never enters browser or model payload.

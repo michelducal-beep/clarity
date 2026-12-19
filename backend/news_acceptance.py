@@ -89,7 +89,8 @@ async def model_examples():
         job = store.get_record(ne.JOBS,event["revision"])
         output.append(dict(category=category,title=title,job=job["status"],analysis=result))
     return dict(status="requires_independent_review", evaluated=len(output),
-                complete=sum(r["analysis"] is not None for r in output), examples=output)
+                complete=sum(bool(r["analysis"] and r["analysis"].get("completeness") == "structured") for r in output),
+                persisted=sum(r["analysis"] is not None for r in output), examples=output)
 
 
 if __name__ == "__main__":
@@ -98,7 +99,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).with_name(".env"))
-    report = {"deterministic": benchmark(), "matching": matching_benchmark(), "matching_holdout": matching_benchmark("news_matching_holdout.json")}
+    report = {"deterministic": benchmark(), "matching": matching_benchmark(), "matching_holdout": dict(matching_benchmark("news_matching_holdout.json"), status="tuned_regression_not_independent"),
+              "matching_challenge": matching_benchmark("news_matching_challenge.json")}
     if args.model:
         with tempfile.TemporaryDirectory() as work:
             os.environ["CLARITY_DB"] = str(Path(work)/"acceptance.sqlite3")

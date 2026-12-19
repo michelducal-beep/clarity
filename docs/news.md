@@ -22,3 +22,6 @@ Pamięć procesu przechowuje do 256 wyników przez godzinę, według wersji prom
 Wybranie nagłówka ustawia as_of na czas jego publikacji. Edycja tekstu przełącza na analizę bieżącą. Serwer odrzuca datę z przyszłości. Przekazuje maksymalnie trzy podobne nagłówki, dwie aktywne relacje i dwa opisy zdarzeń zakończonych przed badanym dniem, bez liczbowych stóp zwrotu. Dla analizy datowanej wymagane są czas publikacji i czas pozyskania powiązanych nagłówków ze strefą czasową. Starsze wpisy bez czasu pozyskania mogą posłużyć wyłącznie do analizy bieżącej.
 
 Przeszukiwane jest ostatnie 500 zapisów wiadomości oraz po 250 ostatnio aktualizowanych relacji i wyników. Rejestr i treści mogą być korygowane. Filtry czasu ograniczają ryzyko użycia późniejszej informacji, lecz nie gwarantują historycznie pełnego odtworzenia archiwum. Liczba fragmentów nie jest miarą wiarygodności.
+
+### Dostęp do FRED
+Domyślnie działa dotychczasowa publiczna ścieżka CSV. Opcjonalnie skonfiguruj własny zarejestrowany FRED_API_KEY tylko w prywatnym backend/.env, jeżeli chcesz używać oficjalnego API JSON. Obowiązuje ten sam budżet dostawcy. Nie przesyłaj klucza w czacie ani do przeglądarki. Rzeczywiste połączenie z kluczem nadal wymaga odbioru na urządzeniu właściciela.

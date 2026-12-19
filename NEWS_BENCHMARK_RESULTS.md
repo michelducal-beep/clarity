@@ -18,3 +18,14 @@ Offline controlled metrics via news_acceptance.py (current CI publishes news-acc
 The 16 dedup holdout cases were authored after aliases were defined, and were not used to tune the dedup algorithm; they are hypothetical and not independently labeled by a third party. The held-out entity false positive was fixed, so the post-fix number is NOT independent. More diverse real-world holdout still required. Models and market feeds were not simulated as real results. 75 independent Decimal exposure combinations remain passing; 50 actual Qwen completions: 0, BLOCKED_EXTERNAL.
 
 Real source smoke test separate from synthetic fixtures: Fed 20 + ECB 10 → articles 30, clusters 30, pending 30, metadata PASS (actual adapter and actual isolated SQLite, not a model benchmark). FRED HTTP 403. No real model inference on these reports.
+
+## Third iteration — 2026-12-19
+| Suite | Count | Result | Interpretation |
+|---|---:|---|---|
+| Taxonomy | 150 | Macro-F1 1.000 | controlled regression |
+| Development dedup | 32 | F1 1.000 | controlled regression |
+| Former holdout pairs | 16 | F1 .545 → 1.000 (8 TP, 0 FP, 0 FN) | tuned, not independent |
+| New challenge dedup | 16 | **F1 .222** (1 TP, 0 FP, 7 FN) | failed, not used to tune this revision |
+| New challenge entity | 12 | F1 .952 (10 TP, 1 FP, 0 FN) | synthetic challenge passes threshold, Apple pie false positive remains |
+ 
+The new challenge was written after the third revision of the matcher and has not been used to tune it. It is intentionally more paraphrastic and not statistically representative or third-party labeled. The previous challenge remains useful as regression. Dedup stays BROKEN; the conservative matcher misses economically equivalent reports and must not be certified on the development corpus. Model-backed matching and actual representative independent labels remain unvalidated. Model acceptance now counts strictly structured analyses separately from persisted partial results. Real Qwen evaluated 0/50 (blocked).

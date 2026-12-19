@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 import numpy as np
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 import store
@@ -434,6 +434,113 @@ def ingest(batch: Batch):
         raise HTTPException(422, "Duplicate event identifiers")
     store.archive(ARCHIVE, indexed)
     return {"stored": len(indexed)}
+
+
+class OutcomeReview(Strict):
+    observation_id: str = Field(pattern=r"^[a-f0-9]{64}:(?:1|5|10|20|60)$")
+    decision: Literal["approve", "reject"]
+    confirmed_by_operator: Literal[True]
+    evidence_url: str = Field(min_length=8,max_length=500)
+    note: str = Field(min_length=20,max_length=1000)
+
+
+REVIEW_ARCHIVE="news_outcome_reviews_v1"
+
+
+@router.get("/observed")
+def observed_candidates(limit: int=Query(default=100,ge=1,le=500)):
+    """Only public events and measured outcomes; no access to private books."""
+    import observed
+    rows=store.records(observed.DONE, limit=limit)
+    ids=[r["uid"]+":"+str(r["horizon"]) for r in rows]
+    reviews=store.batch(REVIEW_ARCHIVE,ids)
+    return {"items":[dict(row, observation_id=uid, review=reviews.get(uid))
+                     for uid,row in zip(ids,rows)]}
+
+
+@router.post("/observed/review")
+def review_outcome(req: OutcomeReview):
+    """Explicit owner/operator review, never a model tool. Verify measured
+    paths, preserve original event/analysis and create a separate receipt."""
+    import math
+    from urllib.parse import urlsplit
+    import news_events
+    import observed
+    try:
+        url=urlsplit(req.evidence_url)
+        if url.scheme!="https" or not url.hostname or url.username or url.password:
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(422,"Use an HTTPS evidence URL")
+    request=req.model_dump(mode="json")
+    with store.database(serialized=True) as sql:
+        row=news_events.read(sql,observed.DONE,req.observation_id)
+        if not row:
+            raise HTTPException(404,"Unknown observed outcome")
+        prior=news_events.read(sql,REVIEW_ARCHIVE,req.observation_id)
+        if prior:
+            if prior["request"]==request:
+                return prior
+            raise HTTPException(409,"Outcome already reviewed; prior receipt preserved")
+        receipt=dict(request=request,reviewed_at=now().isoformat(),status="rejected",
+                     outcome_id=req.observation_id, event_revision=row.get("event_revision"),
+                     price_receipt_hash=row.get("price_receipt_hash"), observation=None)
+        if req.decision=="approve":
+            evidence=row.get("price_receipt")
+            event=news_events.read(sql,news_events.REVISIONS,row.get("event_revision") or "")
+            if not row.get("review_eligible") or not evidence or not event or event["id"]!=row["event"]:
+                raise HTTPException(422,"Missing point-in-time price or event provenance")
+            if news_events.digest(evidence)!=row["price_receipt_hash"]:
+                raise HTTPException(422,"Price receipt mismatch")
+            try:
+                from live_features import number
+                if datetime.fromisoformat(event["acquired"]) > datetime.fromisoformat(row["seen"]) or event["published"] != row["published"]:
+                    raise ValueError()
+                h=row["horizon"]
+                a,b=(evidence["closes"][k] for k in ("asset","benchmark"))
+                dates=[x["date"] for x in a]
+                if (len(a)!=h+1 or len(b)!=h+1 or dates!=[x["date"] for x in b]
+                    or dates!=sorted(set(dates)) or dates[0]!=row["start"] or dates[-1]!=row["end"]):
+                    raise ValueError()
+                paths=[[number(x["price"])/number(seq[0]["price"])-1 for x in seq] for seq in (a,b)]
+                if not all(math.isclose(path[-1],row[key],rel_tol=0,abs_tol=1e-12)
+                           for path,key in zip(paths,("asset_return","benchmark_return"))):
+                    raise ValueError()
+                benchmark={"SPY.US":"SPY","bitcoin":"BTC"}[row["benchmark"]]
+                if benchmark==row["asset"]:
+                    raise ValueError()
+                # Daily closes have date granularity, not actual execution
+                # timestamps. Use end-of-day UTC as conservative availability.
+                entry=datetime.fromisoformat(dates[0]+"T23:59:59+00:00")
+                outcome=datetime.fromisoformat(dates[-1]+"T23:59:59+00:00")
+                for source in evidence["series"].values():
+                    retrieved=datetime.fromisoformat(source["retrieved"])
+                    if not outcome <= retrieved <= datetime.fromisoformat(row["closed"]):
+                        raise ValueError()
+                obs=Observation(event_id=row["event"],title=event["title"],category=row["category"],
+                    asset=row["asset"],benchmark=benchmark,currency="USD",horizon=h,
+                    published=datetime.fromisoformat(row["published"]),available=datetime.fromisoformat(row["seen"]),
+                    entry=entry,outcome=outcome,asset_return=paths[0][-1],benchmark_return=paths[1][-1],
+                    path=paths[0],benchmark_path=paths[1],verified=True,quality=1,
+                    source=("Operator-confirmed observed closes: "+req.evidence_url)[:500])
+            except (ValueError,TypeError,KeyError,ArithmeticError):
+                raise HTTPException(422,"Invalid or nonreproducible observed prices")
+            if news_events.read(sql,ARCHIVE,obs.uid()):
+                raise HTTPException(409,"Research observation already exists")
+            store.archive_in(sql,ARCHIVE,{obs.uid():obs.model_dump(mode="json")})
+            receipt.update(status="approved_observed_returns",observation=obs.uid(),
+                           limitation="operator confirmed observed prices, not causal economic hypothesis")
+        store.archive_in(sql,REVIEW_ARCHIVE,{req.observation_id:receipt})
+    # Refresh the existing verified findings engine, never promote model
+    # claims. Insufficient sample stays uncompiled (existing min sample).
+    if req.decision=="approve":
+        try:
+            import findings
+            findings.compile_rows(load_events())
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning("Verified findings refresh pending")
+    return receipt
 
 
 @router.post("/report")

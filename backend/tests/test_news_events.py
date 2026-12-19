@@ -321,3 +321,59 @@ def test_observed_market_model_is_append_only(db):
     assert outcome["validation_status"]=="observed_unverified" and outcome["event_revision"]=="r"
     assert observed.settle()==0 and store.get_record(observed.DONE,"k:5")==outcome
     assert len(observed.event_outcomes("e"))==2
+
+
+def test_public_context_no_later_macro_or_portfolio(db):
+    import regimes
+    before=(db-timedelta(days=1)).isoformat()
+    after=(db+timedelta(days=1)).isoformat()
+    # use a current observation date so panel marks it fresh
+    for code,available in (("DFF",before),("DGS10",after)):
+        store.archive("macro_v1",{code:dict(values={str(db.date()):4.5},available_at=available,
+                      source="FRED",unit="percent",input_id=code)})
+    store.archive("financial_snapshot_v1",{"secret":{"weights":{"NVDA":1},"marker":"private_scope"}})
+    uid,=lc.archive_articles([article(db)])
+    context=ne.public_context(store.get_record(ne.EVENTS,uid))
+    assert "DFF" in context["macro"] and "DGS10" not in context["macro"]
+    assert "private_scope" not in str(context) and "weights" not in str(context)
+
+
+def test_claim_horizon_countercase_validation(db):
+    uid,=lc.archive_articles([article(db)])
+    event=store.get_record(ne.EVENTS,uid)
+    r=event["article_evidence"][0]
+    quote="demand outlook"
+    fact=dict(article_id=r["article_id"],quote=quote,kind="fact_reported",
+              mechanism="demand",statement=quote,direction="positive")
+    hypothesis=dict(article_id=r["article_id"],quote=quote,kind="hypothesis",
+                    mechanism="demand",statement="Popyt może wpłynąć na przychody.",direction="mixed",
+                    subject="przychody",horizon="months",countercase="Jeśli koszty wzrosną, marże mogą spaść.")
+    out=ne.validate(json.dumps({"claims":[fact,hypothesis]}),event)
+    assert out["completeness"]=="structured" and out["claims"][0]["direction"]=="uncertain"
+    assert out["claims"][1]["horizon"]=="months"
+    out=ne.validate(json.dumps({"claims":[fact,dict(hypothesis,countercase="Marże spadną o 88%.")]}),event)
+    assert out["status"]=="partial_semantics" and out["discarded"]==1
+
+
+def test_opt_in_official_fred_json_adapter(monkeypatch,db):
+    import providers
+    import regimes
+    day=str(lc.instant().date())
+    observed=str((lc.instant()-timedelta(days=1)).date())
+    calls=[]
+    async def fetch(url,params,**kwargs):
+        calls.append((url,params))
+        return {"observations":[dict(date=observed,value="4.25",realtime_start=day,realtime_end=day)]}
+    monkeypatch.setattr(providers,"fetch",fetch)
+    monkeypatch.setenv("FRED_API_KEY","a"*32)
+    result=run(providers.fred())
+    assert result["percent"]==4.25 and result["transport"]=="official_json_api"
+    assert calls[0][0]=="https://api.stlouisfed.org/fred/series/observations"
+    assert calls[0][1]["series_id"]=="DFF" and calls[0][1]["realtime_end"]==day
+    assert "a"*32 not in str(result)
+    run(regimes.update("DFF"))
+    assert store.get_record("macro_v1","DFF")["transport"]=="official_json_api"
+    assert "a"*32 not in str(store.get_record("macro_v1","DFF"))
+    monkeypatch.setenv("FRED_API_KEY","invalid")
+    with pytest.raises(providers.IntegrationUnavailable):
+        run(providers.fred())

@@ -43,3 +43,6 @@ Po poznaniu wyniku dołącz brakujące pola i użyj /import. POST /prospective p
 ### Alternatywny import CSV
 
 W tym samym formularzu wybierz plik CSV w UTF-8 z przecinkiem jako separatorem pól i kropką dziesiętną. Nagłówki odpowiadają nazwom pól jednego wiersza JSON z powyższego przykładu. Listy zapisz jako tablice JSON z prawidłowym cytowaniem CSV. Puste komórki oznaczają brak danych. Pole verified musi zawierać słowo true po weryfikacji. Interfejs wysyła POST /research-lab/csv z polem content zawierającym tekst pliku. Błąd w jednym wierszu odrzuca całą partię przed zapisem.
+
+## Obserwacje z publicznych wydarzeń
+Serwer przechowuje potwierdzone technicznie ścieżki cen w pokwitowaniach, bez prywatnego portfela. W prywatnym API odczytaj GET /research-lab/observed; candidate ma observation_id, price_receipt_hash, review_eligible i dotychczasową review. Po niezależnym sprawdzeniu dowodu użyj POST /research-lab/observed/review z observation_id, decision (approve lub reject), confirmed_by_operator=true, evidence_url (HTTPS), note (20–1000 znaków). Nie udostępniaj tokenu w czacie. Zatwierdzenie nie oznacza potwierdzenia wpływu przyczynowego wiadomości. Niepełne pokwitowania nie mogą zostać zatwierdzone. Factory kompiluje wyłącznie zatwierdzone mierzalne obserwacje przy wystarczającej próbie. 
