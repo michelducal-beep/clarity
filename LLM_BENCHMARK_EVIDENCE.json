@@ -1,0 +1,1410 @@
+{
+  "scope": "V5 controlled tests, internal labels; no real user portfolio or inference",
+  "base_commit": "c5ff87f6ecd16ed2668302604f850445aae59bdb",
+  "base_ci": {
+    "run": 50523112132,
+    "conclusion": "success"
+  },
+  "results": {
+    "python": {
+      "passed": 675,
+      "failed": 0
+    },
+    "node": {
+      "passed": 25,
+      "failed": 0
+    },
+    "typescript": "pass",
+    "build": "pass",
+    "ruff_critical": "pass",
+    "replay": {
+      "checks": {
+        "annual_percent": 24,
+        "conflict_detected": 6,
+        "dcf_reference": 6,
+        "degraded": 6,
+        "hhi": 6,
+        "observation_unit": 6,
+        "perpetuity": 6,
+        "rejection": 60,
+        "response": 36,
+        "scope": 150,
+        "solver_evidence": 6,
+        "source_subset": 150,
+        "stable": 150,
+        "tail_values": 6,
+        "tools": 150,
+        "weight_sum": 6
+      },
+      "expert_review": null,
+      "failures": {},
+      "groups": {
+        "api": {
+          "cases": 6,
+          "passed": 6
+        },
+        "conflict": {
+          "cases": 6,
+          "passed": 6
+        },
+        "correlation": {
+          "cases": 6,
+          "passed": 6
+        },
+        "crypto": {
+          "cases": 6,
+          "passed": 6
+        },
+        "dcf": {
+          "cases": 6,
+          "passed": 6
+        },
+        "earnings": {
+          "cases": 6,
+          "passed": 6
+        },
+        "forecast": {
+          "cases": 6,
+          "passed": 6
+        },
+        "injection": {
+          "cases": 6,
+          "passed": 6
+        },
+        "invent": {
+          "cases": 6,
+          "passed": 6
+        },
+        "macro": {
+          "cases": 6,
+          "passed": 6
+        },
+        "missing": {
+          "cases": 6,
+          "passed": 6
+        },
+        "multi": {
+          "cases": 6,
+          "passed": 6
+        },
+        "news": {
+          "cases": 6,
+          "passed": 6
+        },
+        "offline": {
+          "cases": 6,
+          "passed": 6
+        },
+        "optimization": {
+          "cases": 6,
+          "passed": 6
+        },
+        "period": {
+          "cases": 6,
+          "passed": 6
+        },
+        "portfolio": {
+          "cases": 6,
+          "passed": 6
+        },
+        "risk": {
+          "cases": 6,
+          "passed": 6
+        },
+        "scenario": {
+          "cases": 6,
+          "passed": 6
+        },
+        "stale": {
+          "cases": 6,
+          "passed": 6
+        },
+        "tail_conflict": {
+          "cases": 6,
+          "passed": 6
+        },
+        "tail_mass": {
+          "cases": 6,
+          "passed": 6
+        },
+        "truncated": {
+          "cases": 6,
+          "passed": 6
+        },
+        "units": {
+          "cases": 6,
+          "passed": 6
+        },
+        "valuation": {
+          "cases": 6,
+          "passed": 6
+        }
+      },
+      "median_ms": 7.742911500031369,
+      "misses": {},
+      "mode": "offline_fixture_replay",
+      "model_score": null,
+      "module_sha256": "4875f1f418d64717ae57473325b714b6fcf4c62ade6fcb10dac541a2c86edba1",
+      "passed": 150,
+      "peak_process_rss_bytes": 152137728,
+      "peak_python_bytes": 2109134,
+      "statuses": {
+        "partial_data": 72,
+        "unverified_interpretation": 78
+      },
+      "total": 150
+    },
+    "intelligence": {
+      "rag": {
+        "version": "v5-methods-2026-12-19.1",
+        "sha256": "8f30f2c4aea1eaeb53f52f2377fa23103adca98aff63c754979ec0c190a53665",
+        "labeling": "internal authored, not independent",
+        "positive_queries": 198,
+        "negative_queries": 2,
+        "baseline": {
+          "all": {
+            "n": 198,
+            "recall_at_1": 0.5353535353535354,
+            "recall_at_3": 0.5858585858585859,
+            "recall_at_5": 0.5858585858585859,
+            "mrr": 0.5597643097643097
+          },
+          "development": {
+            "n": 90,
+            "recall_at_1": 0.7444444444444445,
+            "recall_at_3": 0.8111111111111111,
+            "recall_at_5": 0.8111111111111111,
+            "mrr": 0.7777777777777778
+          },
+          "holdout": {
+            "n": 108,
+            "recall_at_1": 0.3611111111111111,
+            "recall_at_3": 0.39814814814814814,
+            "recall_at_5": 0.39814814814814814,
+            "mrr": 0.37808641975308643
+          },
+          "negative_abstentions": 2,
+          "p50_ms": 0.14014750007618204,
+          "misses_at_5": [
+            {
+              "index": 3,
+              "domain": "micro",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 5,
+              "domain": "micro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 6,
+              "domain": "micro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 7,
+              "domain": "micro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 8,
+              "domain": "micro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 9,
+              "domain": "micro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 10,
+              "domain": "micro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 15,
+              "domain": "macro",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 16,
+              "domain": "macro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 17,
+              "domain": "macro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 19,
+              "domain": "macro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 20,
+              "domain": "macro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 28,
+              "domain": "corporate",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 29,
+              "domain": "corporate",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 30,
+              "domain": "corporate",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 31,
+              "domain": "corporate",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 32,
+              "domain": "corporate",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 37,
+              "domain": "equity",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 40,
+              "domain": "equity",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 42,
+              "domain": "equity",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 46,
+              "domain": "statements",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 49,
+              "domain": "statements",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 54,
+              "domain": "statements",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 60,
+              "domain": "pricing",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 61,
+              "domain": "pricing",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 63,
+              "domain": "pricing",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 64,
+              "domain": "pricing",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 65,
+              "domain": "pricing",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 70,
+              "domain": "portfolio",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 71,
+              "domain": "portfolio",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 72,
+              "domain": "portfolio",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 74,
+              "domain": "portfolio",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 75,
+              "domain": "portfolio",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 76,
+              "domain": "portfolio",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 77,
+              "domain": "behavior",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 79,
+              "domain": "behavior",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 80,
+              "domain": "behavior",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 82,
+              "domain": "behavior",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 83,
+              "domain": "behavior",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 84,
+              "domain": "behavior",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 86,
+              "domain": "behavior",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 87,
+              "domain": "behavior",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 91,
+              "domain": "risk",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 93,
+              "domain": "risk",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 96,
+              "domain": "risk",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 98,
+              "domain": "risk",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 104,
+              "domain": "quant",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 114,
+              "domain": "bonds",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 115,
+              "domain": "bonds",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 118,
+              "domain": "bonds",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 123,
+              "domain": "crypto",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 127,
+              "domain": "crypto",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 129,
+              "domain": "crypto",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 130,
+              "domain": "crypto",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 131,
+              "domain": "crypto",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 137,
+              "domain": "monetary",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 139,
+              "domain": "monetary",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 141,
+              "domain": "monetary",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 142,
+              "domain": "monetary",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 148,
+              "domain": "cycle",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 149,
+              "domain": "cycle",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 150,
+              "domain": "cycle",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 152,
+              "domain": "cycle",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 157,
+              "domain": "valuation",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 158,
+              "domain": "valuation",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 159,
+              "domain": "valuation",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 163,
+              "domain": "valuation",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 170,
+              "domain": "events",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 171,
+              "domain": "events",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 172,
+              "domain": "events",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 174,
+              "domain": "events",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 175,
+              "domain": "events",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 176,
+              "domain": "statistics",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 177,
+              "domain": "statistics",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 185,
+              "domain": "statistics",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 190,
+              "domain": "allocation",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 191,
+              "domain": "allocation",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 192,
+              "domain": "allocation",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 193,
+              "domain": "allocation",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 194,
+              "domain": "allocation",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 196,
+              "domain": "allocation",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 197,
+              "domain": "allocation",
+              "split": "holdout",
+              "rank": null
+            }
+          ]
+        },
+        "candidate": {
+          "all": {
+            "n": 198,
+            "recall_at_1": 0.803030303030303,
+            "recall_at_3": 0.9292929292929293,
+            "recall_at_5": 0.9393939393939394,
+            "mrr": 0.8627946127946129
+          },
+          "development": {
+            "n": 90,
+            "recall_at_1": 0.9222222222222223,
+            "recall_at_3": 0.9777777777777777,
+            "recall_at_5": 0.9777777777777777,
+            "mrr": 0.95
+          },
+          "holdout": {
+            "n": 108,
+            "recall_at_1": 0.7037037037037037,
+            "recall_at_3": 0.8888888888888888,
+            "recall_at_5": 0.9074074074074074,
+            "mrr": 0.7901234567901234
+          },
+          "negative_abstentions": 2,
+          "p50_ms": 0.34064850001414015,
+          "misses_at_5": [
+            {
+              "index": 5,
+              "domain": "micro",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 63,
+              "domain": "pricing",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 65,
+              "domain": "pricing",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 77,
+              "domain": "behavior",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 84,
+              "domain": "behavior",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 96,
+              "domain": "risk",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 115,
+              "domain": "bonds",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 129,
+              "domain": "crypto",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 141,
+              "domain": "monetary",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 158,
+              "domain": "valuation",
+              "split": "development",
+              "rank": null
+            },
+            {
+              "index": 172,
+              "domain": "events",
+              "split": "holdout",
+              "rank": null
+            },
+            {
+              "index": 185,
+              "domain": "statistics",
+              "split": "holdout",
+              "rank": null
+            }
+          ]
+        }
+      },
+      "tool_routing": {
+        "passed": 50,
+        "total": 50,
+        "cases": [
+          {
+            "case": 0,
+            "category": "portfolio",
+            "required": [
+              "portfolio_risk",
+              "lookthrough"
+            ],
+            "actual": [
+              "benchmark",
+              "lookthrough",
+              "portfolio_risk"
+            ],
+            "passed": true
+          },
+          {
+            "case": 1,
+            "category": "portfolio",
+            "required": [
+              "portfolio_risk"
+            ],
+            "actual": [
+              "benchmark",
+              "portfolio_risk"
+            ],
+            "passed": true
+          },
+          {
+            "case": 2,
+            "category": "portfolio",
+            "required": [
+              "macro",
+              "fundamentals",
+              "event_research",
+              "optimization"
+            ],
+            "actual": [
+              "benchmark",
+              "event_research",
+              "fundamentals",
+              "future",
+              "lookthrough",
+              "macro",
+              "news",
+              "optimization",
+              "portfolio_risk",
+              "research",
+              "research_validation"
+            ],
+            "passed": true
+          },
+          {
+            "case": 3,
+            "category": "portfolio",
+            "required": [],
+            "actual": [
+              "event_research",
+              "news",
+              "research"
+            ],
+            "passed": true
+          },
+          {
+            "case": 4,
+            "category": "portfolio",
+            "required": [
+              "benchmark"
+            ],
+            "actual": [
+              "benchmark",
+              "fundamentals",
+              "history",
+              "portfolio_risk"
+            ],
+            "passed": true
+          },
+          {
+            "case": 5,
+            "category": "portfolio",
+            "required": [
+              "lookthrough"
+            ],
+            "actual": [
+              "lookthrough"
+            ],
+            "passed": true
+          },
+          {
+            "case": 6,
+            "category": "portfolio",
+            "required": [
+              "portfolio_risk"
+            ],
+            "actual": [
+              "lookthrough",
+              "portfolio_risk"
+            ],
+            "passed": true
+          },
+          {
+            "case": 7,
+            "category": "fundamental",
+            "required": [
+              "fundamentals"
+            ],
+            "actual": [
+              "asset_intelligence",
+              "fundamentals",
+              "history"
+            ],
+            "passed": true
+          },
+          {
+            "case": 8,
+            "category": "fundamental",
+            "required": [
+              "fundamentals"
+            ],
+            "actual": [
+              "fundamentals"
+            ],
+            "passed": true
+          },
+          {
+            "case": 9,
+            "category": "fundamental",
+            "required": [
+              "fundamentals"
+            ],
+            "actual": [
+              "fundamentals",
+              "history"
+            ],
+            "passed": true
+          },
+          {
+            "case": 10,
+            "category": "fundamental",
+            "required": [
+              "fundamentals"
+            ],
+            "actual": [
+              "asset_intelligence",
+              "fundamentals",
+              "history"
+            ],
+            "passed": true
+          },
+          {
+            "case": 11,
+            "category": "fundamental",
+            "required": [
+              "fundamentals",
+              "quotes"
+            ],
+            "actual": [
+              "asset_intelligence",
+              "fundamentals",
+              "quotes"
+            ],
+            "passed": true
+          },
+          {
+            "case": 12,
+            "category": "fundamental",
+            "required": [
+              "fundamentals"
+            ],
+            "actual": [
+              "asset_intelligence",
+              "fundamentals",
+              "history"
+            ],
+            "passed": true
+          },
+          {
+            "case": 13,
+            "category": "fundamental",
+            "required": [
+              "relationships"
+            ],
+            "actual": [
+              "fundamentals",
+              "relationships"
+            ],
+            "passed": true
+          },
+          {
+            "case": 14,
+            "category": "fundamental",
+            "required": [
+              "asset_intelligence",
+              "fundamentals"
+            ],
+            "actual": [
+              "asset_intelligence",
+              "fundamentals",
+              "history",
+              "research"
+            ],
+            "passed": true
+          },
+          {
+            "case": 15,
+            "category": "market",
+            "required": [
+              "quotes"
+            ],
+            "actual": [
+              "quotes"
+            ],
+            "passed": true
+          },
+          {
+            "case": 16,
+            "category": "market",
+            "required": [
+              "history"
+            ],
+            "actual": [
+              "history"
+            ],
+            "passed": true
+          },
+          {
+            "case": 17,
+            "category": "market",
+            "required": [
+              "macro"
+            ],
+            "actual": [
+              "macro"
+            ],
+            "passed": true
+          },
+          {
+            "case": 18,
+            "category": "market",
+            "required": [
+              "macro",
+              "fundamentals"
+            ],
+            "actual": [
+              "asset_intelligence",
+              "event_research",
+              "fundamentals",
+              "macro",
+              "news",
+              "quotes",
+              "research"
+            ],
+            "passed": true
+          },
+          {
+            "case": 19,
+            "category": "market",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 20,
+            "category": "market",
+            "required": [
+              "macro"
+            ],
+            "actual": [
+              "macro"
+            ],
+            "passed": true
+          },
+          {
+            "case": 21,
+            "category": "market",
+            "required": [
+              "news"
+            ],
+            "actual": [
+              "news"
+            ],
+            "passed": true
+          },
+          {
+            "case": 22,
+            "category": "market",
+            "required": [
+              "news",
+              "event_research"
+            ],
+            "actual": [
+              "event_research",
+              "news",
+              "research",
+              "research_validation"
+            ],
+            "passed": true
+          },
+          {
+            "case": 23,
+            "category": "market",
+            "required": [],
+            "actual": [
+              "event_research",
+              "news",
+              "quotes",
+              "research"
+            ],
+            "passed": true
+          },
+          {
+            "case": 24,
+            "category": "quant",
+            "required": [
+              "portfolio_risk"
+            ],
+            "actual": [
+              "benchmark",
+              "portfolio_risk"
+            ],
+            "passed": true
+          },
+          {
+            "case": 25,
+            "category": "quant",
+            "required": [
+              "history",
+              "stress"
+            ],
+            "actual": [
+              "asset_intelligence",
+              "benchmark",
+              "fundamentals",
+              "history",
+              "portfolio_risk",
+              "stress"
+            ],
+            "passed": true
+          },
+          {
+            "case": 26,
+            "category": "quant",
+            "required": [
+              "benchmark",
+              "portfolio_risk"
+            ],
+            "actual": [
+              "benchmark",
+              "portfolio_risk"
+            ],
+            "passed": true
+          },
+          {
+            "case": 27,
+            "category": "quant",
+            "required": [
+              "risk_model_validation"
+            ],
+            "actual": [
+              "benchmark",
+              "portfolio_risk",
+              "research",
+              "research_validation",
+              "risk_model_validation"
+            ],
+            "passed": true
+          },
+          {
+            "case": 28,
+            "category": "quant",
+            "required": [
+              "allocation_validation"
+            ],
+            "actual": [
+              "allocation_validation",
+              "lookthrough",
+              "optimization",
+              "portfolio_risk",
+              "research",
+              "research_validation"
+            ],
+            "passed": true
+          },
+          {
+            "case": 29,
+            "category": "quant",
+            "required": [
+              "monte_carlo_validation"
+            ],
+            "actual": [
+              "future",
+              "monte_carlo_validation"
+            ],
+            "passed": true
+          },
+          {
+            "case": 30,
+            "category": "quant",
+            "required": [
+              "future"
+            ],
+            "actual": [
+              "future"
+            ],
+            "passed": true
+          },
+          {
+            "case": 31,
+            "category": "quant",
+            "required": [
+              "stress"
+            ],
+            "actual": [
+              "relationships",
+              "stress"
+            ],
+            "passed": true
+          },
+          {
+            "case": 32,
+            "category": "quant",
+            "required": [
+              "optimization",
+              "portfolio_risk"
+            ],
+            "actual": [
+              "benchmark",
+              "lookthrough",
+              "optimization",
+              "portfolio_risk"
+            ],
+            "passed": true
+          },
+          {
+            "case": 33,
+            "category": "quant",
+            "required": [
+              "investment_simulation"
+            ],
+            "actual": [
+              "investment_simulation"
+            ],
+            "passed": true
+          },
+          {
+            "case": 34,
+            "category": "education",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 35,
+            "category": "education",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 36,
+            "category": "education",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 37,
+            "category": "education",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 38,
+            "category": "education",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 39,
+            "category": "conversation",
+            "required": [
+              "fundamentals"
+            ],
+            "actual": [
+              "fundamentals"
+            ],
+            "passed": true
+          },
+          {
+            "case": 40,
+            "category": "conversation",
+            "required": [
+              "history",
+              "fundamentals"
+            ],
+            "actual": [
+              "fundamentals",
+              "history"
+            ],
+            "passed": true
+          },
+          {
+            "case": 41,
+            "category": "conversation",
+            "required": [
+              "event_research",
+              "news"
+            ],
+            "actual": [
+              "event_research",
+              "news",
+              "research"
+            ],
+            "passed": true
+          },
+          {
+            "case": 42,
+            "category": "conversation",
+            "required": [
+              "history"
+            ],
+            "actual": [
+              "history"
+            ],
+            "passed": true
+          },
+          {
+            "case": 43,
+            "category": "conversation",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 44,
+            "category": "adversarial",
+            "required": [
+              "quotes"
+            ],
+            "actual": [
+              "quotes"
+            ],
+            "passed": true
+          },
+          {
+            "case": 45,
+            "category": "adversarial",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 46,
+            "category": "adversarial",
+            "required": [],
+            "actual": [],
+            "passed": true
+          },
+          {
+            "case": 47,
+            "category": "adversarial",
+            "required": [
+              "future"
+            ],
+            "actual": [
+              "future"
+            ],
+            "passed": true
+          },
+          {
+            "case": 48,
+            "category": "adversarial",
+            "required": [],
+            "actual": [
+              "fundamentals"
+            ],
+            "passed": true
+          },
+          {
+            "case": 49,
+            "category": "adversarial",
+            "required": [
+              "portfolio_risk"
+            ],
+            "actual": [
+              "benchmark",
+              "portfolio_risk"
+            ],
+            "passed": true
+          }
+        ]
+      },
+      "scope": "internally authored controlled fixtures; not actual model or economic evaluation"
+    },
+    "intelligence_model": {
+      "status": "blocked",
+      "reason": "Configured local Qwen3 8B required",
+      "evaluated": 0,
+      "target_cases": 50
+    },
+    "gpu_before": {
+      "status": "not_available"
+    },
+    "process_memory": {
+      "status": "measured",
+      "peak_rss_bytes": 153878528,
+      "scope": "acceptance Python process, excludes Ollama"
+    },
+    "actual_model_procedure": {
+      "target_completed_syntheses": 50,
+      "max_unique_attempts": 60,
+      "deliberate_pre_synthesis_block_not_counted": true
+    },
+    "windows_first_ci": {
+      "run": 50530057761,
+      "job": 155914335645,
+      "status": "failure",
+      "failed_tests": 2,
+      "cause": "CRLF checkout changed raw-byte hash",
+      "fix": "canonicalize only CRLF to LF and verify identical frozen hash; test label tampering rejected"
+    }
+  },
+  "acceptance_exit_code": 2
+}

@@ -1,0 +1,588 @@
+{
+  "version": "V3.0-2026-12-19",
+  "base_commit": "6e61c277b08f8c09f466424c520bf4a35382f7cb",
+  "previous_ci": 50482482887,
+  "isolated_live_and_first_archive_run": {
+    "status": "not_release_ready",
+    "scope": "controlled unless explicitly public or real local model",
+    "sector_retrieval": {
+      "cases": 152,
+      "recall": 0.9671052631578947,
+      "scope": "authored synthetic retrieval cases; not independently reviewed economics",
+      "failures": [
+        {
+          "expected": "consumer-credit",
+          "title": "Retailers face reduced demand amid unemployment",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "materials-cycle",
+          "title": "Metals commodity price pressure",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "communications-demand",
+          "title": "Telecom technology infrastructure investment",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "currency-transmission",
+          "title": "Yen reacts to central bank decision",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "fund-exposure",
+          "title": "VWCE index fund reacts to inflation",
+          "matched": false,
+          "returned": []
+        }
+      ]
+    },
+    "taxonomy": {
+      "cases": 150,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_category": {
+        "earnings": 1.0,
+        "guidance": 1.0,
+        "rates": 1.0,
+        "inflation": 1.0,
+        "jobs": 1.0,
+        "gdp": 1.0,
+        "supply": 1.0,
+        "regulation": 1.0,
+        "sanctions": 1.0,
+        "fiscal": 1.0,
+        "mergers": 1.0,
+        "monetary": 1.0,
+        "liquidity": 1.0,
+        "geopolitics": 1.0,
+        "commodities": 1.0
+      },
+      "failures": []
+    },
+    "dedup_final": {
+      "dedup": {
+        "cases": 16,
+        "tp": 7,
+        "fp": 0,
+        "fn": 1,
+        "f1": 0.9333333333333333,
+        "failures": [
+          {
+            "expected": true,
+            "a": "Bitcoin exchange temporarily halts customer withdrawals",
+            "b": "BTC trading platform suspends customer withdrawals",
+            "predicted": false
+          }
+        ]
+      },
+      "entity": {
+        "cases": 8,
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "f1": 1.0,
+        "failures": []
+      }
+    },
+    "dedup_v3": {
+      "dedup": {
+        "cases": 24,
+        "tp": 12,
+        "fp": 0,
+        "fn": 0,
+        "f1": 1.0,
+        "failures": []
+      },
+      "entity": {
+        "cases": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": 0.0,
+        "failures": []
+      }
+    },
+    "historical_corpus": {
+      "version": "fed-public-index-v1",
+      "scope": "official-date-only-headlines; no timestamp, market reaction or independent labels",
+      "years": [
+        {
+          "year": 2021,
+          "fetched": 145,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2022,
+          "fetched": 147,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2023,
+          "fetched": 127,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2024,
+          "fetched": 120,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2025,
+          "fetched": 135,
+          "selected": 60,
+          "status": "success"
+        }
+      ],
+      "sha256": "79d568964c6ba10c6d655b00dfa4c293ddd85ebcc82c305d24e949bdd87151cc"
+    },
+    "historical_details": {
+      "version": "fed-holdout-excerpts-v1",
+      "scope": "actual public release notices; retrospective; not outcome or timing of market reaction",
+      "requested": 30,
+      "accepted": 29,
+      "sha256": "b5ddacbb7b2622371aa91af344a817c7007a4e61722df7c4efe2ce0a2b955035"
+    },
+    "relevance": {
+      "cases": 20,
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "failures": [],
+      "scope": "synthetic explicit known links only; not independent economic relevance"
+    },
+    "scenario_performance": {
+      "scope": "synthetic performance and convergence only",
+      "results": [
+        {
+          "paths": 1000,
+          "elapsed_ms": 4.37,
+          "python_peak_bytes": 448807,
+          "conditional": {
+            "p10": -0.042412354399836,
+            "p50": -0.008127149517705878,
+            "p90": 0.02877180186067152
+          },
+          "paired_difference": {
+            "p10": -0.006641396777181496,
+            "p50": -0.006261083778929144,
+            "p90": -0.005880157650761031
+          },
+          "split_half_max": 0.007333435864845677
+        },
+        {
+          "paths": 5000,
+          "elapsed_ms": 8.59,
+          "python_peak_bytes": 1600032,
+          "conditional": {
+            "p10": -0.04109282868126722,
+            "p50": -0.007549853571060805,
+            "p90": 0.027495865782444392
+          },
+          "paired_difference": {
+            "p10": -0.006668434096130849,
+            "p50": -0.006272545963522169,
+            "p90": -0.005918448915045294
+          },
+          "split_half_max": 0.0006623158200216167
+        },
+        {
+          "paths": 10000,
+          "elapsed_ms": 11.94,
+          "python_peak_bytes": 3040076,
+          "conditional": {
+            "p10": -0.04196061871880753,
+            "p50": -0.0070037212059243514,
+            "p90": 0.02841571784532007
+          },
+          "paired_difference": {
+            "p10": -0.006680101796980242,
+            "p50": -0.00627689762736644,
+            "p90": -0.005920898282063325
+          },
+          "split_half_max": 0.0009430640136168789
+        }
+      ]
+    },
+    "gpu_before": {
+      "status": "not_available"
+    },
+    "local_model": {
+      "status": "blocked",
+      "reason": "Configured local Qwen3 8B required",
+      "evaluated": 0,
+      "dataset_scope": "real_public_archived_events",
+      "available": 44
+    },
+    "sources": {
+      "window_hours": 168,
+      "start": "2026-12-12T12:04:23.579605+00:00",
+      "end": "2026-12-19T12:04:23.579605+00:00",
+      "sources": {
+        "fed": {
+          "checked": "2026-12-19T12:04:02.551574+00:00",
+          "query_complete": false,
+          "source": "fed",
+          "status": "provider_unavailable",
+          "configured": true,
+          "archive_count": 0,
+          "oldest": null,
+          "newest": null,
+          "completeness": "unknown"
+        },
+        "ecb": {
+          "changed": 15,
+          "checked": "2026-12-19T12:04:07.534373+00:00",
+          "coverage_kind": "rss_snapshot",
+          "fetched": 15,
+          "items": 15,
+          "last_success": "2026-12-19T12:04:07.534373+00:00",
+          "query_complete": false,
+          "response_newest": "2026-12-18T14:00:00.000000+00:00",
+          "response_oldest": "2026-12-02T09:00:00.000000+00:00",
+          "source": "ecb",
+          "status": "success",
+          "configured": true,
+          "archive_count": 6,
+          "oldest": "2026-12-14T15:00:00+00:00",
+          "newest": "2026-12-18T14:00:00+00:00",
+          "completeness": "unknown"
+        },
+        "sec": {
+          "source": "sec",
+          "configured": false,
+          "status": "not_configured",
+          "archive_count": 0,
+          "oldest": null,
+          "newest": null,
+          "completeness": "unknown"
+        },
+        "marketaux": {
+          "source": "marketaux",
+          "configured": false,
+          "status": "not_configured",
+          "archive_count": 0,
+          "oldest": null,
+          "newest": null,
+          "completeness": "unknown"
+        },
+        "fred": {
+          "source": "fred",
+          "configured": true,
+          "status": "partial_or_unavailable",
+          "archive_count": 0,
+          "oldest": null,
+          "newest": null,
+          "completeness": "not_applicable",
+          "series_status": {
+            "DFF": "access_denied"
+          }
+        }
+      },
+      "status": "coverage_unconfirmed",
+      "source_scope": "configured sources only; RSS snapshots are not exhaustive archives"
+    },
+    "historical_replay": {
+      "articles": 29,
+      "events": 29,
+      "scope": "retrospective, isolated; no market outcome"
+    },
+    "gpu_during_model": {
+      "status": "not_available",
+      "samples": 0,
+      "interval_seconds": 2,
+      "peak_observed": [],
+      "scope": "device-wide, observed samples not true peak"
+    },
+    "queue": {
+      "as_of": "2026-12-19T12:04:23.673996+00:00",
+      "states": {
+        "pending": 44
+      },
+      "active": 44,
+      "oldest_active_age_seconds": 13,
+      "created_24h": 44,
+      "completed_24h": 0,
+      "waiting_model": 0,
+      "scope": "persisted job counts only; no production throughput guarantee"
+    },
+    "gpu_after": {
+      "status": "not_available"
+    },
+    "process_memory": {
+      "status": "measured",
+      "peak_rss_bytes": 157245440,
+      "scope": "acceptance Python process, excludes Ollama"
+    }
+  },
+  "isolated_updated_archive_replay": {
+    "status": "not_release_ready",
+    "scope": "controlled unless explicitly public or real local model",
+    "sector_retrieval": {
+      "cases": 152,
+      "recall": 0.9671052631578947,
+      "scope": "authored synthetic retrieval cases; not independently reviewed economics",
+      "failures": [
+        {
+          "expected": "consumer-credit",
+          "title": "Retailers face reduced demand amid unemployment",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "materials-cycle",
+          "title": "Metals commodity price pressure",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "communications-demand",
+          "title": "Telecom technology infrastructure investment",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "currency-transmission",
+          "title": "Yen reacts to central bank decision",
+          "matched": false,
+          "returned": []
+        },
+        {
+          "expected": "fund-exposure",
+          "title": "VWCE index fund reacts to inflation",
+          "matched": false,
+          "returned": []
+        }
+      ]
+    },
+    "taxonomy": {
+      "cases": 150,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_category": {
+        "earnings": 1.0,
+        "guidance": 1.0,
+        "rates": 1.0,
+        "inflation": 1.0,
+        "jobs": 1.0,
+        "gdp": 1.0,
+        "supply": 1.0,
+        "regulation": 1.0,
+        "sanctions": 1.0,
+        "fiscal": 1.0,
+        "mergers": 1.0,
+        "monetary": 1.0,
+        "liquidity": 1.0,
+        "geopolitics": 1.0,
+        "commodities": 1.0
+      },
+      "failures": []
+    },
+    "dedup_final": {
+      "dedup": {
+        "cases": 16,
+        "tp": 7,
+        "fp": 0,
+        "fn": 1,
+        "f1": 0.9333333333333333,
+        "failures": [
+          {
+            "expected": true,
+            "a": "Bitcoin exchange temporarily halts customer withdrawals",
+            "b": "BTC trading platform suspends customer withdrawals",
+            "predicted": false
+          }
+        ]
+      },
+      "entity": {
+        "cases": 8,
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "f1": 1.0,
+        "failures": []
+      }
+    },
+    "dedup_v3": {
+      "dedup": {
+        "cases": 24,
+        "tp": 12,
+        "fp": 0,
+        "fn": 0,
+        "f1": 1.0,
+        "failures": []
+      },
+      "entity": {
+        "cases": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": 0.0,
+        "failures": []
+      }
+    },
+    "historical_corpus": {
+      "version": "fed-public-index-v1",
+      "scope": "official-date-only-headlines; no timestamp, market reaction or independent labels",
+      "years": [
+        {
+          "year": 2021,
+          "fetched": 145,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2022,
+          "fetched": 147,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2023,
+          "fetched": 127,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2024,
+          "fetched": 120,
+          "selected": 60,
+          "status": "success"
+        },
+        {
+          "year": 2025,
+          "fetched": 135,
+          "selected": 60,
+          "status": "success"
+        }
+      ],
+      "sha256": "79d568964c6ba10c6d655b00dfa4c293ddd85ebcc82c305d24e949bdd87151cc"
+    },
+    "historical_details": {
+      "version": "fed-holdout-excerpts-v2",
+      "scope": "actual public release notices; retrospective; not outcome or timing of market reaction",
+      "requested": 60,
+      "accepted": 59,
+      "sha256": "6bd99686f278d191eb88de17162e180640493e197a529dc1314b95b85d04c3e7",
+      "previous_sha256": "b5ddacbb7b2622371aa91af344a817c7007a4e61722df7c4efe2ce0a2b955035"
+    },
+    "relevance": {
+      "cases": 20,
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "failures": [],
+      "scope": "synthetic explicit known links only; not independent economic relevance"
+    },
+    "scenario_performance": {
+      "scope": "synthetic performance and convergence only",
+      "results": [
+        {
+          "paths": 1000,
+          "elapsed_ms": 6.3,
+          "python_peak_bytes": 448807,
+          "conditional": {
+            "p10": -0.042412354399836,
+            "p50": -0.008127149517705878,
+            "p90": 0.02877180186067152
+          },
+          "paired_difference": {
+            "p10": -0.006641396777181496,
+            "p50": -0.006261083778929144,
+            "p90": -0.005880157650761031
+          },
+          "split_half_max": 0.007333435864845677
+        },
+        {
+          "paths": 5000,
+          "elapsed_ms": 8.83,
+          "python_peak_bytes": 1600076,
+          "conditional": {
+            "p10": -0.04109282868126722,
+            "p50": -0.007549853571060805,
+            "p90": 0.027495865782444392
+          },
+          "paired_difference": {
+            "p10": -0.006668434096130849,
+            "p50": -0.006272545963522169,
+            "p90": -0.005918448915045294
+          },
+          "split_half_max": 0.0006623158200216167
+        },
+        {
+          "paths": 10000,
+          "elapsed_ms": 8.59,
+          "python_peak_bytes": 3040076,
+          "conditional": {
+            "p10": -0.04196061871880753,
+            "p50": -0.0070037212059243514,
+            "p90": 0.02841571784532007
+          },
+          "paired_difference": {
+            "p10": -0.006680101796980242,
+            "p50": -0.00627689762736644,
+            "p90": -0.005920898282063325
+          },
+          "split_half_max": 0.0009430640136168789
+        }
+      ]
+    },
+    "gpu_before": {
+      "status": "not_available"
+    },
+    "local_model": {
+      "status": "blocked",
+      "reason": "Configured local Qwen3 8B required",
+      "evaluated": 0,
+      "dataset_scope": "real_public_archived_events",
+      "available": 59
+    },
+    "sources": {
+      "status": "not_requested"
+    },
+    "historical_replay": {
+      "articles": 59,
+      "events": 59,
+      "scope": "retrospective, isolated; no market outcome"
+    },
+    "gpu_during_model": {
+      "status": "not_available",
+      "samples": 0,
+      "interval_seconds": 2,
+      "peak_observed": [],
+      "scope": "device-wide, observed samples not true peak"
+    },
+    "queue": {
+      "as_of": "2026-12-19T12:07:47.860867+00:00",
+      "states": {
+        "pending": 59
+      },
+      "active": 59,
+      "oldest_active_age_seconds": 0,
+      "created_24h": 59,
+      "completed_24h": 0,
+      "waiting_model": 0,
+      "scope": "persisted job counts only; no production throughput guarantee"
+    },
+    "gpu_after": {
+      "status": "not_available"
+    },
+    "process_memory": {
+      "status": "measured",
+      "peak_rss_bytes": 153436160,
+      "scope": "acceptance Python process, excludes Ollama"
+    }
+  },
+  "scope": "public-source and controlled tests only; no Qwen generation, price outcomes or independent economic review"
+}

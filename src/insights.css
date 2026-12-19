@@ -1,0 +1,193 @@
+.live .labEntry,
+.live .difference,
+.live .quartiles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.live .labEntry {
+  margin: 12px 0;
+}
+.live .labEntry button {
+  border-radius: 16px;
+  background: #0d2b45;
+  padding: 7px 12px;
+  color: #67cdff;
+  white-space: nowrap;
+}
+.live .quartiles {
+  margin: 14px 0;
+  background: #051524;
+  border: 1px solid #254158;
+  padding: 12px 6px;
+  border-radius: 12px;
+  text-align: center;
+  color: #b5cbe4;
+  font-size: 12px;
+}
+.live .quartiles strong {
+  display: block;
+  color: white;
+  font-size: clamp(13px, 3.8vw, 20px);
+}
+.live .difference {
+  padding: 9px 0;
+  border-bottom: 1px solid #294158;
+}
+.live .difference b {
+  white-space: nowrap;
+}
+.live .lab input[type="range"] {
+  accent-color: #21aeff;
+  padding: 0;
+  min-height: 36px;
+}
+.live .conversation textarea {
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  color: white;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #041422;
+  border: 1px solid #2e5672;
+}
+.live .conversation p {
+  white-space: pre-wrap;
+}
+.live .conversation details p {
+  font-size: 13px;
+  color: #c2d7ea;
+}
+.live .tiles button strong {
+  font-size: clamp(14px, 4.1vw, 21px);
+  color: #e0f6ff;
+}
+.live .tiles button strong.adverse,
+.live .adverse {
+  color: #ff858d;
+}
+.live .favorable {
+  color: #22e1af;
+}
+.live .exposure,
+.live .corr {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: 1fr 1.2fr 60px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.live .corr {
+  grid-template-columns: 1.5fr 1fr 1fr;
+}
+.exposure > div {
+  height: 9px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #142e48;
+}
+.exposure i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #22bcff, #0076fa);
+}
+.live .exposure b,
+.live .corr span {
+  text-align: right;
+}
+.live .segments.analysis {
+  grid-template-columns: 1fr 1.55fr 0.86fr 1.14fr;
+}
+.live .analysisBack {
+  display: block;
+  color: #77caff;
+}
+.live .positions small {
+  margin: 4px 0;
+}
+.live .positions button {
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid #1b3853;
+  padding: 10px 0;
+}
+.live .positions button:last-child {
+  border-bottom: 0;
+}
+.live .positions b {
+  color: #f5fbff;
+}
+.live .innerActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.live .innerActions button {
+  color: #5bbdff;
+}
+.live .reaction input[type="range"] {
+  accent-color: #21aeff;
+  padding: 0;
+  min-height: 28px;
+}
+.live .factorGauge,
+.live .impactCompare {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.live .factorGauge .meter {
+  width: 45%;
+  margin: 12px 0;
+}
+.live .factorGauge small {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.live .factorGauge > div,
+.live .impactCompare > div:last-child {
+  flex: 1;
+}
+.live .impactCompare > div:not(:last-child) {
+  width: 34%;
+  text-align: center;
+}
+.live .impactCompare .difference {
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.live .impactCompare small {
+  font-size: 11px;
+  margin: -8px 0 0;
+}
+.live .analysisLink {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.live .analysisLink svg {
+  color: #43bdff;
+}
+.live button.actionRow:has(.analysisLink) {
+  border-color: #0f99f3;
+  box-shadow: 0 0 10px #047eee30;
+}
+@media (max-width: 350px) {
+  .live .factorGauge,
+  .live .impactCompare {
+    gap: 6px;
+  }
+  .live .factorGauge small {
+    font-size: 11px;
+  }
+}

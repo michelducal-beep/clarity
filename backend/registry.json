@@ -1,0 +1,8 @@
+[
+{"id":"NVDA","name":"NVIDIA","price":520,"exchange":"XNAS","currency":"USD","isin":"US67066G1040","eod":"NVDA.US"},
+{"id":"SPY","name":"S&P 500 ETF","price":2300,"exchange":"ARCX","currency":"USD","isin":"US78462F1030","eod":"SPY.US"},
+{"id":"GLD","name":"Gold ETF","price":980,"exchange":"ARCX","currency":"USD","isin":"US78463V1070","eod":"GLD.US"},
+{"id":"BTC","name":"Bitcoin","price":380000,"exchange":"crypto","currency":"USD","isin":null,"eod":"BTC-USD.CC","coingecko":"bitcoin"},
+{"id":"VWCE","name":"Vanguard All-World ETF","price":560,"exchange":"XETR","currency":"EUR","isin":"IE00BK5BQT80","eod":"VWCE.XETRA"},
+{"id":"AAPL","name":"Apple","price":890,"exchange":"XNAS","currency":"USD","isin":"US0378331005","eod":"AAPL.US"}
+]

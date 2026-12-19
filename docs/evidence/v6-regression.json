@@ -1,0 +1,63 @@
+{
+  "baseline": "f13b03a7e87ede3a6443a1a0401e35abd64edb7b",
+  "scope": "local controlled implementation regression; no real providers or actual LLM",
+  "python": {
+    "passed": 682,
+    "log_summary": "682 passed, 3 warnings in 15.89s"
+  },
+  "node": {
+    "passed": 28,
+    "failed": 0
+  },
+  "typescript": "passed",
+  "build": "passed",
+  "static_lint": "passed",
+  "browser": [
+    "chromium 320 online PASS",
+    "chromium 390 online PASS",
+    "chromium 430 online PASS",
+    "chromium 1440 online PASS",
+    "chromium 320 offline PASS",
+    "chromium 390 offline PASS",
+    "chromium 430 offline PASS",
+    "chromium 1440 offline PASS",
+    "webkit 320 online PASS",
+    "webkit 390 online PASS",
+    "webkit 430 online PASS",
+    "webkit 1440 online PASS",
+    "webkit 320 offline PASS",
+    "webkit 390 offline PASS",
+    "webkit 430 offline PASS",
+    "webkit 1440 offline PASS"
+  ],
+  "replay": {
+    "expert_review": null,
+    "median_ms": 8.020048499929544,
+    "mode": "offline_fixture_replay",
+    "model_score": null,
+    "module_sha256": "10f56f8dfd80bf8783277e102c66552ee13d7476cdd89db4ed394c797d7ea944",
+    "passed": 150,
+    "peak_process_rss_bytes": 152162304,
+    "peak_python_bytes": 2092852,
+    "total": 150
+  },
+  "initial_checkpoint": {
+    "commit": "369fc4103ad5e2f5541b60e02fe27b542ac72b90",
+    "ci_run": 50537404737,
+    "conclusion": "failure",
+    "cause": "TS2345 AbortSignal not assignable to undefined; corrected in follow-up"
+  },
+  "targeted_final": "49 passed, 2 warnings in 1.95s",
+  "chat_browser_chromium_prior_checkpoint": [
+    "chromium 320 unverified_interpretation",
+    "chromium 390 unverified_interpretation",
+    "chromium 430 unverified_interpretation",
+    "chromium 1440 unverified_interpretation"
+  ],
+  "rag_delivery_and_review_harness": "controlled tests pass in full Python regression",
+  "second_checkpoint": {
+    "commit": "eaec5de0c5c116416498ba4cbebf7c2447f444d2",
+    "ci_run": 50537788685,
+    "conclusion": "in_progress at evidence creation"
+  }
+}

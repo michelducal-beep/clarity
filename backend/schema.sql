@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS assets(id text PRIMARY KEY, symbol text NOT NULL, exchange text, currency text NOT NULL, name text NOT NULL);
+CREATE TABLE IF NOT EXISTS prices(asset_id text REFERENCES assets(id), day date, adjusted_close numeric CHECK(adjusted_close>0), source text NOT NULL, PRIMARY KEY(asset_id,day,source));
+CREATE TABLE IF NOT EXISTS asset_edges(source_id text REFERENCES assets(id), target_id text REFERENCES assets(id), relationship text, evidence text NOT NULL, observed_at timestamptz NOT NULL, verified boolean DEFAULT false, PRIMARY KEY(source_id,target_id,relationship,observed_at));
+CREATE TABLE IF NOT EXISTS news_events(id text PRIMARY KEY, published_at timestamptz NOT NULL, source_url text NOT NULL, title text NOT NULL, event_type text);
+CREATE TABLE IF NOT EXISTS event_outcomes(event_id text REFERENCES news_events(id), asset_id text REFERENCES assets(id), horizon text, outcome_at timestamptz NOT NULL, abnormal_return double precision, PRIMARY KEY(event_id,asset_id,horizon));

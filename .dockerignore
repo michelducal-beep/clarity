@@ -1,0 +1,7 @@
+.git
+**/.env*
+**/*.sqlite3*
+node_modules
+dist
+*.zip
+**/__pycache__

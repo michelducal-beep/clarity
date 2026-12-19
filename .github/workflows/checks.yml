@@ -1,0 +1,101 @@
+name: Clarity checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && npm run check && npm test && npm run build
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements-test.txt -c backend/linux-py312.lock
+      - run: ruff check --select E9,F63,F7,F82 backend tests setup_demo.py live_doctor.py
+      - name: Dependency audit
+        run: |
+          npm audit --audit-level=high
+          pipx run pip-audit --no-deps --disable-pip -r backend/linux-py312.lock -f json -o audit.json
+      - run: python -m pytest --junitxml=../results.xml
+        working-directory: backend
+      - run: python -m playwright install --with-deps chromium webkit
+      - name: Approved DemoApp PWA and private API
+        run: |
+          export CLARITY_TOKEN=$(python -c 'import secrets; print(secrets.token_hex(32))')
+          CLARITY_SHOTS=screenshots ENGINES=chromium,webkit python tests/release_browser.py
+          ENGINES=chromium,webkit python tests/chat_browser.py
+          python tests/chat_benchmark.py > chat-benchmark.json
+          python -c 'import json; d=json.load(open("chat-benchmark.json")); assert d["total"] == 150 and d["passed"] == d["total"]'
+      - name: Compose smoke test
+        run: |
+          sh setup.sh
+          sh doctor.sh
+          python backend/maintenance.py pg-backup test.dump
+          python backend/maintenance.py pg-restore test.dump clarity_restore_probe
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/health
+          curl -fsS -H "Authorization: Bearer $(sed -n 's/^CLARITY_TOKEN=//p' backend/.env)" http://127.0.0.1:8000/status
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'app.js'
+          sh stop.sh
+      - name: Measurements
+        run: |
+          OPENBLAS_NUM_THREADS=1 python backend/benchmarks.py > benchmarks.json
+          python backend/news_benchmark.py > news-metrics.txt
+          python backend/news_acceptance.py > news-acceptance.json
+          python backend/news_v2_acceptance.py --quantitative > news-v2-acceptance.json
+      - name: Container diagnostics
+        if: failure()
+        run: test ! -f backend/.env || docker compose --env-file backend/.env logs --tail 40
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Clarity-PWA
+          path: dist/
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: Clarity-QA
+          path: |
+            results.xml
+            audit.json
+            screenshots/
+            benchmarks.json
+            news-metrics.txt
+            news-acceptance.json
+            news-v2-acceptance.json
+            chat-benchmark.json
+          retention-days: 14
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements-test.txt -c backend/linux-py312.lock
+      - run: python -m pytest -q
+        working-directory: backend
+      - name: Native Windows launcher check (no provider probes)
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $env:PIP_CONSTRAINT = (Resolve-Path "backend/linux-py312.lock").Path
+          .\live.ps1 -Mode Check
+          $report = Get-Content ".venv/live-diagnostic.json" -Raw | ConvertFrom-Json
+          if ($report.local_status -ne "ok" -or $report.frontend -ne "built") {
+            throw "Local launcher diagnostics failed."
+          }
+
