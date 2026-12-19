@@ -5,3 +5,6 @@ Benchmark 152 autorskich kontrolowanych tytułów: 147 zwróciło właściwą ka
 
 ## V3
 Kontrolowany recall kart 147/152 (96,7%) bez zmiany; wskazane w raporcie błędy są nadal otwarte. Nie dodano nowych mechanizmów tylko dla wyższego procentu: brak niezależnego review ekonomicznego. RAG redukuje mniej priorytetowe karty przed usunięciem kontekstu, zachowując dokument źródłowy; pakowany hash/licznik są w diagnostyce. 300 nagłówków Fed nie potwierdza wiedzy sektorowej, 59 excerptów nie jest dowodem skutku cenowego.
+
+## V5 methodology retrieval
+Separate local economic-method library chat_library.py v2026-12-19.2 (18 domains, hypothetical examples only) now uses weighted bilingual lexical domain terms, baseline preserved. No new externally sourced sector cards or empirical claims; sector knowledge base remains unchanged. Controlled 200-case internal benchmark and misses in LLM_BENCHMARK_RESULTS.md and LLM_BENCHMARK_EVIDENCE.json. Recall@5 target unmet (93.94% overall, 90.74% internal holdout); no claim of full professional RAG or independent external review.

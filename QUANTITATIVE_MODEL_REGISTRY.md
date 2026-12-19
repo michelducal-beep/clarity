@@ -68,3 +68,6 @@ Model governance: review date 19.12.2026, owner Clarity engineering; source vers
 - backend/intelligence.py: context, news_context, news_analysis.
 - backend/finrobot_valuation.py: _grid, evaluate.
 - backend/quantitative_acceptance.py: controlled, model_examples.
+
+## V5 intelligence integration
+Existing mathematical engines and methods unchanged. Chat now compares same-scope historical panel receipts/data hashes, binds quant scalar claims to visible typed rows, and uses one request-local historical panel for optimization/projection/quantitative validation. V4 final CI 50523112132 success. No additional empirical market calibration or Qwen certification. Validated annual trend flags are accounting comparisons, not valuation models.

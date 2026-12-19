@@ -121,3 +121,17 @@ Zachowano identyczną rubrykę K/T/I/U/R i ocenę wcześniejszych modułów. Now
 | Łącznie | 9/34 | 26,5% |
 
 §90: VERIFIED dla krytycznych wykonanych referencji, spełnienia testowanych ograniczeń solvera, agregacji w zakresie fixture, kowariancji (testowane macierze), scenariuszy, jawnego missing, reprodukowalności. PARTIAL globalny brak błędów, wszystkie jednostki/waluty oraz pełny brak demo w zakresie real (UI ma jawnie modelowe obszary, nieweryfikowane wszystkie ścieżki). §91: brak niezależnego rynku/odpowiedniego datasetu, 7 bramek BLOCKED_EXTERNAL w zakresie postulowanej certyfikacji; implementacja chronologii testowana osobno, nie zalicza pełnej empirii. §92: 50 real i independent score oraz real fallback/truncation/critical errors BLOCKED_EXTERNAL, tool use/unit/snapshot/uncertainty PARTIAL (controlled tylko). §93: VERIFIED zachowanie UI (zero zmodyfikowanych src i styli), ograniczenia udokumentowane. PARTIAL: wszystkie critical engines shared data, wersjonowanie wszystkich wyników, chatbot i source of truth; BROKEN brak otwartych P0/P1 (V3 dedup, inne nieodebrane); lokalna pełna regresja 612/612, P0/P1 CI success, finalny push CI w chwili tego wpisu oczekiwany, kryterium pełnej regresji finalnej PARTIAL do potwierdzenia. RELEASE_READY NIE. Historyczne procenty V1–V3 bez zmiany.
+
+## 2026-12-19 — V5 intelligence update
+Same K/T/I/U/R rubric; no increase based solely on controlled tests. V4 final regression CI 50523112132 succeeded, V4 historical gates now 10/34 (29.4%).
+
+| Module | K/T/I/U/R | V4 → V5 | Evidence / limitation |
+|---|---|---:|---|
+| Clarity AI | 1/1/1/1/0 | 80% → 80% | 150 replay, 50 tool-route cases, typed claim repair; 0/50 actual Qwen |
+| Fundamentals / identity | 1/1/1/½/0 | 70% → 70% | compatible annual period comparisons; provider/expert acceptance missing |
+| Diagnostics | 1/1/1/½/0 | 70% → 70% | actual synthesis vs planner receipt, local JSON report; GPU missing |
+| Risk / optimization / Future | 1/1/1/½/0 | 70% → 70% | same-request panel and provenance checks; no new empirical acceptance |
+| Research Lab | 1/1/1/½/0 | 70% → 70% | event dependency; no new external observations |
+| News | 1/1/1/1/½ | 90% → 90% | unchanged real coverage; no real Qwen or dedup cure |
+
+V5 gates (separate denominator, detailed LLM_RELEASE_ACCEPTANCE.md): LLM 0/10 (0%), RAG 2/9 (22.2%), Asset Intelligence 0/10 (0%), total 2/29 (6.9%). Performance §89 actual model NOT_TESTED/BLOCKED_EXTERNAL. No change in other modules; no readiness claim.

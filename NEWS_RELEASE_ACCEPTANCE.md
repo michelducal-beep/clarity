@@ -111,3 +111,6 @@ git pull --ff-only origin develop
 ```
 Sam `-HistoricalCorpus -Model` korzysta z 59 zamrożonych rzeczywistych dokumentów, bez aktualnych zapytań do publicznych źródeł. Nie zastępuje testu źródeł; w obu wariantach jakość wymaga niezależnego review. Model 0/50 jest blokadą, nie zaliczonym benchmarkiem. Wariant sam -Model pozostaje kontrolowanym replayem, nie realnym odbiorem.
 Regresja V3 P0 CI 50485115342 success. P1 local Python 430/430, Node 25/25, TS/build/Ruff PASS, testy News/Research 40/40; kontrolowany import 10 zatwierdzonych zwrotów kwalifikuje się do próbki, 0 OOS. Raport odbiorowy liczy zakończony transport z dodatnimi tokenami, nie samą próbę lub uciętą odpowiedź. Maks. 60 realnych zdarzeń, stop po 50 zakończonych transportach, kompletność strukturalna oddzielnie >=95% wszystkich prób kwalifikujących się przypadków. Brak realnego transportu: nieobliczalne metryki.
+
+## V5 cross-cutting AI update
+No change to V2/V3 News acceptance gates, taxonomies, corpus, real-source or event calibration evidence. Event research now requires returned news within the same request; dependency failure stays explicit. V5 separate LLM_RELEASE_ACCEPTANCE.md records 2/29 gates (6.9%, not product readiness) and 0 actual Qwen syntheses. Existing news_acceptance_v2.ps1 extended, not replaced. RELEASE_READY remains false.
