@@ -63,6 +63,16 @@ async def news():
     )
 
 
+async def asset_news(symbols):
+    """Existing Marketaux service, bounded public canonical ticker query."""
+    if not isinstance(symbols,list) or not 1<=len(symbols)<=5 or any(not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]{0,29}",s) for s in symbols):
+        raise ValueError("Invalid asset news scope")
+    return await fetch("https://api.marketaux.com/v1/news/all",{
+        "api_token":config("MARKETAUX_API_KEY"),"language":"en","limit":10,
+        "symbols":",".join(sorted(set(symbols))),"filter_entities":"true",
+    })
+
+
 async def news_page(start, end, page):
     """Bounded, dated page of the configured Marketaux account."""
     if not 1<=page<=200:

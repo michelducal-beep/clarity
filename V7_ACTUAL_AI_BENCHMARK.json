@@ -17,5 +17,17 @@
   "model_configured": false,
   "reason": "Configured Qwen3 8B is unavailable",
   "gpu_samples": 0,
-  "gpu_peaks": []
+  "gpu_peaks": [],
+  "controlled_route_cases": 40,
+  "controlled_routes_correct": 40,
+  "controlled_legacy_replay_passed": 150,
+  "controlled_legacy_replay_total": 150,
+  "configured_provider_credentials": {
+    "EODHD_API_KEY": false,
+    "TWELVE_DATA_API_KEY": false,
+    "SEC_USER_AGENT": false,
+    "COINGECKO_API_KEY": false,
+    "MARKETAUX_API_KEY": false,
+    "FRED_API_KEY": false
+  }
 }

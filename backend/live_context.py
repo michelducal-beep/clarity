@@ -295,6 +295,10 @@ def public_event_items(registry, *, assets=(), question="", limit=8):
         rows = sorted(rows,key=lambda r:r["published"],reverse=True)[:1]
     elif assets:
         rows = [r for r in rows if set(assets).intersection(r.get("symbols",[]))]
+    elif re.search(r"omow (?:wydarze|.*decyzj)|event impact",query):
+        # No exact event specified; ask for identification rather than choosing
+        # an unrelated publication by recency.
+        return []
     return rows[:limit]
 
 

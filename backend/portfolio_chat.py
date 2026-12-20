@@ -533,8 +533,14 @@ def scope_defects(text, plan):
     # The user-facing production refusal was syntactically valid but irrelevant.
     # This is a conservative targeted veto, not independent semantic quality.
     normalized=chat_router._norm(text)
-    if re.search(r"(?:brak|bez|nie (?:ma|mamy|znam)|missing|no).{0,85}(?:portfel|holdings|portfolio)|(?:portfel|holdings|portfolio).{0,85}(?:uniemozliw|nie mozna|nie warto|konieczn|wymaga)",normalized):
-        return ["unnecessary_portfolio_dependency"]
+    missing=r"(?:brak|bez|nie (?:ma|mamy|znam)|missing|no).{0,85}(?:portfel|holdings|portfolio)"
+    refusal=r"(?:uniemozliw\w*|nie mozna|nie warto|nie da sie|nie jestem w stanie|cannot|unable|not worth)"
+    if re.search(missing+r".{0,90}"+refusal+"|"+refusal+r".{0,90}"+missing,normalized):
+        # A note about personal suitability is valid if the public analysis
+        # proceeds. Reject the blanket refusal / investment conclusion, not
+        # a standalone caveat about a separately personalized calculation.
+        if not re.search(r"(?:uniemozliw\w*|nie mozna|nie da sie).{0,30}(?:personaliz|dopasow|ocenic ekspozycj|obliczyc ekspozycj)",normalized):
+            return ["unnecessary_portfolio_dependency"]
     return []
 
 

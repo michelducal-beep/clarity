@@ -40,6 +40,8 @@ def test_invalid_portfolio_dependency_rejected():
     plan=router.route(QUESTIONS[1],[],["NVDA"],{})
     assert chat.scope_defects("Nie warto kupować NVDA bez rzeczywistego portfela.",plan)
     assert not chat.scope_defects("Nominalny kurs nie przesądza o atrakcyjności wyceny.",plan)
+    assert not chat.scope_defects("Bez portfela można ocenić spółkę; nie można dopasować inwestycji do klienta.",plan)
+    assert chat.scope_defects("Brak rzeczywistych pozycji portfela uniemożliwia analizę wydarzenia.",{"mode":"EVENT_ANALYSIS"})
     assert not chat.scope_defects("Brak pozycji portfela uniemożliwia obliczenie ekspozycji.",{"mode":"PORTFOLIO_ANALYSIS"})
 
 @pytest.fixture
@@ -60,6 +62,7 @@ def test_public_event_exact_and_personal_feed_no_filler(archive):
     assert len(public)==1 and public[0]["article_count"]==2
     assert len(public[0]["article_evidence"])==2 and ne.statement_title(public[0]["title"])==TITLE
     assert not lc.public_event_items(archive,question="Omów wiadomość: unrelated title")
+    assert not lc.public_event_items(archive,question="Omów wydarzenie z banku centralnego.")
     assert lc.personalized_items({},archive,{})==[]
     for w in ({},{"NVDA":1}):
         rows=lc.personalized_items(w,archive,{"NVDA":10})
@@ -136,3 +139,16 @@ def test_actual_browser_chat_bridge_reported_questions(archive, positions, monke
     assert len(payloads)==3
     assert any("Monetary policy statement" in str(v) for v in payloads[0]["facts"].values())
     assert all(p["analytical_mode"]=="ASSET_INVESTMENT_ANALYSIS" for p in payloads[1:])
+
+def test_targeted_news_provider_uses_only_bounded_public_tickers(monkeypatch):
+    captured=[]
+    async def fetch(url,params):
+        captured.append((url,params))
+        return {"data":[]}
+    monkeypatch.setattr(chat.providers,"fetch",fetch)
+    monkeypatch.setenv("MARKETAUX_API_KEY","fixture")
+    asyncio.run(chat.providers.asset_news(["NVDA","AAPL"]))
+    assert captured[0][1]["symbols"]=="AAPL,NVDA" and captured[0][1]["limit"]==10
+    for invalid in (["http://example.test"],["NVDA",""],["NVDA"]*6):
+        with pytest.raises(ValueError):
+            asyncio.run(chat.providers.asset_news(invalid))

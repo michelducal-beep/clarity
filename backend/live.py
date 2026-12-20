@@ -1231,6 +1231,13 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                             if preplan.get("mode")=="EVENT_ANALYSIS" and re.search(r"ecb|ebc|lagarde|monetary policy statement",req.question,re.I):
                                 rows=await live_context.providers.ecb()
                                 await asyncio.to_thread(live_context.archive_articles,rows,True,"ecb")
+                            elif requested:
+                                # Identity and venue resolution were checked before the query.
+                                tickers=sorted({str(public_registry[k].get("ticker","")).upper() for k in requested[:5] if k in public_registry})
+                                if tickers:
+                                    payload=await live_context.providers.asset_news(tickers)
+                                    if isinstance(payload,dict) and isinstance(payload.get("data"),list):
+                                        await asyncio.to_thread(live_context.archive_articles,payload["data"][:10],False,"Marketaux")
                             else:
                                 await live_context.headlines({},public_registry)
                         items[:] = await asyncio.to_thread(live_context.public_event_items,public_registry,assets=requested,question=req.question)
