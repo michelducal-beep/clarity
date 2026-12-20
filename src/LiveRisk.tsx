@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,useRef} from "react";
 import {api} from "./services.js";
 import {visiblePositions,portfolio} from "./portfolio.js";
 type Position=ReturnType<typeof portfolio>;
@@ -16,17 +16,28 @@ export function useLiveRisk(p:Position,book:string,enabled:boolean) {
   const positions=JSON.stringify(visiblePositions(p));
   const scope=JSON.stringify([book,p.mode,positions]);
   const [state,set]=useState<{scope:string;report:Report}>({scope:"",report:{status:"loading"}});
+  const recent=useRef<{scope:string;at:number;delay:number}|null>(null);
   useEffect(()=>{
     if(!enabled||positions==="{}")return;
     let active=true,timer:ReturnType<typeof setTimeout>;
     async function refresh(){
+      let report:Report;
       try {
-        const report=await api("live/dashboard-risk",{visible_positions:JSON.parse(positions)});
-        if(active)set({scope,report});
-      }catch{if(active)set({scope,report:{status:"provider_unavailable"}});}
-      finally{if(active)timer=setTimeout(refresh,300000);}
+        report=await api("live/dashboard-risk",{visible_positions:JSON.parse(positions)});
+      }catch{report={status:"provider_unavailable"};}
+      if(active){
+        // Honor the refresh window when users move between tabs. The cache
+        // belongs only to the same book, mode and exact visible quantities.
+        const delay=report.status==="provider_unavailable"?60000:300000;
+        recent.current={scope,at:Date.now(),delay};
+        set({scope,report});
+        timer=setTimeout(refresh,delay);
+      }
     }
-    void refresh();
+    const last=recent.current;
+    const remaining=last?.scope===scope?last.delay-(Date.now()-last.at):0;
+    if(remaining>0)timer=setTimeout(refresh,remaining);
+    else void refresh();
     return()=>{active=false;clearTimeout(timer)};
   },[scope,positions,enabled]);
   if(p.mode==="demo")return {status:"demo"};

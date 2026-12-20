@@ -9,7 +9,7 @@
     "passed": 28,
     "failed": 0
   },
-  "typescript": "passed",
+  "typescript": "passed after cache correction",
   "build": "passed",
   "static_lint": "passed",
   "browser": [
@@ -58,6 +58,29 @@
   "second_checkpoint": {
     "commit": "eaec5de0c5c116416498ba4cbebf7c2447f444d2",
     "ci_run": 50537788685,
-    "conclusion": "in_progress at evidence creation"
-  }
+    "conclusion": "failure: Windows passed, Linux PWA failed"
+  },
+  "third_checkpoint": {
+    "commit": "63c406bfeec88a1e520322f03c061b742a03f8f5",
+    "ci_run": 50538005133,
+    "conclusion": "failure: Windows and Linux Python passed; combined PWA exceeded loopback quota (429)"
+  },
+  "browser_combined_isolated": [
+    "chromium 320 online PASS",
+    "chromium 390 online PASS",
+    "chromium 430 online PASS",
+    "chromium 1440 online PASS",
+    "chromium 320 offline PASS",
+    "chromium 390 offline PASS",
+    "chromium 430 offline PASS",
+    "chromium 1440 offline PASS",
+    "webkit 320 online PASS",
+    "webkit 390 online PASS",
+    "webkit 430 online PASS",
+    "webkit 1440 online PASS",
+    "webkit 320 offline PASS",
+    "webkit 390 offline PASS",
+    "webkit 430 offline PASS",
+    "webkit 1440 offline PASS"
+  ]
 }

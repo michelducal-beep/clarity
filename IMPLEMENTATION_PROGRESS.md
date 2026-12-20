@@ -188,3 +188,5 @@ Verified V5 develop f13b03a / CI 50530943325. Implemented scoped demo/local ledg
 V6 checkpoint 369fc410 had remote TypeScript failure (50537404737); fixed the AbortSignal adapter type and moved the simulation receipt into the shared function after equality regression caught its wrapper-only placement. Added active constrained optimization controls and P05/P95 on paired Future paths without modifying legacy triplets. Latest full local Python 681/681, Node 28/28, targeted follow-up 49/49; final remote CI pending in this file. V6 remains NOT_RELEASE_READY.
 
 WP04 V6: measured actual note delivery (96/108 holdout), preserved ranker and frozen baseline, added external frozen multi-label precision/recall/abstention harness. Independent corpus and actual RAG ablation are not available. V6 release remains blocked.
+
+2026-12-20: 63c406b CI 50538005133 failed only at combined-engine PWA on 429 after Windows and Linux Python 682 passed. Corrected test device isolation and same-scope risk refresh behavior without changing private rate limits. Final CI to be recorded from actual results.

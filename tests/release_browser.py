@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -11,6 +12,16 @@ import time
 
 import uvicorn
 from playwright.sync_api import sync_playwright, expect
+
+# Each browser engine is an independent virtual device suite. Run it against
+# its own disposable private API, so eight unrelated browser contexts sharing
+# one loopback address cannot cumulatively exhaust the production write quota.
+# All original per-engine online/offline and boundary assertions still run.
+_requested_engines = os.getenv("ENGINES", "chromium,webkit").split(",")
+if __name__ == "__main__" and len(_requested_engines) > 1:
+    for _engine in _requested_engines:
+        subprocess.run([sys.executable, __file__], env=dict(os.environ, ENGINES=_engine), check=True)
+    raise SystemExit(0)
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "backend"))
