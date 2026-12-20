@@ -16,9 +16,12 @@ from news_v2_acceptance import GPUSampler, device_metrics
 
 ROOT=Path(__file__).resolve().parents[1]
 CASE_FILE=Path(__file__).with_name("v7_acceptance_cases.json")
+CASE_SHA256="52d8c8f06a2fabb9ce87f7f40ea721d4abd891c9763b13ece202794e74b99f87"
 
 async def run():
     data=CASE_FILE.read_bytes().replace(b"\r\n",b"\n")
+    if hashlib.sha256(data).hexdigest()!=CASE_SHA256:
+        raise ValueError("Frozen V7 acceptance dataset changed")
     cases=json.loads(data)
     report=dict(status="BLOCKED_EXTERNAL", target=100, planned=len(cases)*3,
                 attempted=0,actual_complete_inferences=0,independent_quality_score=None,
@@ -75,6 +78,9 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--report",required=True)
     args=parser.parse_args()
+    # The existing private server reads backend/.env; root is an optional
+    # fallback. Existing process configuration takes precedence.
+    load_dotenv(Path(__file__).with_name(".env"))
     load_dotenv(ROOT/".env")
     # Use isolated store; never open the user's production ledger.
     with tempfile.TemporaryDirectory(prefix="clarity-v7-") as tmp:
