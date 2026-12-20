@@ -1,0 +1,68 @@
+{
+  "fetch": {
+    "status": "success",
+    "parsed": 8,
+    "unparsed_rows": 0,
+    "scope": "tentative date-only official schedule"
+  },
+  "upcoming_14d": {
+    "status": "success",
+    "source": "Fed FOMC",
+    "source_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    "last_success": "2026-12-20T04:11:35.154577+00:00",
+    "coverage": "Official date-only schedule; confirmation not verified",
+    "days": 14,
+    "items": [],
+    "tentative_items": []
+  },
+  "next_published_dates": [
+    {
+      "event_state": "scheduled",
+      "id": "db349f0b7ab9b6be24714836a4a3c03ea2b155fdcddfda0da2404d6bcfc5ea6e",
+      "kind": "central_bank_meeting",
+      "retrieved_at": "2026-12-20T04:11:35.154577+00:00",
+      "revision": "56130183999ec0b4d5f4d9ddc6ce368f68f7ed8bc5907cb8c648befbe52cbf85",
+      "schedule_status": "tentative",
+      "scheduled_date": "2027-01-26",
+      "scheduled_end_date": "2027-01-27",
+      "source": "Fed FOMC",
+      "source_note": "Date published by Fed; confirmation at preceding meeting not verified.",
+      "source_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "time_precision": "date_only",
+      "timezone": "America/New_York",
+      "title": "Posiedzenie FOMC"
+    },
+    {
+      "event_state": "scheduled",
+      "id": "6f5569b2705657b7811b6785c4441393b57256cc94012e2fb8158228016061cb",
+      "kind": "central_bank_meeting",
+      "retrieved_at": "2026-12-20T04:11:35.154577+00:00",
+      "revision": "37f780b505c6c927922afc5a90955bebe5271c9b2292e8d6edadcdf7397fd262",
+      "schedule_status": "tentative",
+      "scheduled_date": "2027-03-16",
+      "scheduled_end_date": "2027-03-17",
+      "source": "Fed FOMC",
+      "source_note": "Date published by Fed; confirmation at preceding meeting not verified.",
+      "source_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "time_precision": "date_only",
+      "timezone": "America/New_York",
+      "title": "Posiedzenie FOMC"
+    },
+    {
+      "event_state": "scheduled",
+      "id": "22d3cc54058c1afd018215656d3806bbf4a0d559967817115b229e51bc0e07a6",
+      "kind": "central_bank_meeting",
+      "retrieved_at": "2026-12-20T04:11:35.154577+00:00",
+      "revision": "8e167b80e4e77c8bbf65e25eb12ddcc055ecad5b85ed62bb56d72f796b1449da",
+      "schedule_status": "tentative",
+      "scheduled_date": "2027-04-27",
+      "scheduled_end_date": "2027-04-28",
+      "source": "Fed FOMC",
+      "source_note": "Date published by Fed; confirmation at preceding meeting not verified.",
+      "source_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "time_precision": "date_only",
+      "timezone": "America/New_York",
+      "title": "Posiedzenie FOMC"
+    }
+  ]
+}

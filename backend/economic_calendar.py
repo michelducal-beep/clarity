@@ -6,7 +6,7 @@ withdrawn appointment as a published event. Public source, no position data.
 import asyncio
 import hashlib
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, date, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import providers
@@ -127,3 +127,67 @@ def upcoming(now=None, days=14):
     return dict(status="success" if valid else "unavailable_or_stale",source=SOURCE,source_url=URL,
                 last_success=row.get("last_success"),coverage="BLS official release calendar only; not a personalized impact ranking",days=days,
                 items=sorted(items,key=lambda x:(x["scheduled_at"],x["id"])))
+
+
+FOMC_URL="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+FOMC_SOURCE="Fed FOMC"
+_MONTHS={name:i for i,name in enumerate(("January","February","March","April","May","June","July","August","September","October","November","December"),1)}
+
+
+def parse_fomc(raw, now):
+    """Strict official calendar layout; meeting dates only, never decision times.
+    Official Fed policy: future dates may be tentative until confirmed at
+    the preceding meeting. This adapter does not infer that confirmation.
+    """
+    if not isinstance(raw,bytes) or len(raw)>2_000_000:raise ValueError("invalid FOMC document")
+    text=raw.decode("utf-8-sig",errors="strict")
+    if "FOMC Meetings" not in text or "tentative until confirmed" not in text:raise ValueError("missing official calendar identity")
+    panels=re.split(r'<div class="panel-heading"[^>]*>\s*<h4><a[^>]*>(\d{4}) FOMC Meetings</a>',text)
+    results=[];invalid=0
+    for year,section in zip(panels[1::2],panels[2::2]):
+        y=int(year)
+        if y not in {now.year,now.year+1}:continue
+        # Bound each row to its month/date cells; only recognized exact days.
+        for month,dates in re.findall(r'fomc-meeting__month[^>]*>\s*<strong>([A-Za-z]+)</strong>\s*</div>\s*<div class="[^"]*fomc-meeting__date[^"]*">\s*([^<]+)</div>',section):
+            value=dates.strip();match=re.fullmatch(r"(\d{1,2})(?:[-–](\d{1,2}))?\*?",value)
+            if not match or month not in _MONTHS:invalid+=1;continue
+            try:
+                start=date(y,_MONTHS[month],int(match[1]));end=date(y,_MONTHS[month],int(match[2] or match[1]))
+                if end<start or (end-start).days>2:raise ValueError()
+            except ValueError:invalid+=1;continue
+            if end<now.astimezone(ZoneInfo("America/New_York")).date():continue
+            identity=hashlib.sha256(f"FOMC:{y}:{month}".encode()).hexdigest()
+            row=dict(id=identity,title="Posiedzenie FOMC",scheduled_date=start.isoformat(),scheduled_end_date=end.isoformat(),timezone="America/New_York",time_precision="date_only",source=FOMC_SOURCE,source_url=FOMC_URL,schedule_status="tentative",event_state="scheduled",kind="central_bank_meeting",source_note="Date published by Fed; confirmation at preceding meeting not verified.")
+            row.update(revision=hashlib.sha256(repr(sorted(row.items())).encode()).hexdigest(),retrieved_at=now.isoformat())
+            results.append(row)
+    if not results:raise ValueError("no future official FOMC dates parsed")
+    return results,invalid
+
+
+async def refresh_fomc(now=None):
+    now=now or datetime.now(UTC)
+    prior=await asyncio.to_thread(store.get_record,CURRENT,FOMC_SOURCE) or {}
+    if prior.get("attempted_at") and timedelta(0)<=now-datetime.fromisoformat(prior["attempted_at"])<timedelta(hours=6 if prior.get("status")=="success" else .5):
+        return dict(status=prior["status"],cached=True,parsed=len(prior.get("items",[])))
+    try:
+        raw=await providers.fetch(FOMC_URL,{},raw=True)
+        rows,invalid=await asyncio.to_thread(parse_fomc,raw,now)
+        # Old/irregular meetings can be unparseable; preserve only explicitly
+        # extracted dates, never claim complete FOMC coverage.
+        def save():
+            with store.database(serialized=True) as sql:
+                store.archive_in(sql,REVISIONS,{r["revision"]:r for r in rows if not sql("SELECT uid FROM archive WHERE kind=? AND uid=?",(REVISIONS,r["revision"])).fetchone()})
+                store.archive_in(sql,CURRENT,{FOMC_SOURCE:dict(status="success",attempted_at=now.isoformat(),last_success=now.isoformat(),items=rows,invalid=invalid)})
+        await asyncio.to_thread(save)
+        return dict(status="success",parsed=len(rows),unparsed_rows=invalid,scope="tentative date-only official schedule")
+    except (providers.IntegrationUnavailable,ValueError,TypeError,UnicodeError) as exc:
+        await asyncio.to_thread(store.archive,CURRENT,{FOMC_SOURCE:dict(prior,status="provider_unavailable",attempted_at=now.isoformat(),error_type=type(exc).__name__)})
+        return dict(status="provider_unavailable",error_type=type(exc).__name__)
+
+
+def fomc_upcoming(now=None,days=14):
+    now=now or datetime.now(UTC);row=store.get_record(CURRENT,FOMC_SOURCE) or {}
+    valid=row.get("status")=="success" and bool(row.get("last_success")) and timedelta(0)<=now-datetime.fromisoformat(row["last_success"])<=timedelta(days=2)
+    today=now.astimezone(ZoneInfo("America/New_York")).date()
+    items=[x for x in row.get("items",[]) if date.fromisoformat(x["scheduled_end_date"])>=today and date.fromisoformat(x["scheduled_date"])<=today+timedelta(days=days)] if valid else []
+    return dict(status="success" if valid else "unavailable_or_stale",source=FOMC_SOURCE,source_url=FOMC_URL,last_success=row.get("last_success"),coverage="Official date-only schedule; confirmation not verified",days=days,items=[],tentative_items=sorted(items,key=lambda x:x["scheduled_date"]))

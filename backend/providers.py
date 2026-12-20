@@ -238,6 +238,7 @@ async def local_completion(model, prompt, payload, schema):
                                     if schema is not None else
                                     "\nUkończ wszystkie istotne elementy analizy. Zacznij od wniosku, ogranicz powtórzenia, zachowaj dowody i zakończ pełnym zdaniem.")
                 inference_start=time.monotonic()
+                meta["request_started"]=True
                 response=await client.post(model_url()+"/api/chat",json={
                     "model":model,"stream":False,
                     **({"think":reasoning} if qwen else {}),

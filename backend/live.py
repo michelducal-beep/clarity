@@ -925,7 +925,8 @@ async def browser_news(req: BrowserNews):
     items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions)
     return dict(items=items, basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
                 status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=live_context.newsroom.coverage(),
-                upcoming=await asyncio.to_thread(economic_calendar.upcoming))
+                upcoming=await asyncio.to_thread(economic_calendar.upcoming),
+                upcoming_fomc=await asyncio.to_thread(economic_calendar.fomc_upcoming))
 
 
 def market_scope_registry(available, positions):
@@ -1110,6 +1111,12 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         if not personal and name in portfolio_chat.chat_router._BOOK | {"investment_simulation"}:
             return {"status":"invalid","reason":"portfolio_not_requested"}
         if name == "calendar":
+            if re.search(r"\b(?:fed|fomc)\b",req.question,re.I):
+                value=await asyncio.to_thread(economic_calendar.fomc_upcoming)
+                if value["status"]!="success":
+                    await economic_calendar.refresh_fomc()
+                    value=await asyncio.to_thread(economic_calendar.fomc_upcoming)
+                return value
             value=await asyncio.to_thread(economic_calendar.upcoming)
             if value["status"]!="success":
                 await economic_calendar.refresh()

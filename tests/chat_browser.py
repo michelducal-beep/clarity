@@ -50,6 +50,11 @@ calendar_date=(calendar_now+timedelta(days=2)).strftime("%Y%m%dT%H%M%SZ")
 calendar_raw=("BEGIN:VCALENDAR\nPRODID:-//Department of Labor//Bureau of Labor Statistics//EN\nBEGIN:VEVENT\nUID:v81-calendar-fixture\nDTSTART:"+calendar_date+"\nSUMMARY:Employment Situation fixture\nEND:VEVENT\nEND:VCALENDAR\n").encode()
 calendar_rows,calendar_invalid=economic_calendar.parse_bls(calendar_raw,calendar_now)
 economic_calendar._persist(calendar_rows,calendar_invalid,calendar_now)
+from store import archive
+future_day=calendar_now+timedelta(days=3)
+fomc_raw=(f'<p>Each meeting date is tentative until confirmed at the meeting immediately preceding it.</p><div class="panel-heading"><h4><a id="a">{future_day.year} FOMC Meetings</a></h4></div><div class="fomc-meeting__month x"><strong>{future_day.strftime("%B")}</strong></div><div class="fomc-meeting__date x">{future_day.day}</div>').encode()
+fomc_rows,_=economic_calendar.parse_fomc(fomc_raw,calendar_now)
+archive(economic_calendar.CURRENT,{economic_calendar.FOMC_SOURCE:dict(status="success",last_success=calendar_now.isoformat(),items=fomc_rows)})
 sock = socket.socket()
 sock.bind(("127.0.0.1", 0))
 base = f"http://127.0.0.1:{sock.getsockname()[1]}"
@@ -106,6 +111,8 @@ try:
                     print(name,width,"V7 three-question UI route PASS",flush=True)
                     page.locator("nav.cdock button").nth(2).click()
                     page.locator('[data-page="impact"]').wait_for()
+                    page.get_by_text("FOMC · terminy wstępne",exact=True).wait_for()
+                    assert page.get_by_text("niepotwierdzony termin, godzina nieustalona",exact=False).count()==1
                     page.get_by_text("Employment Situation fixture",exact=True).click()
                     page.locator('[data-page="ai"]').wait_for()
                     assert page.locator("#prompt").input_value()=="Omów nadchodzące wydarzenie BLS: Employment Situation fixture"

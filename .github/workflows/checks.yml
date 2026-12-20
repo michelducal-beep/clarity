@@ -88,6 +88,15 @@ jobs:
       - run: python -m pip install -r backend/requirements-test.txt -c backend/linux-py312.lock
       - run: python -m pytest -q
         working-directory: backend
+      - name: V8.1 owner acceptance PowerShell preflight (no model or provider download)
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'v81-preflight.json'
+          pwsh -NoProfile -File .\clarity_intelligence_acceptance.ps1 -Mode Preflight -ReportPath $report
+          if ($LASTEXITCODE -notin @(0,2)) { throw "V8.1 preflight execution failed" }
+          $result = Get-Content $report -Raw | ConvertFrom-Json
+          if ($result.mode -ne 'Preflight' -or $result.release_ready -ne $false -or !$result.preflight.application_fingerprint) { throw "Invalid V8.1 preflight receipt" }
+          $global:LASTEXITCODE = 0
       - name: Native Windows launcher check (no provider probes)
         timeout-minutes: 8
         shell: pwsh

@@ -168,5 +168,11 @@
       "key_configured": false
     }
   ],
-  "limitations": "No keyed account authorization, historical coverage/latency/rate quotas/licensing not measured; public Fed/ECB/BLS source scope only."
+  "limitations": "No keyed account authorization, historical coverage/latency/rate quotas/licensing not measured; public Fed/ECB/BLS source scope only.",
+  "official_fomc_schedule": {
+    "status": "success",
+    "parsed": 8,
+    "unparsed_rows": 0,
+    "scope": "tentative date-only official schedule"
+  }
 }

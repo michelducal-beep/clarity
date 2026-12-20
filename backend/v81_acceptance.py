@@ -52,9 +52,32 @@ def app_commit():
         return None
 
 
+
+def application_fingerprint():
+    paths=sorted([*ROOT.glob("backend/*.py"),*ROOT.glob("backend/*.json"),*ROOT.glob("src/*.tsx"),*ROOT.glob("src/*.ts"),ROOT/"package-lock.json",ROOT/"backend/requirements.txt"])
+    h=hashlib.sha256()
+    for path in paths:
+        h.update(path.relative_to(ROOT).as_posix().encode());h.update(b"\0");h.update(path.read_bytes().replace(b"\r\n",b"\n"));h.update(b"\0")
+    return h.hexdigest()
+
+
+def system_memory():
+    try:
+        if os.name=="nt":
+            import ctypes
+            class Memory(ctypes.Structure):
+                _fields_=[("length",ctypes.c_ulong),("load",ctypes.c_ulong)]+[(k,ctypes.c_ulonglong) for k in ("total","available","page_total","page_available","virtual_total","virtual_available","extended")]
+            info=Memory();info.length=ctypes.sizeof(info)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(info)):raise OSError()
+            return dict(status="measured",total_bytes=int(info.total),available_bytes=int(info.available))
+        page=os.sysconf("SC_PAGE_SIZE")
+        return dict(status="measured",total_bytes=page*os.sysconf("SC_PHYS_PAGES"),available_bytes=page*os.sysconf("SC_AVPHYS_PAGES"))
+    except (OSError,ValueError,AttributeError):return {"status":"not_available"}
+
+
 async def preflight():
     model=os.getenv("OLLAMA_MODEL","")
-    result=dict(application_commit=app_commit(),model_configured=bool(model),model_tag=model or None,
+    result=dict(application_commit=app_commit(),application_fingerprint=application_fingerprint(),ram=system_memory(),model_configured=bool(model),model_tag=model or None,
                 provider_configuration={k:bool(os.getenv(k)) for k in PROVIDERS},gpu=news_v2_acceptance.device_metrics(),
                 requested_context=context_builder.capacity(),requested_thinking=os.getenv("CLARITY_AI_THINK")=="1",
                 status="BLOCKED_EXTERNAL")
@@ -129,7 +152,7 @@ async def evaluate_case(case,previous):
         complete=bool(meta.get("status")=="complete" and meta.get("stop")=="stop" and (meta.get("generated_tokens") or 0)>0 and trace.get("outcome")=="completed_synthesis")
         row.update(answer=answer.get("answer"),response_status=answer.get("status"),actual_mode=trace.get("mode"),
                    evidence_snapshot=evidence,evidence_hash=digest(evidence),diagnostics=trace,completed_generation=complete,
-                   actual_generation_attempt=bool(meta.get("request_ms") is not None),outcome=trace.get("outcome","direct_or_unclassified"))
+                   actual_generation_attempt=bool(meta.get("request_started") or meta.get("request_ms") is not None),outcome=trace.get("outcome","direct_or_unclassified"))
     except Exception as exc:
         row.update(response_status="error",error_type=type(exc).__name__,completed_generation=False,actual_generation_attempt=False,outcome="error")
     row["elapsed_ms"]=round((time.monotonic()-start)*1000)
@@ -139,7 +162,7 @@ async def evaluate_case(case,previous):
 def metrics(rows,planned):
     attempted=len(rows); actual=sum(bool(r.get("actual_generation_attempt")) for r in rows)
     complete=sum(bool(r.get("completed_generation")) for r in rows)
-    truncation=sum(any(t.get("stop") in {"length","context_overrun"} for t in r.get("diagnostics",{}).get("inference",[])) for r in rows if r.get("actual_generation_attempt"))
+    truncation=sum(any(t.get("stop") in {"length","context_overrun"} for t in r.get("diagnostics",{}).get("inference",[]) if t.get("profile") in {"analysis","report","simple"}) for r in rows if r.get("actual_generation_attempt"))
     return dict(planned=planned,attempted=attempted,remaining=planned-attempted,actual_generation_attempts=actual,completed_generations=complete,
                 fallback_rate=sum(r.get("outcome")=="fallback" for r in rows)/attempted if attempted else None,
                 truncation_rate=truncation/actual if actual else None,truncation_denominator=actual,
@@ -152,7 +175,7 @@ async def run_questions(args,report):
     report["metrics"]=metrics([],len(planned));report["rubric"]=RUBRIC;report["rows"]=[]
     if report["preflight"]["status"]!="PREFLIGHT_OK" or not args.allow_provider_requests:
         report["status"]="BLOCKED_EXTERNAL";report["reason"]="Actual local model and explicit provider authorization required";return
-    identity={k:report["preflight"].get(k) for k in ("application_commit","model_digest","requested_context","requested_thinking")}
+    identity={k:report["preflight"].get(k) for k in ("application_commit","application_fingerprint","model_digest","requested_context","requested_thinking")}
     report["resume_identity"]=identity
     if args.resume and args.report.exists():
         prior=json.loads(args.report.read_text(encoding="utf-8"))
@@ -184,6 +207,8 @@ async def run_news(args,report):
     report["news_coverage"]=newsroom.coverage()
     report["calendar_fetch"]=await economic_calendar.refresh()
     report["calendar"]=economic_calendar.upcoming()
+    report["fomc_fetch"]=await economic_calendar.refresh_fomc()
+    report["fomc_calendar"]=economic_calendar.fomc_upcoming()
     if report["preflight"]["status"]=="PREFLIGHT_OK":
         report["semantic"]=await news_acceptance.model_examples(public_events=store.records(news_events.EVENTS))
     else:report["semantic"]={"status":"BLOCKED_EXTERNAL","evaluated":0}

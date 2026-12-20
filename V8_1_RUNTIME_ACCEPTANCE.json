@@ -2,6 +2,12 @@
   "mode": "Preflight",
   "preflight": {
     "application_commit": null,
+    "application_fingerprint": "8bb7b584dd8f1062ddbf320f541949d25696583d1d913c2f56fad095d3a39155",
+    "ram": {
+      "status": "measured",
+      "total_bytes": 10451402752,
+      "available_bytes": 9324068864
+    },
     "model_configured": false,
     "model_tag": null,
     "provider_configuration": {

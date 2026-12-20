@@ -347,6 +347,7 @@ async def scheduled(minutes):
                 logging.getLogger(__name__).warning("News poll/storage unavailable")
         try:
             await economic_calendar.refresh()
+            await economic_calendar.refresh_fomc()
         except Exception:
             logging.getLogger(__name__).warning("Economic calendar unavailable")
         if os.getenv("LIVE_DAILY_REACTIONS") == "1":

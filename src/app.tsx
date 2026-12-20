@@ -1156,10 +1156,10 @@ const newsLevel = (item:BrowserHeadline)=>({very_high:"Bardzo wysoki",high:"Wyso
 const newsScore = (item:BrowserHeadline) => item.relevance_status==="no_documented_link"||item.relevance_status==="documented_link_unvalued" ? null : typeof item.importance==="number" ? Math.round(100*item.importance) : null;
 let pendingNewsId = "";
 
-type UpcomingCalendar={status:string;source:string;items:{id:string;title:string;scheduled_at:string;source:string}[]};
+type UpcomingCalendar={status:string;source:string;items:{id:string;title:string;scheduled_at:string;source:string}[];tentative_items?:{id:string;title:string;scheduled_date:string;scheduled_end_date:string}[]};
 function useBrowserNews(p:Position, enabled=true) {
   const snapshot = JSON.stringify({visible_positions:visiblePositions(p),demo:p.mode==="demo"});
-  const [state,setState]=useState<{scope:string;items:BrowserHeadline[];error:string;upcoming?:UpcomingCalendar}>({scope:"",items:[],error:""});
+  const [state,setState]=useState<{scope:string;items:BrowserHeadline[];error:string;upcoming?:UpcomingCalendar;fomc?:UpcomingCalendar}>({scope:"",items:[],error:""});
   useEffect(()=>{
     if(!enabled)return;
     let alive=true, timer:ReturnType<typeof setTimeout>;
@@ -1171,14 +1171,14 @@ function useBrowserNews(p:Position, enabled=true) {
           .filter((x:BrowserHeadline)=>Number.isFinite(Date.parse(x.last_published??x.published))&&Date.parse(x.last_published??x.published)<=now&&now-Date.parse(x.last_published??x.published)<=7*86400000)
           .map((x:BrowserHeadline)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]}))
 : [];
-        if(alive)setState({scope:snapshot,items,upcoming:r.upcoming,error:r.status==="no_portfolio"?"Dodaj rzeczywiste pozycje, aby otrzymać wiadomości dopasowane do portfela.":""});
+        if(alive)setState({scope:snapshot,items,upcoming:r.upcoming,fomc:r.upcoming_fomc,error:r.status==="no_portfolio"?"Dodaj rzeczywiste pozycje, aby otrzymać wiadomości dopasowane do portfela.":""});
       }catch{if(alive)setState({scope:snapshot,items:[],error:"Oczekiwanie na połączenie z serwerem wiadomości."})}
       finally{if(alive)timer=setTimeout(load,60000)}
     }
     void load();
     return()=>{alive=false;clearTimeout(timer)};
   },[snapshot,enabled]);
-  return state.scope===snapshot?state:{items:[],error:"",upcoming:undefined};
+  return state.scope===snapshot?state:{items:[],error:"",upcoming:undefined,fomc:undefined};
 }
 function Feed({ p, limit = 3 }: Props & { limit?: number }) {
   const {items,error}=useBrowserNews(p);
@@ -1331,7 +1331,7 @@ function NewsCover({url,category,wide=true}:{url?:string;category:string;wide?:b
   return safe&&!failed?<span className={wide?"visual wide":"visual"}><img src={url} alt="Zdjęcie ze źródła wiadomości" referrerPolicy="no-referrer" onError={()=>fail(true)} style={{width:"100%",height:"100%",objectFit:"cover"}}/></span>:<span role="img" aria-label="Ilustracja kategorii, nie zdjęcie wydarzenia"><Artwork index={/crypto/i.test(category)?5:/earn|result/i.test(category)?4:3} wide={wide}/></span>;
 }
 function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
-  const {items,error,upcoming}=useBrowserNews(p,!ai);
+  const {items,error,upcoming,fomc}=useBrowserNews(p,!ai);
   const [selected,select]=useState<string>(()=>{const id=pendingNewsId;pendingNewsId="";return id});
   const [draft,setDraft]=useState("");
   const [answer,setAnswer]=useState("");
@@ -1376,6 +1376,7 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
     <h2>Najbliższe publikacje · 14 dni</h2>
     <small>Oficjalny kalendarz BLS (USA). Wydarzenia ogólnorynkowe, bez oceny wpływu na Twój portfel.</small>
     {upcoming?.status!=="success"?<p role="status">Kalendarz jeszcze niedostępny lub nieaktualny.</p>:!upcoming.items?.length?<p>Brak potwierdzonych publikacji BLS w tym oknie.</p>:upcoming.items.map(e=><button key={e.id} className="card full" onClick={()=>{pendingQuestion="Omów nadchodzące wydarzenie BLS: "+e.title;pendingEventId="";pendingEventRevision="";go("ai")}}><b>{e.title}</b><small>{e.source} · {new Date(e.scheduled_at).toLocaleString("pl-PL")} · Zaplanowane</small></button>)}
+    {fomc?.status==="success"&&<><h3>FOMC · terminy wstępne</h3>{fomc.tentative_items?.length?fomc.tentative_items.map(e=><div key={e.id} className="card"><b>{e.title}</b><small>{e.scheduled_date} – {e.scheduled_end_date} · niepotwierdzony termin, godzina nieustalona</small></div>):<small>Brak terminów posiedzeń FOMC w tym oknie.</small>}</>}
     </>}
     {!ai&&<button className="primary" aria-label="Otwórz Clarity AI" aria-expanded={chatOpen} onClick={()=>setChatOpen(true)} style={{position:"fixed",right:16,bottom:"calc(86px + env(safe-area-inset-bottom))",width:48,height:48,borderRadius:24,zIndex:30,padding:0,fontSize:23,boxShadow:"0 4px 20px #0005"}}>✦</button>}
     {ai?<>    <article className="card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2>✦ Clarity AI</h2>{!ai&&<button aria-label="Zamknij chat" onClick={()=>setChatOpen(false)}>×</button>}</div><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article></>:chatOpen&&<div role="dialog" aria-modal="true" aria-label="Clarity AI" style={{position:"fixed",inset:0,zIndex:100,display:"flex",justifyContent:"flex-end",alignItems:"flex-end",background:"#020a13aa"}} onClick={()=>setChatOpen(false)}>

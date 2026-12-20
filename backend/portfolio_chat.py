@@ -788,6 +788,11 @@ def calendar_summary(facts):
     if row.get("status") != "success":
         return "Brak świeżego, potwierdzonego kalendarza dla tego pytania. Nie można ustalić daty publikacji."
     items=row.get("items",[])
+    if row.get("source")=="Fed FOMC":
+        tentative=row.get("tentative_items",[])
+        if tentative:
+            return "Terminy FOMC opublikowane przez Fed, bez zweryfikowanego potwierdzenia:\n"+"\n".join(f"• {r['scheduled_date']} – {r['scheduled_end_date']} (termin wstępny; godzina nieustalona)" for r in tentative)
+        return "W dostępnych oficjalnych danych o FOMC brak terminu w tym oknie 14 dni. Potwierdzenie przyszłych terminów nie zostało zweryfikowane."
     if not items:
         return "W dostępnym oficjalnym kalendarzu BLS brak pasującej potwierdzonej publikacji w oknie 14 dni. Nie oznacza to braku innych wydarzeń."
     return "Potwierdzony harmonogram BLS (UTC; nie wyniki publikacji):\n"+"\n".join(f"• {r['title']} — {r['scheduled_at']}" for r in items)+"\nZakres: kalendarz BLS, nie pełny kalendarz rynkowy."

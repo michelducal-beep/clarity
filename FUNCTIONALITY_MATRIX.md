@@ -181,3 +181,5 @@ Same K/T/I/U/R rubric, technical coverage only (not expert score). Do not increa
 | Official forward calendar (BLS scope only) | 1/1/1/½/1 | new scoped capability: 90% | BLS real 313 parsed, zero invalid; complete world/issuer calendar not measured |
 
 Actual model/independent acceptance: **0 measured**; independent expert scores null. RELEASE_READY NO.
+
+Follow-up: raw official FOMC tentative schedule L3 (8 parsed, 0 unparsed), separate tentative display and exact date-only status; no promotion to confirmed without evidence. Real-model and independent acceptance remain 0. No broad module score increase.

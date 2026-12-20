@@ -41,3 +41,10 @@ def test_unchanged_revision_retains_first_acquisition(tmp_path,monkeypatch):
     rows,err=ec.parse_bls(raw,now);ec._persist(rows,err,now)
     later=now+timedelta(hours=6);rows2,err=ec.parse_bls(raw,later);ec._persist(rows2,err,later)
     assert store.get_record(ec.REVISIONS,rows[0]["revision"])["retrieved_at"]==now.isoformat()
+
+
+def test_fomc_date_only_never_invent_confirmed_time():
+    raw=b'''<p>Each meeting date is tentative until confirmed at the meeting immediately preceding it.</p><div class="panel-heading"><h4><a id="a">2026 FOMC Meetings</a></h4></div><div class="fomc-meeting__month x"><strong>January</strong></div><div class="fomc-meeting__date x">27-28*</div>'''
+    rows,err=ec.parse_fomc(raw,datetime(2026,1,1,tzinfo=UTC))
+    assert err==0 and rows[0]["scheduled_date"]=="2026-01-27"
+    assert rows[0]["schedule_status"]=="tentative" and "scheduled_at" not in rows[0]
