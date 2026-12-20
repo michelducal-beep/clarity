@@ -61,7 +61,24 @@
     "knowledge catalog container packaging",
     "date serialization"
   ],
-  "remote_ci": "pending_observation",
+  "remote_ci": {
+    "code_commit": "b95469764bdd076c1ea174457f237408a901e99d",
+    "runs": [
+      {
+        "commit": "63e7a40b9f4a1210abcf35aad65c1e6a5bbeccf4",
+        "id": 50655925034,
+        "conclusion": "success"
+      },
+      {
+        "commit": "b95469764bdd076c1ea174457f237408a901e99d",
+        "id": 50656305126,
+        "conclusion": "success"
+      }
+    ],
+    "vercel_frontend_ready": true,
+    "main_unchanged": "c6f0c145dc41bd55945c1f1032d11646f2db5c25",
+    "scope": "verified source-code commits; subsequent documentation-only receipt does not change application sources"
+  },
   "release_ready": false,
   "followup": {
     "baseline_commit": "63e7a40b9f4a1210abcf35aad65c1e6a5bbeccf4",

@@ -185,14 +185,14 @@ Actual model/independent acceptance: **0 measured**; independent expert scores n
 Follow-up: raw official FOMC tentative schedule L3 (8 parsed, 0 unparsed), separate tentative display and exact date-only status; no promotion to confirmed without evidence. Real-model and independent acceptance remain 0. No broad module score increase.
 
 ### 2026-12-20 — CLARITY AI FINAL ENGINEERING COMPLETION checkpoint
-Baseline V8.1 fd801191 CI 50579594207 SUCCESS, main unchanged. Scope AI only. Previous K/T/I/U/R rubric maintained: Clarity AI 80% → 80%; actual inference remains 0/100, no independent expert acceptance. New strict owner-directed binary engineering register is a **separate denominator**: 7/19 fully evidenced requirements (36.84%), 12 incomplete, 3 external acceptance items not counted. See CLARITY_AI_COMPLETION_REGISTER.md. No overall readiness or expert certification.
+Baseline V8.1 fd801191 CI 50579594207 SUCCESS, main unchanged. Scope AI only. Previous K/T/I/U/R rubric maintained: Clarity AI 80% → 80%; actual inference remains 0/100, no independent expert acceptance. New strict owner-directed binary engineering register is a **separate denominator**: 8/19 fully evidenced requirements (42.11%), 11 incomplete, 3 external acceptance items not counted. See CLARITY_AI_COMPLETION_REGISTER.md. No overall readiness or expert certification.
 | In-scope capability | Current evidence | Status |
 |---|---|---|
 | Knowledge library | 102 cards, 60 educational examples, all reference-linked; 30 actual official Fed observations (not market impact studies) | Technical catalog complete; historical studies incomplete; independent review pending |
 | Fine-grained RAG | 44 authored development cases, @3 95.24%, @5 100%, compiled delivery 95.24%; broad label precision@5 35%, source precision unknown | Incomplete |
 | Context & runtime | bounded stages plus deterministic portfolio results, adaptive actual-count calibration, four-arm comparison/review workflow | Staged full synthesis and target token calibration incomplete |
 | Financial evidence | discrete quarters, period guard, matched peer ratios, optional cost-budgeted vendor market cap, reverse DCF, issuer-unconfirmed earnings dates | Partial |
-| Application | controlled 751 Python (749 at first checkpoint + 2 new regressions), 150 replay, 28 Node, TS/build, 16 PWA+8 chat cases including exact conversation (final CI separate) | Engineering regression passed; independent quality pending |
+| Application | controlled 751 Python (749 at first checkpoint + 2 new regressions), 150 replay, 28 Node, TS/build, 16 PWA+8 chat cases including exact conversation (two final source-code CI runs SUCCESS) | Engineering regression passed; independent quality pending |
 | Actual Qwen/provider acceptance | 0/100; no model, GPU, six credential/config values absent; Fed/ECB accessible | PRODUCTION_ACCEPTANCE_PENDING |
 
 PROGRAMMING_INCOMPLETE, RELEASE_READY=NO.
