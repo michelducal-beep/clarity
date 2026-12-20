@@ -183,6 +183,68 @@ def sec_history(doc, cik, as_of):
     return history[-10:]
 
 
+
+# Additive flows only. Diluted EPS and shares are intentionally excluded: a
+# quarterly sum cannot establish a consistent split-adjusted denominator.
+_TTM_FIELDS=("revenue","net_income","gross_profit","operating_income","operating_cash_flow","capex")
+
+
+def sec_discrete_ttm(doc,cik,as_of):
+    """Four contiguous, directly reported discrete quarters, exact units/tag.
+
+    No YTD summation, extrapolated Q4, balance-sheet addition, or EPS inference.
+    Same-day filing availability is conservatively delayed to next UTC day.
+    """
+    if str(doc["cik"]).zfill(10)!=cik:
+        raise ValueError("Issuer mismatch")
+    gaap=doc["facts"]["us-gaap"]
+    cutoff=as_of.astimezone(UTC).date()
+    candidates={}
+    latest=None
+    for field in _TTM_FIELDS:
+        options=[]
+        for tag in ANNUAL[field]:
+            periods={}
+            for row in gaap.get(tag,{}).get("units",{}).get("USD",[]):
+                if row.get("form") not in {"10-Q","10-Q/A","10-K","10-K/A"}:
+                    continue
+                try:
+                    start,end,filed=(date.fromisoformat(row[k]) for k in ("start","end","filed"))
+                    if not end<=filed<cutoff or not 70<=(end-start).days<=105:
+                        continue
+                    value=row["val"];accn=row["accn"]
+                    if not number(value) or field=="capex" and value<0 or not re.fullmatch(r"\d{10}-\d{2}-\d{6}",accn): continue
+                except (KeyError,ValueError,TypeError): continue
+                latest=max(latest,end) if latest else end
+                key=(start,end); item=dict(start=str(start),end=str(end),filed=str(filed),accession=accn,tag=tag,unit="USD",value=value)
+                prior=periods.get(key)
+                if prior is None or filed>prior[0]: periods[key]=(filed,item)
+                elif filed==prior[0] and (prior[1] is None or prior[1]["value"]!=value): periods[key]=(filed,None)
+            if periods:
+                options.append((tag,periods))
+        candidates[field]=options
+    metrics={}
+    if latest:
+        for field,options in candidates.items():
+            for tag,periods in options:
+                end=latest;quarters=[]
+                for _ in range(4):
+                    ending=[(key,item) for key,(_,item) in periods.items() if key[1]==end]
+                    if len(ending)!=1 or ending[0][1] is None: break
+                    key,item=ending[0];quarters.append(item);end=key[0]-timedelta(days=1)
+                if len(quarters)!=4: continue
+                quarters.reverse()
+                first=date.fromisoformat(quarters[0]["start"])
+                if not 350<=(latest-first).days<=378: continue
+                value=sum(q["value"] for q in quarters)
+                if not number(value): continue
+                metrics[field]=dict(value=value,unit="USD",quality="derived",tag=tag,start=str(first),end=str(latest),
+                                    available_at=(max(date.fromisoformat(q["filed"]) for q in quarters)+timedelta(days=1)).isoformat(),quarters=quarters)
+                break
+    return dict(status="partial" if metrics else "insufficient_evidence",method="four_contiguous_discrete_quarters_v1",observed_at=str(latest) if latest else None,
+                metrics=metrics,missing=sorted(set(_TTM_FIELDS)-set(metrics)),
+                limitations=["Direct discrete USD quarters only; no inferred Q4, EPS, split continuity or TTM P/E.","Quarter-specific filing revisions are selected by availability; accounting comparability beyond identical tags/units is not independently verified."])
+
 def coin_metrics(doc, key, ticker, now):
     if doc["id"] != key or doc["symbol"].upper() != ticker.upper():
         raise ValueError("Asset mismatch")
@@ -289,6 +351,7 @@ async def profile(asset: dict):
         doc = await providers.fetch(url, params, headers)
         now = datetime.now(UTC)
         if crypto:
+            ttm=None
             metrics, observed = coin_metrics(doc, key, asset["ticker"], now)
             history = []
             available = now.isoformat()
@@ -297,6 +360,7 @@ async def profile(asset: dict):
             end = observed.isoformat()
         else:
             history = await asyncio.to_thread(sec_history, doc, key.zfill(10), now)
+            ttm = await asyncio.to_thread(sec_discrete_ttm, doc, key.zfill(10), now)
             if not history:
                 raise ValueError("Missing supported annual filings")
             latest = history[-1]
@@ -334,6 +398,7 @@ async def profile(asset: dict):
         retrieved_at=now.isoformat(),
         metrics=metrics,
         history=history,
+        ttm=ttm,
         missing=missing,
     )
     if previous:
@@ -342,7 +407,7 @@ async def profile(asset: dict):
         # Cache hits must not advance first availability or churn DB revisions.
         if all(
             previous.get(field) == result[field]
-            for field in ("observed_at", "metrics", "history", "registry", "status")
+            for field in ("observed_at", "metrics", "history", "registry", "status", "ttm")
         ):
             return previous
         if crypto and previous["observed_at"] == end and previous["metrics"] == metrics:

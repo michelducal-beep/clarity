@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 
 import httpx
+import context_builder
+from inference_scheduler import InferenceScheduler
 from transport import IntegrationUnavailable, fetch, cache, record
 
 registry = json.loads(Path(__file__).with_name("registry.json").read_text())
@@ -133,14 +135,14 @@ async def local_ai(text):
 
 # Request-local metadata only. Never log questions, generated text or thinking.
 ollama_trace = ContextVar("ollama_trace", default=())
-_model_locks = WeakKeyDictionary()
-# Generation cap, wall seconds (including queue/retry), temperature.
+_model_schedulers = WeakKeyDictionary()
+# Generation cap, inference seconds (queue separately), temperature.
 _PROFILES = {
     "simple": (512, 40, 0.15),
     "intent": (192, 15, 0),
     "plan": (480, 23, 0),
-    "analysis": (1280, 100, 0.2),
-    "report": (2048, 165, 0.2),
+    "analysis": (2304, 115, 0.2),
+    "report": (3072, 165, 0.2),
     "validation": (1200, 42, 0),
 }
 
@@ -158,41 +160,18 @@ def _profile(payload, schema):
     return "analysis" if "evidence" in payload else "simple"
 
 
+def _minimum(profile):
+    return {"analysis":768,"report":1024,"validation":512,"plan":192,"intent":96,"simple":256}[profile]
+
+
+def prepare_context(prompt, payload, schema=None):
+    return context_builder.compile_context(prompt,payload,min_answer=_minimum(_profile(payload,schema)))
+
+
 def _pack(prompt, payload):
-    """Preserve article evidence and trim optional context incrementally."""
-    import copy
-    data = copy.deepcopy(payload)
-    omitted = []
-    def measured():
-        text=json.dumps(data,allow_nan=False,ensure_ascii=False,separators=(",",":"))
-        return text,256+(len(prompt.encode())+len(text.encode()))//3
-    # General chat priorities unchanged. For news, remove least-relevant
-    # related items before dropping the entire economic context.
-    for field in ("specialist_reports","evidence_receipts","analytical_context","canonical_risk","library","previous"):
-        text,estimate=measured()
-        if estimate<=7100:
-            return text,estimate,omitted
-        if field in data:
-            data.pop(field);omitted.append(field)
-    text,estimate=measured()
-    if estimate<=7100:
-        return text,estimate,omitted
-    context=data.get("context")
-    if isinstance(context,dict) and "articles" in data and "event" in data:
-        for field in ("related","sector_mechanisms"):
-            items=context.get(field)
-            while isinstance(items,list) and items and measured()[1]>7100:
-                items.pop()
-                omitted.append("context."+field+"[-1]")
-        if measured()[1]<=7100:
-            text,estimate=measured()
-            return text,estimate,omitted
-    if "context" in data:
-        data.pop("context");omitted.append("context")
-    text,estimate=measured()
-    if estimate<=7100:
-        return text,estimate,omitted
-    raise IntegrationUnavailable("Ollama: przekroczono budżet kontekstu")
+    """Compatibility helper; final compilation is shared with chat."""
+    packet=prepare_context(prompt,payload)
+    return packet.text,packet.estimate,packet.omitted
 
 
 def _measure(meta, body):
@@ -218,109 +197,113 @@ async def local_completion(model, prompt, payload, schema):
     qwen = model.lower().startswith("qwen3")
     think = qwen and profile in ("analysis", "report") and os.getenv("CLARITY_AI_THINK") == "1"
     loop = asyncio.get_running_loop()
-    lock = _model_locks.setdefault(loop, asyncio.Lock())
-    deadline = loop.time() + seconds
-    base = dict(profile=profile, requested_model=model, num_ctx=8192, thinking=think, attempt=1, status="error")
+    scheduler = _model_schedulers.setdefault(loop, InferenceScheduler())
+    background = "article" in payload or ("articles" in payload and "event" in payload)
+    base = dict(profile=profile, requested_model=model, thinking=think, attempt=1, status="error")
     meta = dict(base)
-    started = time.monotonic()
-    acquired_at=None
+    started=time.monotonic()
+    partial_content=None
     try:
-        text, estimate, omitted = _pack(prompt, payload)
+        packet=prepare_context(prompt,payload,schema)
+        text, estimate, omitted=packet.text,packet.estimate,packet.omitted
+        available=packet.context-estimate-context_builder.SAFETY
+        think=think and available>=_minimum(profile)+768
+        base.update(num_ctx=packet.context,context_receipt=packet.receipt,
+                    available_generation_tokens=available,prompt_estimate=estimate,omitted=omitted)
         if "articles" in payload and "event" in payload and set(payload)<= {"articles","event","context"}:
             import hashlib
-            packed=json.loads(text)
-            actual=packed.get("context")
+            actual=packet.get("context")
             base["packed_context_hash"]=hashlib.sha256(json.dumps(actual,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
             base["context_components"]={k:len(v) if isinstance(v,(list,dict)) else int(v is not None) for k,v in (actual or {}).items()}
-            base["article_count"]=len(packed["articles"])
-            meta.update(base)
-        available = 8192 - estimate - 128
-        think = think and available >= 2400
-        async with asyncio.timeout_at(deadline), lock, httpx.AsyncClient(
+            base["article_count"]=len(packet["articles"])
+        meta.update(base)
+        meta["failure_stage"]="queue"
+        async with scheduler.slot(priority=3 if background else 0), asyncio.timeout(seconds), httpx.AsyncClient(
             timeout=httpx.Timeout(seconds, connect=5), trust_env=False
         ) as client:
-            acquired_at=time.monotonic()
-            base["queue_wait_ms"]=round((acquired_at-started)*1000)
+            base["queue_wait_ms"]=round((time.monotonic()-started)*1000)
             meta.update(base)
-            for attempt in (1, 2):
-                retry = attempt == 2
-                reasoning = think and not retry
-                budget = min(available, 3072 if reasoning else cap)
-                meta.update(attempt=attempt, thinking=reasoning, num_predict=budget,
-                            prompt_estimate=estimate, omitted=omitted)
-                instruction = prompt
+            deadline=loop.time()+seconds
+            for attempt in (1,2):
+                retry=attempt==2
+                reasoning=think and not retry
+                # Total output capacity includes hidden reasoning, never subtract
+                # it twice. Retry uses bounded extra capacity where available.
+                budget=min(available,cap+(768 if reasoning or retry else 0))
+                meta.update(attempt=attempt,thinking=reasoning,num_predict=budget,
+                            reserved_reasoning_tokens=768 if reasoning else 0,failure_stage="inference")
+                instruction=prompt
                 if retry:
-                    instruction += ("\nZwróć krótki, kompletny JSON zgodny ze schematem."
+                    instruction += ("\nPopraw format: zwróć kompletny JSON zgodny ze schematem, bez zmiany faktów."
                                     if schema is not None else
-                                    "\nOdpowiedz w najwyżej trzech pełnych zdaniach, uwzględnij ograniczenia.")
+                                    "\nUkończ wszystkie istotne elementy analizy. Zacznij od wniosku, ogranicz powtórzenia, zachowaj dowody i zakończ pełnym zdaniem.")
                 inference_start=time.monotonic()
-                response = await client.post(model_url() + "/api/chat", json={
-                    "model": model, "stream": False,
-                    **({"think": reasoning} if qwen else {}),
-                    **({"format": schema} if schema is not None else {}),
-                    "options": {"temperature": 0.6 if reasoning else temp,
-                                "top_p": 0.95 if reasoning else 0.8, "top_k": 20,
-                                "repeat_penalty": 1.05, "num_ctx": 8192,
-                                "num_predict": budget},
-                    "messages": [{"role": "system", "content": instruction},
-                                 {"role": "user", "content": text}],
+                response=await client.post(model_url()+"/api/chat",json={
+                    "model":model,"stream":False,
+                    **({"think":reasoning} if qwen else {}),
+                    **({"format":schema} if schema is not None else {}),
+                    "options":{"temperature":0.6 if reasoning else temp,"top_p":0.95 if reasoning else 0.8,
+                               "top_k":20,"repeat_penalty":1.05,"num_ctx":packet.context,"num_predict":budget},
+                    "messages":[{"role":"system","content":instruction},{"role":"user","content":text}],
                 })
                 meta["request_ms"]=round((time.monotonic()-inference_start)*1000)
-                if response.is_error and re.search(
-                    r"out of memory|requires more system memory|unable to allocate",
-                    response.text[:1024], re.I
-                ):
-                    meta["stop"] = "memory"
+                if response.is_error and re.search(r"out of memory|requires more system memory|unable to allocate",response.text[:1024],re.I):
+                    meta["stop"]="memory"
                     raise IntegrationUnavailable("Ollama: brak pamięci")
                 response.raise_for_status()
-                body = response.json()
-                if not isinstance(body, dict) or body.get("error"):
+                body=response.json()
+                if not isinstance(body,dict) or body.get("error"):
                     raise ValueError()
-                _measure(meta, body)
-                content = body.get("message", {}).get("content", "")
-                if not isinstance(content, str):
-                    raise ValueError()
-                clipped = body.get("done") is False or body.get("done_reason") not in (None, "stop")
-                structured = schema is not None or content.lstrip().startswith(("{", "[", "```"))
+                _measure(meta,body)
+                if meta["prompt_tokens"] is not None:
+                    meta["estimation_error_tokens"]=meta["prompt_tokens"]-estimate
+                content=body.get("message",{}).get("content","")
+                if not isinstance(content,str): raise ValueError()
+                clipped=body.get("done") is False or body.get("done_reason") not in (None,"stop")
+                # A reported context overrun is not a successful completion.
+                if meta["prompt_tokens"] is not None and meta["prompt_tokens"]+budget>packet.context:
+                    clipped=True;meta["stop"]="context_overrun"
+                structured=schema is not None or content.lstrip().startswith(("{","[","```"))
                 if schema is not None and not clipped:
-                    try:
-                        json.loads(content)
+                    try: json.loads(content)
                     except ValueError:
-                        clipped = True
-                        meta["stop"] = "invalid_json"
+                        clipped=True;meta["stop"]="invalid_json"
                 if not clipped and content.strip():
-                    meta["status"] = "complete"
+                    meta["status"]="complete";meta.pop("failure_stage",None)
                     record("Ollama")
                     return content
                 if clipped and not structured:
-                    ends = list(re.finditer(r"[.!?](?=\s|$)", content))
+                    ends=list(re.finditer(r"[.!?](?=\s|$)",content))
                     if ends:
-                        meta["status"] = "partial"
-                        record("Ollama", "Analiza częściowa")
-                        return content[:ends[-1].end()] + "\n\n[Analiza częściowa: brak zakończenia.]"
-                if retry or deadline - loop.time() < 5:
+                        partial_content=content[:ends[-1].end()]
+                if not content.strip() and not clipped:
+                    meta["stop"]="reasoning_only" if meta.get("thinking_chars") else "empty_answer"
+                if retry or deadline-loop.time()<8:
+                    if partial_content:
+                        meta["status"]="partial"
+                        record("Ollama","Analiza częściowa")
+                        return partial_content+"\n\n[Analiza częściowa: brak zakończenia.]"
                     raise IntegrationUnavailable("Ollama: niekompletna odpowiedź")
-                meta.update(status="retry", elapsed_ms=round((time.monotonic()-started)*1000))
-                ollama_trace.set((*ollama_trace.get()[-11:], meta))
-                meta = dict(base)
-                started = time.monotonic()
+                meta.update(status="retry",elapsed_ms=round((time.monotonic()-started)*1000))
+                ollama_trace.set((*ollama_trace.get()[-11:],meta))
+                meta=dict(base)
     except asyncio.CancelledError:
-        meta["status"] = "cancelled"
+        meta["status"]="cancelled"
         raise
     except IntegrationUnavailable as exc:
-        meta["failure_stage"]="provider_or_context"
-        record("Ollama", str(exc))
+        meta.setdefault("failure_stage","context")
+        record("Ollama",str(exc))
         raise
-    except (TimeoutError, httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError) as exc:
-        reason = type(exc).__name__
-        meta["failure_stage"]=reason
-        if isinstance(exc, httpx.HTTPStatusError):
-            reason += f" HTTP {exc.response.status_code}"
-        record("Ollama", reason)
-        raise IntegrationUnavailable("Ollama: " + reason) from None
+    except (TimeoutError,httpx.HTTPError,AttributeError,KeyError,TypeError,ValueError) as exc:
+        reason=type(exc).__name__
+        meta["failure_type"]=reason
+        meta.setdefault("failure_stage","context")
+        if isinstance(exc,httpx.HTTPStatusError): reason+=f" HTTP {exc.response.status_code}"
+        record("Ollama",reason)
+        raise IntegrationUnavailable("Ollama: "+reason) from None
     finally:
-        meta["elapsed_ms"] = round((time.monotonic() - started) * 1000)
-        ollama_trace.set((*ollama_trace.get()[-11:], meta))
+        meta["elapsed_ms"]=round((time.monotonic()-started)*1000)
+        ollama_trace.set((*ollama_trace.get()[-11:],meta))
 
 
 async def ecb():

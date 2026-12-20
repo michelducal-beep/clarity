@@ -1,0 +1,172 @@
+{
+  "baseline": "3c90bba7f1b4ac39ebffab1b4b7820181f8508fb",
+  "configured": {
+    "EODHD_API_KEY": false,
+    "TWELVE_DATA_API_KEY": false,
+    "SEC_USER_AGENT": false,
+    "COINGECKO_API_KEY": false,
+    "MARKETAUX_API_KEY": false,
+    "FRED_API_KEY": false
+  },
+  "actual_public_news": {
+    "window_hours": 168,
+    "start": "2026-12-13T04:05:16.922796+00:00",
+    "end": "2026-12-20T04:05:16.922796+00:00",
+    "sources": {
+      "fed": {
+        "changed": 20,
+        "checked": "2026-12-20T04:05:08.461791+00:00",
+        "coverage_kind": "rss_snapshot",
+        "fetched": 20,
+        "items": 20,
+        "last_success": "2026-12-20T04:05:08.461791+00:00",
+        "query_complete": false,
+        "response_newest": "2026-12-17T20:30:00.000000+00:00",
+        "response_oldest": "2026-11-12T16:00:00.000000+00:00",
+        "source": "fed",
+        "status": "success",
+        "configured": true,
+        "archive_count": 3,
+        "oldest": "2026-12-17T16:00:00+00:00",
+        "newest": "2026-12-17T20:30:00+00:00",
+        "completeness": "unknown"
+      },
+      "ecb": {
+        "changed": 15,
+        "checked": "2026-12-20T04:05:13.634355+00:00",
+        "coverage_kind": "rss_snapshot",
+        "fetched": 15,
+        "items": 15,
+        "last_success": "2026-12-20T04:05:13.634355+00:00",
+        "query_complete": false,
+        "response_newest": "2026-12-18T14:00:00.000000+00:00",
+        "response_oldest": "2026-12-02T09:00:00.000000+00:00",
+        "source": "ecb",
+        "status": "success",
+        "configured": true,
+        "archive_count": 6,
+        "oldest": "2026-12-14T15:00:00+00:00",
+        "newest": "2026-12-18T14:00:00+00:00",
+        "completeness": "unknown"
+      },
+      "sec": {
+        "source": "sec",
+        "configured": false,
+        "status": "not_configured",
+        "archive_count": 0,
+        "oldest": null,
+        "newest": null,
+        "completeness": "unknown"
+      },
+      "marketaux": {
+        "source": "marketaux",
+        "configured": false,
+        "status": "not_configured",
+        "archive_count": 0,
+        "oldest": null,
+        "newest": null,
+        "completeness": "unknown"
+      },
+      "fred": {
+        "source": "fred",
+        "configured": true,
+        "status": "not_polled",
+        "archive_count": 0,
+        "oldest": null,
+        "newest": null,
+        "completeness": "not_applicable"
+      }
+    },
+    "status": "coverage_unconfirmed",
+    "source_scope": "configured sources only; RSS snapshots are not exhaustive archives"
+  },
+  "actual_calendar": {
+    "status": "success",
+    "parsed": 313,
+    "invalid": 0
+  },
+  "assets": [
+    {
+      "asset": "NVDA",
+      "authorized_current_quote": false,
+      "authorized_fundamentals": false,
+      "status": "BLOCKED_EXTERNAL",
+      "note": "No configured appropriate keyed provider; no actual quote requested, no imputed observation"
+    },
+    {
+      "asset": "AAPL",
+      "authorized_current_quote": false,
+      "authorized_fundamentals": false,
+      "status": "BLOCKED_EXTERNAL",
+      "note": "No configured appropriate keyed provider; no actual quote requested, no imputed observation"
+    },
+    {
+      "asset": "MSFT",
+      "authorized_current_quote": false,
+      "authorized_fundamentals": false,
+      "status": "BLOCKED_EXTERNAL",
+      "note": "No configured appropriate keyed provider; no actual quote requested, no imputed observation"
+    },
+    {
+      "asset": "bank",
+      "authorized_current_quote": false,
+      "authorized_fundamentals": false,
+      "status": "BLOCKED_EXTERNAL",
+      "note": "No configured appropriate keyed provider; no actual quote requested, no imputed observation"
+    },
+    {
+      "asset": "insurer",
+      "authorized_current_quote": false,
+      "authorized_fundamentals": false,
+      "status": "BLOCKED_EXTERNAL",
+      "note": "No configured appropriate keyed provider; no actual quote requested, no imputed observation"
+    },
+    {
+      "asset": "ETF",
+      "authorized_current_quote": false,
+      "authorized_fundamentals": false,
+      "status": "BLOCKED_EXTERNAL",
+      "note": "No configured appropriate keyed provider; no actual quote requested, no imputed observation"
+    },
+    {
+      "asset": "BTC",
+      "authorized_current_quote": false,
+      "authorized_fundamentals": false,
+      "status": "BLOCKED_EXTERNAL",
+      "note": "No configured appropriate keyed provider; no actual quote requested, no imputed observation"
+    }
+  ],
+  "providers": [
+    {
+      "source": "EODHD",
+      "fields": "historical bar/close",
+      "key_configured": false
+    },
+    {
+      "source": "Twelve Data",
+      "fields": "quote/price",
+      "key_configured": false
+    },
+    {
+      "source": "SEC companyfacts",
+      "fields": "reported XBRL annual and discrete quarter USD",
+      "key_configured": false
+    },
+    {
+      "source": "CoinGecko",
+      "fields": "coin market data",
+      "key_configured": false
+    },
+    {
+      "source": "Marketaux",
+      "fields": "licensed news/issuer headlines",
+      "key_configured": false
+    },
+    {
+      "source": "FRED",
+      "fields": "macro series/vintage when available",
+      "key_configured": false
+    }
+  ],
+  "limitations": "No keyed account authorization, historical coverage/latency/rate quotas/licensing not measured; public Fed/ECB/BLS source scope only."
+}

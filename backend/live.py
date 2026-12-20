@@ -17,6 +17,7 @@ import live_context
 import live_features
 import live_market as market
 import live_profiles
+import economic_calendar
 import portfolio_chat
 import regimes
 import store
@@ -923,7 +924,8 @@ async def browser_news(req: BrowserNews):
         return result
     items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions)
     return dict(items=items, basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
-                status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=live_context.newsroom.coverage())
+                status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=live_context.newsroom.coverage(),
+                upcoming=await asyncio.to_thread(economic_calendar.upcoming))
 
 
 def market_scope_registry(available, positions):
@@ -1107,6 +1109,21 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         chosen = list(assets)
         if not personal and name in portfolio_chat.chat_router._BOOK | {"investment_simulation"}:
             return {"status":"invalid","reason":"portfolio_not_requested"}
+        if name == "calendar":
+            value=await asyncio.to_thread(economic_calendar.upcoming)
+            if value["status"]!="success":
+                await economic_calendar.refresh()
+                value=await asyncio.to_thread(economic_calendar.upcoming)
+            # Exact title supplied by the UI; do not replace unavailable event
+            # with an unrelated calendar item.
+            if req.question.startswith("Omów nadchodzące wydarzenie BLS:"):
+                title=req.question.split(":",1)[1].strip()
+                value["items"]=[row for row in value["items"] if row["title"].casefold()==title.casefold()]
+            elif re.search(r"\b(?:fed|fomc|ecb|ebc|nbp|earnings|nvidia|nvda|aapl|apple|microsoft)\b",req.question,re.I):
+                value.update(status="insufficient_evidence",items=[],reason="requested_calendar_outside_bls_coverage")
+            elif re.search(r"\b(?:cpi|inflac\w*)\b",req.question,re.I):
+                value["items"]=[row for row in value["items"] if re.search(r"Consumer Price Index",row["title"],re.I)]
+            return value
         if name == "quotes" and chosen:
             return {"quotes":{k:quotes[k] for k in chosen if k in quotes}} if all(k in quotes for k in chosen) else await dashboard_quotes(",".join(chosen))
         if name == "history" and chosen:
@@ -1115,6 +1132,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
             return {k: {**{field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing","method","asset_id")},
                         "annual_comparison": portfolio_chat.chat_evidence.fundamental_trends(row),
+                        "ttm":row.get("ttm"),
                         "annual_valuation_context":live_profiles.price_to_reported_earnings(row,quotes.get(k,{}))} for k,row in zip(chosen,rows)}
         if name == "portfolio_risk":
             weights = analysis_weights()

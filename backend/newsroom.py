@@ -338,12 +338,17 @@ async def poll_source(source, at=None):
 
 async def scheduled(minutes):
     import logging
+    import economic_calendar
     while True:
         for source in (["fed","ecb"] + (["sec"] if os.getenv("SEC_USER_AGENT") else []) + (["marketaux"] if os.getenv("MARKETAUX_API_KEY") else [])):
             try:
                 await poll_source(source)
             except Exception:
                 logging.getLogger(__name__).warning("News poll/storage unavailable")
+        try:
+            await economic_calendar.refresh()
+        except Exception:
+            logging.getLogger(__name__).warning("Economic calendar unavailable")
         if os.getenv("LIVE_DAILY_REACTIONS") == "1":
             try:
                 await public_observations()

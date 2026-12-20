@@ -39,3 +39,5 @@ et_xmlfile==2.0.0
 cryptography==50.0.0
 cffi==2.1.1
 pycparser==3.00
+
+tzdata==2026.6

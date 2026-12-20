@@ -41,6 +41,15 @@ async def model(model, prompt, payload, schema):
 providers.fetch = live.regimes.update = live.live_context.headlines = offline
 live.dashboard_quotes = quotes
 providers.local_completion = model
+# Controlled official-calendar fixture using the actual parser and storage;
+# source fetch and model inference remain separate acceptance levels.
+from datetime import datetime, timedelta, timezone
+import economic_calendar
+calendar_now=datetime.now(timezone.utc)
+calendar_date=(calendar_now+timedelta(days=2)).strftime("%Y%m%dT%H%M%SZ")
+calendar_raw=("BEGIN:VCALENDAR\nPRODID:-//Department of Labor//Bureau of Labor Statistics//EN\nBEGIN:VEVENT\nUID:v81-calendar-fixture\nDTSTART:"+calendar_date+"\nSUMMARY:Employment Situation fixture\nEND:VEVENT\nEND:VCALENDAR\n").encode()
+calendar_rows,calendar_invalid=economic_calendar.parse_bls(calendar_raw,calendar_now)
+economic_calendar._persist(calendar_rows,calendar_invalid,calendar_now)
 sock = socket.socket()
 sock.bind(("127.0.0.1", 0))
 base = f"http://127.0.0.1:{sock.getsockname()[1]}"
@@ -95,6 +104,17 @@ try:
                         page.locator(".clarityAnswerText").last.wait_for()
                         page.get_by_text("Clarity AI analizuje pytanie…",exact=True).wait_for(state="hidden")
                     print(name,width,"V7 three-question UI route PASS",flush=True)
+                    page.locator("nav.cdock button").nth(2).click()
+                    page.locator('[data-page="impact"]').wait_for()
+                    page.get_by_text("Employment Situation fixture",exact=True).click()
+                    page.locator('[data-page="ai"]').wait_for()
+                    assert page.locator("#prompt").input_value()=="Omów nadchodzące wydarzenie BLS: Employment Situation fixture"
+                    with page.expect_response(lambda r:r.url.endswith("/live/chat"),timeout=40000) as response:
+                        page.press("#prompt","Enter")
+                    result=response.value.json()
+                    assert result["diagnostics"]["mode"]=="FUTURE_EVENT_ANALYSIS"
+                    assert "Employment Situation fixture" in result["answer"]
+                    print(name,width,"V8.1 calendar UI route PASS",flush=True)
                 print(name, width, result["status"], flush=True)
                 page.close()
             browser.close()

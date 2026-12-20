@@ -169,3 +169,15 @@ Same K/T/I/U/R five-part rubric, controlled tests not real-model certification. 
 | News images | P1 | ½/1/½/1/0 | 60% | Local placeholder and approved URL gate; broader authorized imagery/content-type evidence open |
 
 **NOT_RELEASE_READY**. These percentages measure technical criteria only. V7 scoped reports and actual evidence: V7_CRITICAL_REPAIR_REPORT.md, V7_ACTUAL_AI_BENCHMARK.json, V7_NEWS_ACCEPTANCE.json, V7_UNRESOLVED_DEFECTS.md. No historical gate denominators increased or retroactive certification.
+
+## 2026-12-20 — V8.1 incremental root-cause repair
+Same K/T/I/U/R rubric, technical coverage only (not expert score). Do not increase real acceptance for fixtures.
+| Module | K/T/I/U/R | V7 → V8.1 | Evidence / limitation |
+|---|---|---:|---|
+| Clarity AI | 1/1/1/1/0 | 80% → 80% | Single final context, bounded recovery and priority scheduler; real Qwen 0/100 |
+| Asset/fundamentals | 1/1/1/½/0 | 70% → 70% | Strict discrete quarter TTM, no live SEC authorization or split-adjusted P/E |
+| News | 1/1/1/1/½ | 90% → 90% | Actual Fed/ECB RSS partial coverage and BLS calendar; independent dedup/semantic/relevance unmet |
+| News visuals | unchanged | 60% → 60% | Existing artwork retained; upcoming list separate; no independent image audit |
+| Official forward calendar (BLS scope only) | 1/1/1/½/1 | new scoped capability: 90% | BLS real 313 parsed, zero invalid; complete world/issuer calendar not measured |
+
+Actual model/independent acceptance: **0 measured**; independent expert scores null. RELEASE_READY NO.

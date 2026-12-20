@@ -171,3 +171,23 @@ def test_extended_sec_annual_metrics_units_and_periods():
     add("StockholdersEquity",[balance(2021,-40),balance(2022,60)])
     m=lp.sec_history(doc,"0000000001",datetime(2024,1,1,tzinfo=UTC))[-1]["metrics"]
     assert not {"ebitda_proxy","interest_coverage","roe"} & m.keys()
+
+
+def test_discrete_ttm_strict_periods_and_availability():
+    from datetime import datetime, timezone
+    def quarter(start,end,filed,value,accn,form="10-Q"):
+        return dict(start=start,end=end,filed=filed,val=value,accn=accn,form=form)
+    q=[quarter("2025-01-01","2025-03-31","2025-05-01",10,"0000001234-25-000001"),
+       quarter("2025-04-01","2025-06-30","2025-08-01",20,"0000001234-25-000002"),
+       quarter("2025-07-01","2025-09-30","2025-11-01",30,"0000001234-25-000003"),
+       quarter("2025-10-01","2025-12-31","2026-02-01",40,"0000001234-26-000001","10-K"),
+       quarter("2025-01-01","2025-09-30","2025-11-01",1000,"0000001234-25-000003"),
+       quarter("2025-10-01","2025-12-31","2026-04-01",900,"0000001234-26-000002","10-K/A")]
+    doc={"cik":1234,"facts":{"us-gaap":{"Revenues":{"units":{"USD":q,"EUR":q}},"Assets":{"units":{"USD":q}},"EarningsPerShareDiluted":{"units":{"USD/shares":q}}}}}
+    result=lp.sec_discrete_ttm(doc,"0000001234",datetime(2026,3,1,tzinfo=timezone.utc))
+    assert result["metrics"]["revenue"]["value"]==100
+    assert len(result["metrics"]["revenue"]["quarters"])==4
+    assert set(result["metrics"])=={"revenue"}
+    # Missing a quarter cannot be papered over by overlapping YTD.
+    q.pop(1)
+    assert not lp.sec_discrete_ttm(doc,"0000001234",datetime(2026,3,1,tzinfo=timezone.utc))["metrics"]

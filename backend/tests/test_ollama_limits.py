@@ -44,9 +44,9 @@ def row(text, reason="stop"):
 
 
 def test_truncated_text_is_partial(run):
-    result = run([row("Pełne zdanie. Niepełne 3.14", "length")])
+    result = run([row("Pełne zdanie. Niepełne 3.14", "length"), row("", "length")])
     assert "częściowa" in result and "Niepełne" not in result
-    assert run.trace[0]["status"] == "partial"
+    assert [x["status"] for x in run.trace] == ["retry", "partial"]
     assert run.trace[0]["tokens_per_second"] == 10
     assert "sensitive" not in str(run.trace)
 
@@ -88,3 +88,17 @@ def run_cancel(run):
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(httpx.AsyncClient, "post", cancel)
         run([])
+
+
+def test_truncated_text_is_recovered_before_partial(run):
+    assert run([row("Wstęp. Urwany fragment", "length"), row("Pełna analiza wraz z ograniczeniami.")]) == "Pełna analiza wraz z ograniczeniami."
+    assert [r["status"] for r in run.trace] == ["retry", "complete"]
+    assert run.calls[0]["messages"][1] == run.calls[1]["messages"][1]
+    assert "trzech" not in run.calls[1]["messages"][0]["content"]
+
+
+def test_actual_token_overrun_is_not_complete(run):
+    bad = dict(row("Pełne zdanie."), prompt_eval_count=8100)
+    result=run([bad, bad])
+    assert "częściowa" in result and run.trace[-1]["stop"]=="context_overrun"
+    assert run.trace[-1]["status"]=="partial"

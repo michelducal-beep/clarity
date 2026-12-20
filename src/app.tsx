@@ -1156,9 +1156,10 @@ const newsLevel = (item:BrowserHeadline)=>({very_high:"Bardzo wysoki",high:"Wyso
 const newsScore = (item:BrowserHeadline) => item.relevance_status==="no_documented_link"||item.relevance_status==="documented_link_unvalued" ? null : typeof item.importance==="number" ? Math.round(100*item.importance) : null;
 let pendingNewsId = "";
 
+type UpcomingCalendar={status:string;source:string;items:{id:string;title:string;scheduled_at:string;source:string}[]};
 function useBrowserNews(p:Position, enabled=true) {
   const snapshot = JSON.stringify({visible_positions:visiblePositions(p),demo:p.mode==="demo"});
-  const [state,setState]=useState<{scope:string;items:BrowserHeadline[];error:string}>({scope:"",items:[],error:""});
+  const [state,setState]=useState<{scope:string;items:BrowserHeadline[];error:string;upcoming?:UpcomingCalendar}>({scope:"",items:[],error:""});
   useEffect(()=>{
     if(!enabled)return;
     let alive=true, timer:ReturnType<typeof setTimeout>;
@@ -1170,14 +1171,14 @@ function useBrowserNews(p:Position, enabled=true) {
           .filter((x:BrowserHeadline)=>Number.isFinite(Date.parse(x.last_published??x.published))&&Date.parse(x.last_published??x.published)<=now&&now-Date.parse(x.last_published??x.published)<=7*86400000)
           .map((x:BrowserHeadline)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]}))
 : [];
-        if(alive)setState({scope:snapshot,items,error:r.status==="no_portfolio"?"Dodaj rzeczywiste pozycje, aby otrzymać wiadomości dopasowane do portfela.":""});
+        if(alive)setState({scope:snapshot,items,upcoming:r.upcoming,error:r.status==="no_portfolio"?"Dodaj rzeczywiste pozycje, aby otrzymać wiadomości dopasowane do portfela.":""});
       }catch{if(alive)setState({scope:snapshot,items:[],error:"Oczekiwanie na połączenie z serwerem wiadomości."})}
       finally{if(alive)timer=setTimeout(load,60000)}
     }
     void load();
     return()=>{alive=false;clearTimeout(timer)};
   },[snapshot,enabled]);
-  return state.scope===snapshot?state:{items:[],error:""};
+  return state.scope===snapshot?state:{items:[],error:"",upcoming:undefined};
 }
 function Feed({ p, limit = 3 }: Props & { limit?: number }) {
   const {items,error}=useBrowserNews(p);
@@ -1330,7 +1331,7 @@ function NewsCover({url,category,wide=true}:{url?:string;category:string;wide?:b
   return safe&&!failed?<span className={wide?"visual wide":"visual"}><img src={url} alt="Zdjęcie ze źródła wiadomości" referrerPolicy="no-referrer" onError={()=>fail(true)} style={{width:"100%",height:"100%",objectFit:"cover"}}/></span>:<span role="img" aria-label="Ilustracja kategorii, nie zdjęcie wydarzenia"><Artwork index={/crypto/i.test(category)?5:/earn|result/i.test(category)?4:3} wide={wide}/></span>;
 }
 function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
-  const {items,error}=useBrowserNews(p,!ai);
+  const {items,error,upcoming}=useBrowserNews(p,!ai);
   const [selected,select]=useState<string>(()=>{const id=pendingNewsId;pendingNewsId="";return id});
   const [draft,setDraft]=useState("");
   const [answer,setAnswer]=useState("");
@@ -1371,7 +1372,11 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
       <small style={{opacity:.75}}>{x.source} · {new Date(x.published).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small>
       <small>{newsScore(x)==null?"Brak potwierdzonej oceny wpływu":semanticStatus(x)}</small></span>
       <span style={{display:"grid",justifyItems:"center",gap:3,minWidth:66}}><svg width="64" height="40" viewBox="0 0 64 40" role="img" aria-label={"Wskaźnik powiązań kapitału "+(newsScore(x)??"nieznany")}><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke="#263d4c" strokeWidth="4" strokeLinecap="round" pathLength="100"/><path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke={(newsScore(x)??0)>=80?"#e59b67":(newsScore(x)??0)>=60?"#e3bf73":"#77b6da"} strokeWidth="4" strokeLinecap="round" pathLength="100" strokeDasharray={String(newsScore(x)??0)+" 100"}/><text x="32" y="28" textAnchor="middle" fill="#e1edf5" fontSize="16" fontWeight="600">{newsScore(x)??"—"}</text><text x="32" y="39" textAnchor="middle" fill="#8ca7b9" fontSize="8">/100</text></svg><small style={{fontSize:10,color:"#b9cedb"}}>{newsLevel(x)}</small></span>
-    </button>)} </>}
+    </button>)}
+    <h2>Najbliższe publikacje · 14 dni</h2>
+    <small>Oficjalny kalendarz BLS (USA). Wydarzenia ogólnorynkowe, bez oceny wpływu na Twój portfel.</small>
+    {upcoming?.status!=="success"?<p role="status">Kalendarz jeszcze niedostępny lub nieaktualny.</p>:!upcoming.items?.length?<p>Brak potwierdzonych publikacji BLS w tym oknie.</p>:upcoming.items.map(e=><button key={e.id} className="card full" onClick={()=>{pendingQuestion="Omów nadchodzące wydarzenie BLS: "+e.title;pendingEventId="";pendingEventRevision="";go("ai")}}><b>{e.title}</b><small>{e.source} · {new Date(e.scheduled_at).toLocaleString("pl-PL")} · Zaplanowane</small></button>)}
+    </>}
     {!ai&&<button className="primary" aria-label="Otwórz Clarity AI" aria-expanded={chatOpen} onClick={()=>setChatOpen(true)} style={{position:"fixed",right:16,bottom:"calc(86px + env(safe-area-inset-bottom))",width:48,height:48,borderRadius:24,zIndex:30,padding:0,fontSize:23,boxShadow:"0 4px 20px #0005"}}>✦</button>}
     {ai?<>    <article className="card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2>✦ Clarity AI</h2>{!ai&&<button aria-label="Zamknij chat" onClick={()=>setChatOpen(false)}>×</button>}</div><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article></>:chatOpen&&<div role="dialog" aria-modal="true" aria-label="Clarity AI" style={{position:"fixed",inset:0,zIndex:100,display:"flex",justifyContent:"flex-end",alignItems:"flex-end",background:"#020a13aa"}} onClick={()=>setChatOpen(false)}>
       <section onClick={e=>e.stopPropagation()} style={{width:"min(100%,440px)",height:"min(76dvh,680px)",display:"flex",flexDirection:"column",overflow:"hidden",background:"#091925",border:"1px solid #294052",borderRadius:"22px 22px 0 0",boxShadow:"0 -12px 60px #0005"}}>

@@ -121,7 +121,7 @@ def context(book, items):
 
 
 class ToolRequest(BaseModel, extra="forbid"):
-    tool: Literal["quotes", "history", "fundamentals", "portfolio_risk", "macro", "news", "asset_intelligence", "relationships", "benchmark", "lookthrough", "research", "event_research", "optimization", "future", "stress", "research_validation", "investment_simulation", "risk_model_validation", "allocation_validation", "monte_carlo_validation"]
+    tool: Literal["quotes", "history", "fundamentals", "portfolio_risk", "macro", "calendar", "news", "asset_intelligence", "relationships", "benchmark", "lookthrough", "research", "event_research", "optimization", "future", "stress", "research_validation", "investment_simulation", "risk_model_validation", "allocation_validation", "monte_carlo_validation"]
     assets: list[Annotated[str, Field(max_length=100)]] = Field(default_factory=list, max_length=5)
 
 
@@ -549,6 +549,8 @@ def synthesis_prompt(question, plan):
     mode=plan.get("mode")
     if mode=="ASSET_INVESTMENT_ANALYSIS":
         parts.append("Oceń spółkę niezależnie od portfela. Rozważ wyniki i przepływy, cenę względem zysków, okres i benchmark, czynniki wzrostu, ryzyka, argumenty za i przeciw oraz co zmieni ocenę. Nie utożsamiaj ceny nominalnej z wyceną. Nie zakładaj, że kurs spadł ani że akcja jest tania. annual_valuation_context jest wskaźnikiem warunkowym na rocznym EPS bez potwierdzenia ciągłości jednostki akcji, nie aktualnym P/E TTM ani forward; nie cytuj jego liczby jako faktu. Brak mnożnika ogranicza wniosek o atrakcyjności, nie całą analizę.")
+    elif mode=="FUTURE_EVENT_ANALYSIS":
+        parts.append("Omów przyszłe publikacje wyłącznie w zakresie potwierdzonego kalendarza. Nie zakładaj wyników ani oczekiwań. Wyjaśnij warunkowe znaczenie dla gospodarki i czynniki do obserwacji. Daty i godziny podaje osobno serwer; nie powtarzaj ich w narracji.")
     elif mode=="EVENT_ANALYSIS":
         parts.append("Omów tylko wskazane zdarzenie. Zacznij od udokumentowanych doniesień, a potem wyjaśnij transmisję przez stopy dyskontowe, kredyt, waluty i sektory, jeśli właściwe. Nagłówek nie jest treścią decyzji. Jeśli brak cytatu lub fragmentu, nie zgaduj decyzji; wyjaśnij mechanizm warunkowo. Nie wymagaj portfela.")
     if "risk" in plan["intents"]:
@@ -556,9 +558,9 @@ def synthesis_prompt(question, plan):
     if plan["complexity"] == "complex":
         parts.extend([finrobot_policy().split("Clarity adaptation:")[-1],
                       analyst_playbook(question),
-                      "Do 300 słów. Podaj tezę, źródło i okres, czynnik ryzyka, alternatywne wyjaśnienie i co zmieni ocenę. Wyniki ryzyka wyświetla osobno Python."])
+                      "Podaj tezę, źródło i okres, czynnik ryzyka, alternatywne wyjaśnienie i co zmieni ocenę. Rozwiń istotne mechanizmy na tyle, ile wymaga pytanie. Wyniki ryzyka wyświetla osobno Python."])
     else:
-        parts.append("Do 120 słów. Nie rozbudowuj odpowiedzi o niezwiązane tematy.")
+        parts.append("Dostosuj długość do pytania; nie rozbudowuj odpowiedzi o niezwiązane tematy.")
     return "\n".join(parts)
 
 
@@ -675,7 +677,7 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
                 trace["validation"].append("inconsistent_data")
                 trace["outcome"]="safety_abstention"
                 return dict(answer="Wstrzymano interpretację z powodu niespójności danych. " + ". ".join(issues), sources={}, status="partial_data")
-            evidence = compact(chat_evidence.project(facts_clean))
+            evidence = chat_evidence.project(facts_clean)
             risk_table = canonical_risk(facts_clean)
             simulation_table = canonical_simulation(facts_clean)
             findings = chat_evidence.findings(facts_clean) if "portfolio" in plan["intents"] or risk_table or "valuation_scenario" in facts else ""
@@ -684,8 +686,9 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             trace["coverage"] = dict(records=len(evidence), limited=len(missing),
                                      typed_scalars=len(chat_guard.evidence_rows(facts_clean)))
             context = reasoning_context(facts_clean)
-            context["methodology"] = dict(list(context["methodology"].items())[:4])
-            library = chat_library.retrieve(question.question,plan["intents"])
+            library = chat_library.retrieve(question.question,plan["intents"],mode=plan.get("mode"))
+            import economic_intelligence
+            context["sector_mechanisms"]=economic_intelligence.task_mechanisms(question.question,facts_clean,plan.get("mode"))
             trace["methods"] = list(context["methodology"])
             trace["library"] = dict(version=library["version"], notes=len(library["notes"]), examples=len(library["examples"]))
             payload = dict(question=chat_router.user_question(question.question), facts=evidence, intent=plan["intents"], analytical_mode=plan.get("mode"),
@@ -700,14 +703,13 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
             if risk_table:
                 payload["canonical_risk"] = "Dane liczbowe ryzyka renderuje serwer."
             prompt = synthesis_prompt(question.question,plan)
-            if len(prompt.encode()) + len(json.dumps(payload,ensure_ascii=False).encode()) > 19500:
-                payload["library"] = {"notes":library["notes"][:1]}
-                trace["validation"].append("reduced_context")
-            # Bound long user questions without silently altering them or their numbers.
-            if len(prompt.encode()) + len(json.dumps(payload,ensure_ascii=False).encode()) > 19500:
-                payload.pop("library",None)
-                payload.pop("evidence_receipts",None)
-                payload["facts"]=evidence=compact(chat_evidence.project(facts_clean),budget=5500)
+            # Compile once; validator and model use exactly the same evidence.
+            payload = providers.prepare_context(prompt,payload)
+            evidence = payload["facts"]
+            trace["context_receipt"] = payload.receipt
+            if payload.omitted:
+                trace["validation"].append("reduced_optional_context")
+            trace["library"]["delivered_notes"] = len(payload.get("library",{}).get("notes",[]))
             pre_synthesis=providers.ollama_trace.get()
             try:
                 raw = await providers.local_completion(providers.config("OLLAMA_MODEL"),prompt,payload,None)
@@ -769,7 +771,7 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
         if findings:
             sources.update({k:v for k,v in facts_clean.items() if k in ("wagi","portfel_interfejsu","valuation_scenario") or k.startswith("tool_optimization_")})
         trace["outcome"]="partial_synthesis" if partial else "completed_synthesis"
-        return dict(answer="\n\n".join(x for x in (answer_text, findings, risk_table, simulation_table, coverage) if x),
+        return dict(answer="\n\n".join(x for x in (answer_text, findings, risk_table, simulation_table, calendar_summary(facts_clean) if plan.get("mode")=="FUTURE_EVENT_ANALYSIS" else "", coverage) if x),
                     sources=sources,status="partial_data" if partial else "unverified_interpretation")
     except (ValueError, TypeError, TimeoutError, providers.IntegrationUnavailable) as exc:
         trace["validation"].append(type(exc).__name__)
@@ -777,6 +779,18 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
         if str(exc) == "unknown_source":
             return dict(answer=None, sources={}, status="partial_data")
         return safe_summary(chat_evidence.clean(facts), "Pełna interpretacja jest niedostępna.", plan)
+
+
+def calendar_summary(facts):
+    row=next((v for k,v in facts.items() if k.startswith("tool_calendar_") and isinstance(v,dict)),None)
+    if row is None:
+        return ""
+    if row.get("status") != "success":
+        return "Brak świeżego, potwierdzonego kalendarza dla tego pytania. Nie można ustalić daty publikacji."
+    items=row.get("items",[])
+    if not items:
+        return "W dostępnym oficjalnym kalendarzu BLS brak pasującej potwierdzonej publikacji w oknie 14 dni. Nie oznacza to braku innych wydarzeń."
+    return "Potwierdzony harmonogram BLS (UTC; nie wyniki publikacji):\n"+"\n".join(f"• {r['title']} — {r['scheduled_at']}" for r in items)+"\nZakres: kalendarz BLS, nie pełny kalendarz rynkowy."
 
 
 def safe_summary(facts, message, plan=None):
@@ -815,6 +829,10 @@ def safe_summary(facts, message, plan=None):
             "Należy zestawić cenę z zyskami i przepływami pieniężnymi, dynamiką wzrostu, marżami, zadłużeniem oraz wycenami konkurentów. "
             "Silniejszy wzrost i trwałe marże mogą uzasadniać premię; spowolnienie popytu, konkurencja i wysokie oczekiwania mogą ją podważyć. "
             "Bez wystarczających aktualnych fundamentów i porównywalnych mnożników nie można potwierdzić tezy o okazji.")
+    elif mode=="FUTURE_EVENT_ANALYSIS":
+        reply["answer"] += "\n\n"+calendar_summary(facts)+"\nWynik publikacji i oczekiwania pozostają nieznane, dopóki nie ma zweryfikowanych danych."
+        reply["sources"].update({k:v for k,v in facts.items() if k.startswith("tool_calendar_")})
+        reply["status"]="partial_data"
     elif mode=="EVENT_ANALYSIS":
         event=facts.get("zdarzenie")
         if not event:

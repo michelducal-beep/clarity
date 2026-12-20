@@ -28,6 +28,7 @@ HOSTS = {
     "data.sec.gov": "SEC",
     "www.ecb.europa.eu": "ECB",
     "www.federalreserve.gov": "Fed",
+    "www.bls.gov": "BLS",
     "fred.stlouisfed.org": "FRED",
     "api.stlouisfed.org": "FRED",
     "api.gleif.org": "GLEIF",

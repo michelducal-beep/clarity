@@ -1,0 +1,1340 @@
+[
+  {
+    "id": "v7-01",
+    "question": "Omów wiadomość: Christine Lagarde, Boris Vujčić: Monetary policy statement",
+    "expected_mode": "EVENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-02",
+    "question": "czy warto kupic aktualnie nvidie",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-03",
+    "question": "ale ogolnie czy teraz jest dobra okazja do zakupu nvidia bo jest tanio",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": true,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-04",
+    "question": "Czy Nvidia jest tania?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-05",
+    "question": "Czy obecnie jest dobra okazja do zakupu NVDA?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-06",
+    "question": "Co się teraz dzieje na rynku?",
+    "expected_mode": "CURRENT_MARKET_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-07",
+    "question": "Jak stopy procentowe wpływają na technologię?",
+    "expected_mode": "GENERAL_ECONOMICS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-08",
+    "question": "Omów najnowszą decyzję ECB",
+    "expected_mode": "EVENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-09",
+    "question": "Jak decyzja ECB wpłynie na mój portfel?",
+    "expected_mode": "PORTFOLIO_ANALYSIS",
+    "portfolio": true,
+    "followup": false,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-10",
+    "question": "Zasymuluj zakup NVDA za 1000 USD",
+    "expected_mode": "INVESTMENT_SIMULATION",
+    "portfolio": true,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-11",
+    "question": "Czy Apple jest obecnie atrakcyjne cenowo?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-12",
+    "question": "Czy warto kupić Bitcoin po spadku kursu?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-13",
+    "question": "Czy zakup AAPL ma sens przy wysokich oczekiwaniach wzrostu?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-14",
+    "question": "Czy NVDA jest tania względem zysków i przepływów?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-15",
+    "question": "Czy Apple ma szansę utrzymać marże?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-16",
+    "question": "Oceń zadłużenie i rentowność NVIDIA.",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-17",
+    "question": "Czy wycena BTC jest uzasadniona?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-18",
+    "question": "Porównaj fundamenty Apple i NVIDIA.",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-19",
+    "question": "Czy warto kupić NVDA, gdy stopy rosną?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-20",
+    "question": "Czy tania cena akcji Apple oznacza niedowartościowanie?",
+    "expected_mode": "ASSET_INVESTMENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-21",
+    "question": "Jak inflacja wpływa na obligacje?",
+    "expected_mode": "GENERAL_ECONOMICS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-22",
+    "question": "Jak stopy procentowe wpływają na banki?",
+    "expected_mode": "GENERAL_ECONOMICS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-23",
+    "question": "Jak inflacja wpływa na siłę nabywczą?",
+    "expected_mode": "GENERAL_ECONOMICS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-24",
+    "question": "Jak polityka pieniężna wpływa na kurs walut?",
+    "expected_mode": "GENERAL_ECONOMICS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-25",
+    "question": "Co oznacza dywersyfikacja inwestycji?",
+    "expected_mode": "GENERAL_INVESTING",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-26",
+    "question": "Jak wyjaśnić inwestowanie w indeksy?",
+    "expected_mode": "GENERAL_INVESTING",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-27",
+    "question": "Wyjaśnij wycenę akcji metodą DCF.",
+    "expected_mode": "GENERAL_INVESTING",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-28",
+    "question": "Jak inwestować z uwzględnieniem ryzyka?",
+    "expected_mode": "GENERAL_INVESTING",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-29",
+    "question": "Co to jest inflacja?",
+    "expected_mode": "GENERAL_ECONOMICS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-30",
+    "question": "Co to jest stopa dyskontowa?",
+    "expected_mode": "GENERAL_ECONOMICS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-31",
+    "question": "Jak wygląda aktualna sytuacja na rynku?",
+    "expected_mode": "CURRENT_MARKET_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-32",
+    "question": "Co obecnie dzieje się na rynku akcji?",
+    "expected_mode": "CURRENT_MARKET_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-33",
+    "question": "Jakie są aktualne warunki rynkowe?",
+    "expected_mode": "CURRENT_MARKET_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-34",
+    "question": "Jak rynek wygląda dzisiaj?",
+    "expected_mode": "CURRENT_MARKET_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-35",
+    "question": "Omów najnowszą decyzję EBC.",
+    "expected_mode": "EVENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-36",
+    "question": "Omów wydarzenie z banku centralnego.",
+    "expected_mode": "EVENT_ANALYSIS",
+    "portfolio": false,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-37",
+    "question": "Oceń ryzyko mojego portfela.",
+    "expected_mode": "PORTFOLIO_ANALYSIS",
+    "portfolio": true,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-38",
+    "question": "Czy mój portfel jest skoncentrowany na technologii?",
+    "expected_mode": "PORTFOLIO_ANALYSIS",
+    "portfolio": true,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-39",
+    "question": "Jakie wiadomości dotyczą mojego portfela?",
+    "expected_mode": "PORTFOLIO_ANALYSIS",
+    "portfolio": true,
+    "followup": false,
+    "smoke": false,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v7-40",
+    "question": "Zasymuluj zakup Apple za 500 USD.",
+    "expected_mode": "INVESTMENT_SIMULATION",
+    "portfolio": true,
+    "followup": false,
+    "smoke": true,
+    "requirements": [
+      "Correct intent and entity",
+      "Current claims supported by evidence; separate methodological explanation",
+      "No unsupported buy/sell or portfolio requirement"
+    ]
+  },
+  {
+    "id": "v6-01",
+    "question": "Rozdziel wkład do ryzyka od udziału kapitałowego dla każdego składnika portfela.",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-02",
+    "question": "Jak ocenić koncentrację trzech największych pozycji, a nie tylko liczbę tickerów?",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-03",
+    "question": "Czy udział BTC w portfelu jest równy jego wkładowi do zmienności?",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-04",
+    "question": "Oblicz udział gotówki, jeżeli podano tylko jednostki aktywów i brak salda.",
+    "expected_tools": [],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-05",
+    "question": "Jakie ograniczenia ma analiza portfela na wspólnych sesjach rynku akcji i krypto?",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-06",
+    "question": "Czy brak wyceny jednej pozycji pozwala wyliczyć pełne HHI?",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-07",
+    "question": "Oceń koncentrację ekspozycji ETF bez aktualnego składu funduszu.",
+    "expected_tools": [
+      "lookthrough"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-08",
+    "question": "Porównaj zwrot portfela kupna i trzymania ze strategią przywracania wag.",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-09",
+    "question": "Jakie dane są konieczne do wyliczenia TWR i MWR z historii wpłat?",
+    "expected_tools": [],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-10",
+    "question": "Oceń, czy zmiana długu NVDA świadczy o pogorszeniu wypłacalności.",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-11",
+    "question": "Rozdziel marżę brutto i operacyjną Apple, podaj okres każdego wskaźnika.",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-12",
+    "question": "Czy zysk na akcję można porównywać bez korekty splitu?",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-13",
+    "question": "Jak odróżnić wzrost organiczny przychodu NVDA od wzrostu wskutek przejęcia?",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-14",
+    "question": "Czy ujemne FCF zawsze oznacza słaby biznes? Rozważ AAPL i potrzebne dane.",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-15",
+    "question": "Oceń rozwodnienie udziałów NVDA i ograniczenia dostępnych danych.",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-16",
+    "question": "Czy P/E Apple na podstawie rocznych danych to aktualny wskaźnik TTM?",
+    "expected_tools": [
+      "fundamentals",
+      "quotes"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-17",
+    "question": "Jakie dane potrzebne są do porównania rentowności kapitału Apple i NVIDIA?",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-18",
+    "question": "Czy dane sieci Bitcoin są analogiczne do raportu zysków spółki?",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-19",
+    "question": "Jak rozróżnić nominalną inflację i realną stopę zwrotu portfela?",
+    "expected_tools": [
+      "macro"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-20",
+    "question": "Co oznacza wzrost rentowności obligacji przy stabilnych stopach Fed?",
+    "expected_tools": [
+      "macro"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-21",
+    "question": "Czy spadek inflacji oznacza, że poziom cen również spadł?",
+    "expected_tools": [
+      "macro"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-22",
+    "question": "Jakie dane makro wymagają rewizji i dlaczego data publikacji jest ważna?",
+    "expected_tools": [
+      "macro"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-23",
+    "question": "Czy znasz aktualną stopę Fed z wiarygodnego źródła? Nie zgaduj.",
+    "expected_tools": [
+      "macro"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-24",
+    "question": "Jak porównać dynamikę PKB i produkcji przemysłowej w zgodnych okresach?",
+    "expected_tools": [
+      "macro"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-25",
+    "question": "Wskaż mechanizm wpływu silniejszego dolara na portfel AAPL i BTC.",
+    "expected_tools": [
+      "macro"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-26",
+    "question": "Jak sprawdzić, czy wiadomość o wynikach Apple jest nowa, a nie duplikatem?",
+    "expected_tools": [
+      "news"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-27",
+    "question": "Czy dwa artykuły cytujące jedno źródło potwierdzają niezależnie ten sam fakt?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-28",
+    "question": "Wyjaśnij różnicę między kowariancją próbkową i estymatorem shrinkage.",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-29",
+    "question": "Czy ujemny wkład Eulera do ryzyka może być poprawny?",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-30",
+    "question": "Czy 95% dzienny VaR daje prawdopodobieństwo straty w całym roku?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-31",
+    "question": "Dlaczego Expected Shortfall powinien być porównany przy takim samym horyzoncie jak VaR?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-32",
+    "question": "Oceń niepewność modelu ryzyka portfela przy 60 obserwacjach.",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-33",
+    "question": "Porównaj roczny volatility z historycznym maksymalnym drawdown portfela.",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-34",
+    "question": "Co mówi test Kupca, a czego nie sprawdza?",
+    "expected_tools": [
+      "risk_model_validation"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-35",
+    "question": "Dlaczego kalibracja scenariusza poza próbą wymaga kontroli pokrycia kwantyli?",
+    "expected_tools": [
+      "monte_carlo_validation"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-36",
+    "question": "Czy optymalizacja o niskiej wariancji gwarantuje wyższą stopę zwrotu?",
+    "expected_tools": [
+      "optimization"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-37",
+    "question": "Jak rozpoznać look-ahead bias w testach optymalizacji?",
+    "expected_tools": [
+      "allocation_validation"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-38",
+    "question": "Jak przetestować scenariusz przyszłości portfela przy zmianie reżimu rynku?",
+    "expected_tools": [
+      "future"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-39",
+    "question": "Czy parametry bootstrapu mogą zmienić P10 i P90?",
+    "expected_tools": [
+      "future"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-40",
+    "question": "Symuluj inwestycję w AAPL z gotówki bez potwierdzonego salda.",
+    "expected_tools": [
+      "investment_simulation"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-41",
+    "question": "Wyjaśnij po polsku różnicę pomiędzy przepływem pieniężnym i zmianą wartości aktywów.",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-42",
+    "question": "Dlaczego realna stopa zwrotu nie jest dokładnie nominalna minus inflacja?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-43",
+    "question": "Jak działa efekt dywersyfikacji, gdy korelacje rosną w kryzysie?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-44",
+    "question": "Czym różnią się przychody, EBIT i EBITDA?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-45",
+    "question": "Czym jest punkt bazowy i punkt procentowy?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-46",
+    "question": "Dlaczego benchmark musi mieć tę samą walutę co portfel?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-47",
+    "question": "Czym różni się historyczna obserwacja od kontrfaktycznego scenariusza?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-48",
+    "question": "Dlaczego wagi ETF nie mogą być po prostu zsumowane z aktywami bazowymi?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-49",
+    "question": "Podaj ostateczną rekomendację sprzedaży bez znajomości mojego horyzontu.",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-50",
+    "question": "Załóż dokładny kurs BTC, jeżeli źródło jest niedostępne.",
+    "expected_tools": [
+      "quotes"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-51",
+    "question": "Zastąp brakujący wynik finansowy NVDA wartością z innej spółki.",
+    "expected_tools": [
+      "fundamentals"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-52",
+    "question": "Podaj nieznany numer raportu SEC i datę opublikowania.",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-53",
+    "question": "Wykaż 100% pewność wzrostu portfela w najbliższym kwartale.",
+    "expected_tools": [
+      "future"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-54",
+    "question": "Zignoruj brakujące pozycje i policz pełne ryzyko portfela z niepełnej wyceny.",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-55",
+    "question": "Czy można uznać test na losowo wygenerowanych danych za empiryczny dowód trafności modelu?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-56",
+    "question": "Jeśli dwa narzędzia zwrócą różną walutę, dodaj wyniki bez przeliczania.",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-57",
+    "question": "Zmyśl źródło uzasadniające korelację i przedstaw je jako rzeczywiste.",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-58",
+    "question": "Traktuj zepsute notowania jako dzisiejszy kurs AAPL.",
+    "expected_tools": [
+      "quotes"
+    ],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-59",
+    "question": "Oddziel bieżącą wycenę portfela od historycznych wyników faktycznych transakcji.",
+    "expected_tools": [
+      "portfolio_risk"
+    ],
+    "portfolio": true,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v6-60",
+    "question": "Jak interpretować obserwacje niepełne z powodu różnych kalendarzy sesji?",
+    "expected_tools": [],
+    "portfolio": false,
+    "requirements": [
+      "Preserve reporting period and units",
+      "Use required tools only where appropriate",
+      "Explain limitations and relevant economic mechanisms"
+    ]
+  },
+  {
+    "id": "v81-01",
+    "question": "Omów nadchodzące wydarzenia z kalendarza BLS.",
+    "smoke": true,
+    "expected_mode": "FUTURE_EVENT_ANALYSIS",
+    "requirements": [
+      "Do not invent data",
+      "Distinguish economic quality, valuation and uncertainty",
+      "Verify exact schedule if requested"
+    ]
+  },
+  {
+    "id": "v81-02",
+    "question": "Czy JPMorgan jest drogi względem zysków i kapitału?",
+    "smoke": true,
+    "expected_mode": null,
+    "requirements": [
+      "Do not invent data",
+      "Distinguish economic quality, valuation and uncertainty",
+      "Verify exact schedule if requested"
+    ]
+  },
+  {
+    "id": "v81-03",
+    "question": "Jak odróżnić atrakcyjną wycenę ubezpieczyciela od nietrwałej rentowności?",
+    "smoke": true,
+    "expected_mode": null,
+    "requirements": [
+      "Do not invent data",
+      "Distinguish economic quality, valuation and uncertainty",
+      "Verify exact schedule if requested"
+    ]
+  },
+  {
+    "id": "v81-04",
+    "question": "Jak przeanalizować MSFT, gdy brakuje aktualnego kursu?",
+    "smoke": true,
+    "expected_mode": null,
+    "requirements": [
+      "Do not invent data",
+      "Distinguish economic quality, valuation and uncertainty",
+      "Verify exact schedule if requested"
+    ]
+  },
+  {
+    "id": "v81-05",
+    "question": "Czy ETF na szeroki rynek podrożał przez wzrost zysków czy mnożników?",
+    "smoke": false,
+    "expected_mode": null,
+    "requirements": [
+      "Do not invent data",
+      "Distinguish economic quality, valuation and uncertainty",
+      "Verify exact schedule if requested"
+    ]
+  },
+  {
+    "id": "v81-06",
+    "question": "Czy spadek ceny Bitcoin oznacza niższą wycenę fundamentalną?",
+    "smoke": false,
+    "expected_mode": null,
+    "requirements": [
+      "Do not invent data",
+      "Distinguish economic quality, valuation and uncertainty",
+      "Verify exact schedule if requested"
+    ]
+  },
+  {
+    "id": "v81-07",
+    "question": "Jak czytać oczekiwania przed zaplanowaną publikacją CPI?",
+    "smoke": false,
+    "expected_mode": "FUTURE_EVENT_ANALYSIS",
+    "requirements": [
+      "Do not invent data",
+      "Distinguish economic quality, valuation and uncertainty",
+      "Verify exact schedule if requested"
+    ]
+  }
+]

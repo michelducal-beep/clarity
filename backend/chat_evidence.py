@@ -249,7 +249,7 @@ def findings(facts):
 def label(key):
     names={"portfolio_risk":"ryzyko portfela","quotes":"notowania","notowania":"notowania",
            "history":"historia cen","benchmark":"benchmark","fundamentals":"fundamenty",
-           "research":"badania","news":"wiadomości","macro":"makroekonomia",
+           "research":"badania","news":"wiadomości","calendar":"kalendarz publikacji","macro":"makroekonomia",
            "optimization":"optymalizacja","event_research":"analogie historyczne",
            "asset_intelligence":"profil aktywa","future":"scenariusze",
            "lookthrough":"skład funduszy","research_validation":"walidacja badań",

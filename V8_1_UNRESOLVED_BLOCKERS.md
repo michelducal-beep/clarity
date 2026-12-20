@@ -1,0 +1,9 @@
+# V8.1 — NOT_RELEASE_READY
+- BLOCKED_EXTERNAL actual Qwen3 8B / Windows RTX 3070 inaccessible, no real completions, latency/VRAM/CPU-offload/truncation/fallback rates, quality and ablation unmeasured. User-side runner provided; supported contexts and thinking require owner benchmark. Queue and recovery controlled only.
+- BLOCKED_EXTERNAL key/config absent for current EODHD, Twelve Data, SEC User-Agent, CoinGecko, Marketaux, FRED. No current valuations or 7-asset real coverage certified. No split-safe EPS TTM or forward estimates, peer comparison incomplete. Direct discrete-quarter engine cannot infer Q4; it abstains. No independent accounting review.
+- PARTIAL context budget compiler preserves mandatory data or fails closed; focused multi-stage essential overflow analysis and calibrated tokenizer not completed. Validation is not universal claim-level semantic validation, particularly multi-period numeric interpretation.
+- PARTIAL existing methodology/sector library selectively delivered; target 100 expert cards/60 independently reviewed examples/30 point-in-time historical studies, independent RAG recall targets not accepted. No fabricated review.
+- PARTIAL BLS 14-day official calendar accepted at L3; confirmed Fed/company earnings and tentative calendar UI, comprehensive incremental coverage, independent usability acceptance open. Source revisions stored separately; coverage is limited.
+- BROKEN final challenge dedup F1 .9333 < .97; independent article labels, ranking, source licensing/image coverage and empirical event study calibration incomplete.
+- NOT_TESTED independent frozen holdout 100 distinct; 107 authored development/replay cases not interchangeable. Real expert scores, independent benchmark quality thresholds, comparisons A–E not measured. No synthetic substitutes.
+- Existing release gate and product engine limitations remain. Actual final GitHub CI and owner acceptance required before any release decision.

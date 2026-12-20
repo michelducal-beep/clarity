@@ -6,7 +6,7 @@ import unicodedata
 from collections import Counter
 from math import log
 
-VERSION = "clarity-methods-2026-12-19.2"
+VERSION = "clarity-methods-2026-12-20.1"
 
 
 def _note(domain, title, intent, tool, terms, method, question, evidence, analysis, error, check):
@@ -109,7 +109,7 @@ NOTES = (
           "Dane mogą podlegać rewizjom.", "Nie stosuj późniejszych rewizji w teście historycznym."),
     _note("valuation", "Wycena scenariuszowa", "valuation", "fundamentals quotes",
           "dcf ddm wacc wycen wartosc valuation mnoznik multiples ttm ebitda",
-          "DCF wymaga jawnych przepływów, WACC i wzrostu końcowego poniżej WACC. Uzgodnij EV z kapitałem i liczbą akcji.",
+          "Cena nominalna ani spadek kursu nie dowodzą niedowartościowania. Porównaj mnożnik z zyskami, przepływami, wzrostem i ryzykiem; użyj zgodnych okresów i jednostki akcji. DCF wymaga jawnych przepływów, WACC i wzrostu końcowego poniżej WACC. Uzgodnij EV z kapitałem i liczbą akcji.",
           "Czy EV to kapitał własny?", "EV 100, dług netto 30 mln USD, brak innych korekt.",
           "Kapitał 70 mln USD. Brak liczby akcji wyklucza wynik na akcję.",
           "Scenariusz nie potwierdza ceny godziwej.", "Uzgodnij walutę, okres TTM i datę bilansu."),
@@ -219,8 +219,15 @@ def rank(question, intents):
     return sorted(ranked,key=lambda pair:(-pair[0],pair[1]["domain"]))
 
 
-def retrieve(question: str, intents: list[str]) -> dict:
+def retrieve(question: str, intents: list[str], *, mode=None) -> dict:
     ranked=rank(question,intents)
+    if mode=="ASSET_INVESTMENT_ANALYSIS" and {"valuation","thesis"}.intersection(intents):
+        # A purchase inquiry is a valuation question, not an allocation
+        # simulation. Keep the primary method ahead of keyword 'zakup'.
+        crypto=bool(_words(question)&{"btc","bitcoin","bitcoina","ethereum","eth","krypto","crypto"})
+        priority=("crypto","risk") if crypto else ("valuation","equity","statements")
+        by_domain={n["domain"]:n for n in NOTES}
+        ranked=[(100-i,by_domain[d]) for i,d in enumerate(priority)]+[(score,n) for score,n in ranked if n["domain"] not in priority and n["domain"]!="allocation"]
     result=dict(version=VERSION,purpose="Metody i przykłady syntetyczne. Nie cytuj jako danych inwestora.",
                 notes=[],examples=[],omitted=len(ranked))
     for _,note in ranked[:3]:

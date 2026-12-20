@@ -67,6 +67,37 @@ def related(event, registry=None, *, limit=5, cutoff=None, persist=False):
 
 # Severity concerns the type/scope of the reported event, NOT portfolio weights.
 # Ordered categorical rules intentionally stay conservative and auditable.
+
+def task_mechanisms(question, facts, mode, limit=2):
+    """Reuse the existing conditional sector library for public chat.
+    Method selection is not evidence that an issuer has a particular exposure.
+    """
+    if mode not in {"ASSET_INVESTMENT_ANALYSIS","EVENT_ANALYSIS","GENERAL_ECONOMICS","CURRENT_MARKET_ANALYSIS","FUTURE_EVENT_ANALYSIS"}:
+        return []
+    import unicodedata
+    def plain(text):
+        return unicodedata.normalize("NFKD",str(text).lower().replace("ł","l")).encode("ascii","ignore").decode()
+    text=plain(question);words=set(re.findall(r"[a-z0-9]+",text))
+    # Explicit sector words and verified provider registry descriptors only.
+    descriptors=[]
+    for key,payload in facts.items():
+        if key.startswith("tool_fundamentals_") and isinstance(payload,dict):
+            for profile in payload.values():
+                if isinstance(profile,dict):
+                    reg=profile.get("registry") or {}
+                    descriptors.extend(str(reg.get(k) or "") for k in ("industry","sector","ticker","name"))
+    descriptor_text=plain(" ".join(descriptors))
+    words.update(re.findall(r"[a-z0-9]+",descriptor_text))
+    aliases={"chip-supply":r"nvid|nvda|chip|polprzewodnik|semiconductor", "bank-rates":r"bank|jpmorgan|jpm\b|depozyt", "life-insurance":r"ubezpiecze.*zyci|life insurance", "property-insurance":r"ubezpiecz|insurance|reasekur", "bond-rate":r"obligac|bond|duration", "crypto-venue":r"bitcoin|btc|kryptowalut|crypto", "fund-exposure":r"etf|fundusz indeks|index fund"}
+    matches=[]
+    for card in library():
+        keywords={plain(k) for k in card["keywords"]}
+        n=len(words&keywords)
+        explicit=bool(re.search(aliases.get(card["id"],r"(?!)"),text+" "+descriptor_text))
+        if not (n or explicit):continue
+        matches.append((n+3*explicit,card))
+    return [{k:r[k] for k in ("id","description","condition","countercase","watch","source","source_date","validation_status")} for _,r in sorted(matches,key=lambda x:(-x[0],x[1]["id"]))[:limit]]
+
 RULES=(
     ("systemic_failure",4,r"\b(bank run|systemic crisis|sovereign default|emergency rate decision|systemic banking crisis)\b"),
     ("business_continuity",4,r"\b(bankruptcy|insolvency|ceases operations|going concern|revokes? license)\b"),

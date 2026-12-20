@@ -9,6 +9,7 @@ _SPECS = {
     "fundamentals": ("Business or token metrics", "metrics source observed_at", "per metric", "live_profiles", "Do not equate crypto metrics with earnings", "network", "Wyniki Apple"),
     "portfolio_risk": ("Risk, concentration and correlations", "metrics observations as_of", "fractions and scores", "live_features", "Not for an isolated nonholding", "panel", "Ryzyko portfela"),
     "macro": ("Rates and economic context", "series coverage vintage", "per series", "regimes", "Not for causal claims", "network", "Inflacja USA"),
+    "calendar": ("Confirmed official upcoming releases", "items status source last_success", "UTC timestamps", "economic_calendar", "Only published schedules; no forecasts or portfolio ranking", "local", "Nadchodzące publikacje BLS"),
     "news": ("Public or portfolio headlines", "title source published symbols", "text and dates", "live_context.headlines", "Not verified price reactions", "network", "Wiadomości portfela"),
     "asset_intelligence": ("Indexed asset evidence", "", "per record", "factory.context", "Not for live prices", "local", "Teza NVDA"),
     "relationships": ("Economic links", "", "per edge", "knowledge.dna", "Not measured correlation", "local", "Konkurencja Apple"),
@@ -160,6 +161,8 @@ def public_intent(question, previous, assets, event_id=None):
         return "INVESTMENT_SIMULATION"
     if personal or (not named and re.fullmatch(r"(?:jaka jest )?wartosc[? ]*",text)):
         return "PORTFOLIO_ANALYSIS"
+    if re.search(r"\b(?:nadchodzac\w*|najblizsz\w*|upcoming|kalendarz|calendar|zaplanowan\w*)\b", text) and re.search(r"wydarze|publikac|release|decyzj|event|bls|fed|ecb|danych|raport|earnings",text):
+        return "FUTURE_EVENT_ANALYSIS"
     if named and re.search(r"\b(?:warto|kup\w*|zakup\w*|tani\w*|tanio|okazj\w*|drog\w*|drogo|atrakcyjn\w*|undervalu\w*|overvalu\w*|cheap|expensive|buy|investment case|wycen\w*|valuation)\b", text):
         return "ASSET_INVESTMENT_ANALYSIS"
     if event_id and (not named or re.search(r"wiadomos|wydarze|event|decyzj", text)) or re.search(r"omow (?:wiadomos|wydarze|.*decyzj)|monetary policy statement|(?:najnowsz|ostatni).{0,25}decyzj|event impact", text):
@@ -188,6 +191,8 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict, ev
         return dict(intents=intents,calls=calls,complexity=complexity,depth="professional" if complexity=="complex" else complexity,scope=scope,mode=mode,resolved_assets=named)
     if mode=="ASSET_INVESTMENT_ANALYSIS" and re.search(r"\b(?:warto|kup\w*|zakup\w*|tani\w*|tanio|okazj\w*|drog\w*|drogo|atrakcyjn\w*|cheap|expensive|buy|undervalu\w*|overvalu\w*)\b",text):
         return explicit(["asset","valuation","thesis"],["quotes","fundamentals","history","asset_intelligence","relationships","news","macro","research"],named,"asset")
+    if mode=="FUTURE_EVENT_ANALYSIS":
+        return explicit(["calendar","impact"],["calendar"],scope="public_calendar")
     if mode=="EVENT_ANALYSIS":
         return explicit(["news","impact"],["news","event_research","macro"] if not event_id else ["macro"],scope="event")
     if mode=="CURRENT_MARKET_ANALYSIS":
