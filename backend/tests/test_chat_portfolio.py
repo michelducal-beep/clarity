@@ -146,8 +146,12 @@ def test_full_browser_book_still_quotes_named_external_asset(ask, monkeypatch):
     monkeypatch.setattr(live, "dashboard_quotes", quotes)
     r = ask(question="Jaka jest cena NVDA?", visible_positions=positions)
     assert r.status_code == 200 and r.json()["status"] == "verified_data"
-    assert [len(x) for x in batches] == [50, 1]
-    assert set(batches[0]) == set(positions)
+    # Public quote must not fetch unrelated private holdings.
+    assert batches == [["NVDA"]]
+    batches.clear()
+    r=ask(question="Oceń mój portfel i NVDA",visible_positions=positions)
+    assert r.status_code==200 and [len(x) for x in batches]==[50,1]
+    assert set(batches[0])==set(positions)
 
 
 def test_browser_news_scope_uses_real_archive(ask, monkeypatch):
@@ -187,7 +191,9 @@ def test_browser_news_scope_uses_real_archive(ask, monkeypatch):
     missing = r.post(url, json={"visible_positions": {"BTC": 1, "NVDA": 1}}).json()
     assert missing["status"] == "insufficient_evidence"
     assert missing["items"][0]["exposure"] is None
-    assert r.post(url, json={"visible_positions": {}}).json()["items"][0]["exposure"] is None
+    empty = r.post(url, json={"visible_positions": {}}).json()
+    assert empty["items"] == [] and empty["status"] == "no_portfolio"
+    assert missing["items"][0]["relevance_status"] == "documented_link_unvalued"
     assert r.post(url, json={}).status_code == 422
     assert r.post(url, json={"visible_positions": {"NVDA": -1}}).status_code == 422
     assert TestClient(main.app, client=("browser-snapshot-tests", 50000)).post(url, json=body).status_code == 401

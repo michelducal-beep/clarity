@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import uuid
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
@@ -61,6 +62,33 @@ def canonical_url(value):
         return urlunsplit((p.scheme, p.netloc.lower(), p.path, query, ""))
     except (ValueError, TypeError):
         return None
+
+
+def statement_title(title):
+    return re.sub(r"\s*\(with Q&A\)\s*$","",title,flags=re.I).strip()
+
+
+def publication_key(row):
+    title=unicodedata.normalize("NFKC",row["title"]).casefold()
+    if row.get("source","").casefold()=="ecb" and "monetary policy statement" in title:
+        title=statement_title(title)
+    title=" ".join(re.findall(r"[^\W_]+",title))
+    return (row.get("source","").strip().casefold(),row["published"],title)
+
+
+def same_publication(a,b):
+    if publication_key(a)!=publication_key(b):
+        return False
+    if a.get("url") and a.get("url")==b.get("url"):
+        return True
+    # Narrow repair for the uniquely named joint ECB policy statement, rather
+    # than all institutional releases with a boilerplate title.
+    if (a.get("source","").casefold()=="ecb" and
+        re.fullmatch(r"[^:]{6,100},[^:]{6,100}:\s*monetary policy statement",statement_title(a["title"]),re.I) and
+        (a.get("excerpt") or "")==(b.get("excerpt") or "")):
+        return True
+    excerpt=a.get("excerpt") or ""
+    return len(excerpt)>=140 and excerpt==b.get("excerpt")
 
 
 def normalize(row, raw=None, provider=None):
@@ -231,7 +259,10 @@ def conflicting_documents(a,b):
     # institutional boilerplate (same URL correction handled by ingest).
     if (a.get("source_type")==b.get("source_type")=="official"
         and a.get("source")==b.get("source") and a.get("url") and b.get("url") and a["url"]!=b["url"]):
-        return True
+        # Alternate URLs of the exact same timed publication are not distinct
+        # official decisions. Different times or differing evidence remain separate.
+        if not same_publication(a,b):
+            return True
     sa,sb=document_state(a["title"]),document_state(b["title"])
     # These explicit stages require equal evidence, not merely lexical overlap.
     for state in ("anticipated","proposal","minutes","correction"):
@@ -253,7 +284,7 @@ def similarity(a, b):
     ao, bo = issuer_order(a["title"]), issuer_order(b["title"])
     if len(ao) >= 2 and set(ao) == set(bo) and ao != bo:
         return 0.0
-    if canonical_title(a["title"]) == canonical_title(b["title"]) and len(x) >= 3:
+    if publication_key(a) == publication_key(b) or (canonical_title(a["title"]) == canonical_title(b["title"]) and len(x) >= 3):
         na,va,ea = signature(a)
         nb,vb,eb = signature(b)
         return 1.0 if na == nb and va == vb and not incompatible_entities(ea, eb) else 0.0
@@ -323,6 +354,9 @@ def ingest(articles):
                 decision["candidates"] = [{"event_id":key,"score":round(score,6)} for score,key in top[:5]]
                 # Do not silently choose an arbitrary cluster when two
                 # materially distinct events match nearly equally.
+                exact = [(score,key) for score,key in top if score == 1 and publication_key(candidates[key]) == publication_key(article)]
+                if len(exact)==1:
+                    top=exact
                 if top and (len(top)==1 or top[0][0]-top[1][0] >= .08):
                     uid = top[0][1]
                     decision.update(mode="lexical_match",matched_event=uid)
@@ -643,3 +677,76 @@ def queue_report():
     return dict(as_of=stamp.isoformat(),states=status(),active=len(active),oldest_active_age_seconds=round(max(ages)) if ages else None,
                 created_24h=len(new),completed_24h=len(completed),waiting_model=sum(r["status"]=="waiting_model" for r in active),
                 scope="persisted job counts only; no production throughput guarantee")
+
+
+def official_article_url(url):
+    """Only ECB policy releases on the existing official transport allowlist."""
+    try:
+        p=urlsplit(url or "")
+        path=re.sub(r"/+","/",p.path)
+        if (p.scheme=="https" and p.netloc=="www.ecb.europa.eu" and not p.query and not p.fragment
+            and re.fullmatch(r"/press/(?:(?:pressconf|pr|key)/date|press_conference/monetary-policy-statement)/20\d{2}/html/[a-zA-Z0-9._~\-]+\.en\.html",path)):
+            return "https://www.ecb.europa.eu"+path
+    except (ValueError,TypeError):
+        pass
+    return None
+
+
+def official_excerpt(raw):
+    """Bounded public paragraphs from the main article, no navigation/scripts."""
+    from html.parser import HTMLParser
+    class ArticleParser(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.main=0
+            self.paragraph=False
+            self.chunks=[]
+            self.buffer=[]
+        def handle_starttag(self,tag,attrs):
+            if tag in ("main","article"):
+                self.main+=1
+            if self.main and tag=="p":
+                self.paragraph=True
+                self.buffer=[]
+        def handle_data(self,data):
+            if self.paragraph and sum(map(len,self.buffer))<2000:
+                self.buffer.append(data)
+        def handle_endtag(self,tag):
+            if tag=="p" and self.paragraph:
+                value=clean(" ".join(self.buffer),1000)
+                if len(value)>=60 and len(self.chunks)<6:
+                    self.chunks.append(value)
+                self.paragraph=False
+            if tag in ("main","article"):
+                self.main=max(0,self.main-1)
+    if not isinstance(raw,bytes) or len(raw)>2_000_000:
+        return None
+    parser=ArticleParser()
+    parser.feed(raw.decode("utf-8",errors="replace"))
+    return " ".join(parser.chunks)[:1600] or None
+
+
+async def official_event_excerpt(event):
+    """Fetch exact public source, cache by immutable event revision. No private inputs."""
+    if event.get("excerpt") or event.get("source")!="ECB":
+        return event
+    url=official_article_url(event.get("url"))
+    rev=event.get("revision")
+    if not url or not rev:
+        return event
+    key=digest([rev,url])
+    prior=await asyncio.to_thread(store.get_record,"news_official_excerpt_v1",key)
+    if not prior:
+        try:
+            async with asyncio.timeout(8):
+                raw=await providers.fetch(url,{},raw=True)
+                excerpt=official_excerpt(raw)
+            if not excerpt:
+                return event
+            prior=dict(excerpt=excerpt,source="ECB",url=url,event_id=event["id"],revision=rev,
+                       retrieved_at=now().isoformat(),content_hash=digest(excerpt))
+            await asyncio.to_thread(store.archive,"news_official_excerpt_v1",{key:prior})
+        except (TimeoutError,ValueError,providers.IntegrationUnavailable):
+            return event
+    return dict(event,excerpt=prior["excerpt"],content_status="official_public_excerpt",
+                official_excerpt_receipt=prior)

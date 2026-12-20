@@ -9,7 +9,7 @@ _SPECS = {
     "fundamentals": ("Business or token metrics", "metrics source observed_at", "per metric", "live_profiles", "Do not equate crypto metrics with earnings", "network", "Wyniki Apple"),
     "portfolio_risk": ("Risk, concentration and correlations", "metrics observations as_of", "fractions and scores", "live_features", "Not for an isolated nonholding", "panel", "Ryzyko portfela"),
     "macro": ("Rates and economic context", "series coverage vintage", "per series", "regimes", "Not for causal claims", "network", "Inflacja USA"),
-    "news": ("Portfolio headlines", "title source published symbols", "text and dates", "live_context.headlines", "Not verified price reactions", "network", "Wiadomości portfela"),
+    "news": ("Public or portfolio headlines", "title source published symbols", "text and dates", "live_context.headlines", "Not verified price reactions", "network", "Wiadomości portfela"),
     "asset_intelligence": ("Indexed asset evidence", "", "per record", "factory.context", "Not for live prices", "local", "Teza NVDA"),
     "relationships": ("Economic links", "", "per edge", "knowledge.dna", "Not measured correlation", "local", "Konkurencja Apple"),
     "benchmark": ("Relative risk and beta", "", "fractions and ratios", "comparisons.compare", "SPY only", "panel", "Beta portfela"),
@@ -28,7 +28,7 @@ _SPECS = {
 _REQUIRED = {"quotes", "history", "fundamentals", "asset_intelligence", "relationships", "stress"}
 _OPTIONAL = {"research", "research_validation"}
 _LIST = {"news", "event_research", "research_validation"}
-_BOOK = {"portfolio_risk", "lookthrough", "optimization", "benchmark", "future", "news", "risk_model_validation", "allocation_validation", "monte_carlo_validation"}
+_BOOK = {"portfolio_risk", "lookthrough", "optimization", "benchmark", "future", "risk_model_validation", "allocation_validation", "monte_carlo_validation"}
 
 
 def _entry(name, description, fields, units, source, limits, latency, example):
@@ -75,7 +75,7 @@ def validate_call(name, assets, allowed):
 
 
 _ALIASES = {
-    "NVIDIA": "NVDA", "NVIDII": "NVDA", "NVIDIE": "NVDA", "APPLE": "AAPL",
+    "NVIDIA": "NVDA", "NVIDII": "NVDA", "NVIDIE": "NVDA", "NVIDIEJ": "NVDA", "NVIDIĄ": "NVDA", "APPLE": "AAPL",
     "BITCOINEM": "BTC", "BITCOIN": "BTC", "BITCOINA": "BTC", "ETHEREUM": "ETH", "MICROSOFT": "MSFT",
     "TESLA": "TSLA", "TESLI": "TSLA", "AMAZON": "AMZN", "ALPHABET": "GOOGL",
     "GOOGLE": "GOOGL", "META": "META", "NETFLIX": "NFLX",
@@ -109,7 +109,7 @@ def resolve_assets(question, previous, assets):
         for turn in reversed(previous[-4:]):
             if prior := mentioned(turn):
                 return list(dict.fromkeys(prior+current))
-    if not current and _follow(_norm(question)):
+    if not current and (_follow(_norm(question)) or re.search(r"^(?:ale|czy|a)\b.*(?:tanio|tani|okazj|kup|zakup|wycen|warto)", _norm(question))):
         for turn in reversed(previous[-4:]):
             if prior := mentioned(turn):
                 return prior
@@ -118,7 +118,7 @@ def resolve_assets(question, previous, assets):
 
 # Higher priority actions run before optional enrichment.
 _RULES = {
-    "simulation": (r"(?:symul\w*|simulat\w*)\s+(?:zakup|inwestyc|purchase|buy)|dokupi|zakup|buying|what if i buy", "investment_simulation"),
+    "simulation": (r"(?:zasymul\w*|symul\w*|simulat\w*)\s+(?:zakup|inwestyc|purchase|buy)|what if i buy|co (?:sie stanie|jesli).{0,30}(?:dokup|kup)", "investment_simulation"),
     "optimization": (r"optymal|optimi|rebalan|alokac|allocat", "optimization portfolio_risk lookthrough"),
     "valuation": (r"wycen|wycenia|valuation|fair value|dcf|ddm|niedowart|przewart", "fundamentals quotes asset_intelligence"),
     "earnings": (r"wyniki finans|wynik[iow]* kwart|earnings|revenue|przychod|eps\b|marz|profit", "fundamentals"),
@@ -146,9 +146,54 @@ _RULES = {
 }
 
 
-def route(question: str, previous: list[str], assets: list[str], facts: dict) -> dict:
+def user_question(question):
+    # Compatibility with older installed clients. The prefix is not user intent.
+    return re.sub(r"^Tryb demonstracyjny; brak rzeczywistych pozycji portfela\.\s*", "", question, flags=re.I)
+
+
+def public_intent(question, previous, assets, event_id=None):
+    text = _norm(user_question(question))
+    named = resolve_assets(user_question(question), previous, assets)
+    personal = bool(re.search(r"\b(portfel\w*|portfolio|moj[eaio]\w* (?:inwestyc|pozycj)|my holdings)\b", text))
+    simulation = bool(re.search(r"\b(?:" + _RULES["simulation"][0] + ")", text))
+    if simulation:
+        return "INVESTMENT_SIMULATION"
+    if personal or (not named and re.fullmatch(r"(?:jaka jest )?wartosc[? ]*",text)):
+        return "PORTFOLIO_ANALYSIS"
+    if named and re.search(r"\b(?:warto|kup\w*|zakup\w*|tani\w*|tanio|okazj\w*|drog\w*|drogo|atrakcyjn\w*|undervalu\w*|overvalu\w*|cheap|expensive|buy|investment case|wycen\w*|valuation)\b", text):
+        return "ASSET_INVESTMENT_ANALYSIS"
+    if event_id and (not named or re.search(r"wiadomos|wydarze|event|decyzj", text)) or re.search(r"omow (?:wiadomos|wydarze|.*decyzj)|monetary policy statement|(?:najnowsz|ostatni).{0,25}decyzj|event impact", text):
+        return "EVENT_ANALYSIS"
+    if not named and re.search(r"\b(?:jak|why|how|dlaczego)\b.*(?:stop[y a]|interest rate|inflac|inflation|polityk.*pieniez|monetary)", text) and not re.search(r"aktualn|obecnie|dzis|teraz", text):
+        return "GENERAL_ECONOMICS"
+    if re.search(r"(?:teraz|aktualn|obecn|dzis|current|latest).{0,35}(?:ryn[ek]|rynk|market)|(?:ryn[ek]|rynk|market).{0,35}(?:teraz|aktualn|obecn|dzis|current|latest)",text):
+        return "CURRENT_MARKET_ANALYSIS"
+    if named:
+        return "ASSET_INVESTMENT_ANALYSIS"
+    if re.search(r"\b(?:inwestow|inwestyc|investing|valuation|wycen|dywersyfik|diversif)",text) and re.search(r"co to|co oznacza|czym|jak|wyjasnij|explain|what is",text):
+        return "GENERAL_INVESTING"
+    return None
+
+
+def route(question: str, previous: list[str], assets: list[str], facts: dict, event_id=None) -> dict:
+    question = user_question(question)
     text = _norm(question)
     named = resolve_assets(question, previous, assets)
+    mode = public_intent(question, previous, assets, event_id)
+    def explicit(intents, tools, targets=(), scope="context"):
+        calls=[dict(tool=t,assets=list(targets[i:i+5]) if t in _REQUIRED or t in _OPTIONAL else [])
+               for i in range(0,max(1,len(targets)),5) for t in tools
+               if (i==0 or t in _REQUIRED or t in _OPTIONAL) and (targets or t not in _REQUIRED)][:12]
+        complexity="complex" if len(calls)>=4 else "standard" if len(calls)>1 else "simple"
+        return dict(intents=intents,calls=calls,complexity=complexity,depth="professional" if complexity=="complex" else complexity,scope=scope,mode=mode,resolved_assets=named)
+    if mode=="ASSET_INVESTMENT_ANALYSIS" and re.search(r"\b(?:warto|kup\w*|zakup\w*|tani\w*|tanio|okazj\w*|drog\w*|drogo|atrakcyjn\w*|cheap|expensive|buy|undervalu\w*|overvalu\w*)\b",text):
+        return explicit(["asset","valuation","thesis"],["quotes","fundamentals","history","asset_intelligence","relationships","news","macro","research"],named,"asset")
+    if mode=="EVENT_ANALYSIS":
+        return explicit(["news","impact"],["news","event_research","macro"] if not event_id else ["macro"],scope="event")
+    if mode=="CURRENT_MARKET_ANALYSIS":
+        return explicit(["macro","news"],["macro","news"],scope="market")
+    if mode in ("GENERAL_ECONOMICS","GENERAL_INVESTING"):
+        return explicit(["education"],[],scope="education")
     intents = [key for key, (pattern, _) in _RULES.items() if re.search(r"\b(?:" + pattern + ")", text)]
     if named:
         intents.append("asset")
@@ -162,7 +207,7 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict) ->
     personal = re.search(r"\b(moj|moim|moje|nasz|my\b|our\b|dla portfel|pozycji portfel)", text)
     educational = bool({"education", "methodology"}.intersection(intents)) and not personal and not named
     if educational or intents == ["general"]:
-        return dict(intents=intents, calls=[], complexity="simple", depth="simple", scope="education" if educational else "general")
+        return dict(intents=intents, calls=[], complexity="simple", depth="simple", scope="education" if educational else "general",mode=mode or ("GENERAL_ECONOMICS" if educational else "GENERAL_INVESTING"),resolved_assets=named)
     weights = (facts.get("portfel_interfejsu") or {}).get("weights") or facts.get("wagi") or {}
     targets = named or [a for a in weights if a in assets]
     tools = []
@@ -209,4 +254,4 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict) ->
     complexity = "complex" if len(calls) >= 4 else "standard" if len(calls) > 1 else "simple"
     depth = "research" if "research" in intents and re.search(r"walidac|backtest|poza prob|validat",text) else "professional" if detailed or complexity=="complex" else complexity
     return dict(intents=intents, calls=calls, complexity=complexity, depth=depth,
-                scope="portfolio" if "portfolio" in intents else "asset" if named else "context")
+                scope="portfolio" if "portfolio" in intents or mode=="INVESTMENT_SIMULATION" else "asset" if named else "context", mode=mode or ("PORTFOLIO_ANALYSIS" if set(ordered)&_BOOK else "CURRENT_MARKET_ANALYSIS"), resolved_assets=named)

@@ -349,3 +349,29 @@ async def profile(asset: dict):
             result["available_at"] = previous["available_at"]
     await asyncio.to_thread(store.archive, "live_profiles", {identifier: result})
     return result
+
+
+def price_to_reported_earnings(profile, quote):
+    """Indicative price / latest annual reported diluted EPS.
+    Not a TTM/forward multiple; share-basis continuity cannot be established
+    without a verified corporate-action series. Never impute earnings.
+    """
+    eps=(profile.get("metrics") or {}).get("eps_diluted") or {}
+    price=quote.get("price_usd")
+    value=eps.get("value")
+    if (profile.get("method")!="us_gaap_annual_usd_v2" or profile.get("status") not in ("success","partial")
+        or quote.get("status")!="success" or not number(price) or price<=0
+        or not number(value) or value<=0 or eps.get("unit")!="USD/shares" or eps.get("quality")!="reported"):
+        return {"status":"insufficient_evidence","reason":"positive_reported_annual_eps_and_verified_quote_required"}
+    try:
+        observed=datetime.fromisoformat(quote["observed_at"])
+        period=date.fromisoformat(profile["observed_at"])
+        filed=date.fromisoformat(eps["filed"])
+        if not observed.tzinfo or not period<=filed<=observed.date() or not (0<=(observed.date()-period).days<=550):
+            raise ValueError()
+    except (ValueError,TypeError,KeyError):
+        return {"status":"insufficient_evidence","reason":"unmatched_reporting_or_quote_date"}
+    return dict(status="conditional",metric="price_to_reported_annual_diluted_eps",value=price/value,unit="ratio",
+                quote_price_usd=price,quote_date=observed.isoformat(),quote_source=quote.get("source"),
+                annual_eps_usd=value,annual_period=period.isoformat(),filing_date=filed.isoformat(),
+                filing_source=profile.get("source"),limitations="Indicative only; assumes unchanged per-share basis since filing; split continuity not verified; not TTM or forward P/E. No independent peer, historical valuation or consensus.")

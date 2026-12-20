@@ -1,0 +1,21 @@
+{
+  "status": "BLOCKED_EXTERNAL",
+  "target": 100,
+  "planned": 120,
+  "attempted": 0,
+  "actual_complete_inferences": 0,
+  "independent_quality_score": null,
+  "frozen_sha256": "52d8c8f06a2fabb9ce87f7f40ea721d4abd891c9763b13ece202794e74b99f87",
+  "dataset_type": "authored regression battery, not independent holdout",
+  "gpu": {
+    "status": "not_available"
+  },
+  "rows": [],
+  "fallback_rate": null,
+  "truncation_rate": null,
+  "provider_data": "authorized live adapters only; no fictional market values",
+  "model_configured": false,
+  "reason": "Configured Qwen3 8B is unavailable",
+  "gpu_samples": 0,
+  "gpu_peaks": []
+}

@@ -1,0 +1,75 @@
+{
+  "status": "PARTIAL_NOT_RELEASE_READY",
+  "exact_case": "Controlled archive duplicate, exact timed ECB title with alternate URLs resolved to one cluster; source refs=2",
+  "personalized_filter": "Controlled fixture: unrelated ECB and 169h old issuer event excluded, one eligible NVDA event; unpriced holdings keep qualitative link and null exposure; empty no feed.",
+  "frozen_v3": {
+    "dedup": {
+      "cases": 24,
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "f1": 1.0,
+      "failures": []
+    },
+    "entity": {
+      "cases": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "f1": 0.0,
+      "failures": []
+    }
+  },
+  "frozen_final_challenge": {
+    "dedup": {
+      "cases": 16,
+      "tp": 7,
+      "fp": 0,
+      "fn": 1,
+      "f1": 0.9333333333333333,
+      "failures": [
+        {
+          "expected": true,
+          "a": "Bitcoin exchange temporarily halts customer withdrawals",
+          "b": "BTC trading platform suspends customer withdrawals",
+          "predicted": false
+        }
+      ]
+    },
+    "entity": {
+      "cases": 8,
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "f1": 1.0,
+      "failures": []
+    }
+  },
+  "independent_f1": null,
+  "independent_ranking": null,
+  "actual_semantic_inferences": 0,
+  "public_ecb_probe": {
+    "status": "available",
+    "returned": 15,
+    "within_168h": 6,
+    "reported_title_found": true
+  },
+  "image_check": "Local illustration fallback; bounded HTTPS official source gate; external image content types not globally verified.",
+  "actual_ecb_ingestion": {
+    "public_rows": 15,
+    "clusters_total": 15,
+    "exact_source_rows": 0,
+    "official_title_matches_including_q_and_a": 1,
+    "resolved_public_events": 1,
+    "event_id": "8332a15e48d1fb172b80e29eb6d9193eb5a9c1dfd50adc25980f692a66832d01",
+    "revision": "31ea7455f01c5a78b5a86bf295afbe8ea40b723825cefa76294c79b36dc3cff7",
+    "source": "ECB",
+    "title": "Christine Lagarde, Boris Vujčić: Monetary policy statement (with Q&A)",
+    "published": "2026-12-17T14:00:00+00:00",
+    "url": "https://www.ecb.europa.eu//press/press_conference/monetary-policy-statement/2026/html/ecb.is261217~6ec8abb070.en.html",
+    "article_count": 1,
+    "excerpt_status": "official_public_excerpt",
+    "excerpt_characters": 1600,
+    "receipt_hash": "3de7fda6e329bdb061386d5b552600a3e5bca5e27ededeae68fd76c724411317"
+  }
+}

@@ -194,6 +194,8 @@ def _measure(meta, body):
     reason = body.get("done_reason")
     meta.update(
         prompt_tokens=number("prompt_eval_count"), generated_tokens=count,
+        response_model=str(body.get("model", ""))[:100] or None,
+        thinking_chars=len(body.get("message",{}).get("thinking") or "") if isinstance(body.get("message",{}).get("thinking"),str) else None,
         prompt_ms=round(prompt_ns / 1e6, 1) if prompt_ns is not None else None,
         tokens_per_second=round(count * 1e9 / duration, 2) if count and duration else None,
         stop=reason if reason in ("stop", "length", "load", "unload") else "unknown",
@@ -208,7 +210,7 @@ async def local_completion(model, prompt, payload, schema):
     loop = asyncio.get_running_loop()
     lock = _model_locks.setdefault(loop, asyncio.Lock())
     deadline = loop.time() + seconds
-    base = dict(profile=profile, num_ctx=8192, thinking=think, attempt=1, status="error")
+    base = dict(profile=profile, requested_model=model, num_ctx=8192, thinking=think, attempt=1, status="error")
     meta = dict(base)
     started = time.monotonic()
     acquired_at=None
@@ -296,10 +298,12 @@ async def local_completion(model, prompt, payload, schema):
         meta["status"] = "cancelled"
         raise
     except IntegrationUnavailable as exc:
+        meta["failure_stage"]="provider_or_context"
         record("Ollama", str(exc))
         raise
     except (TimeoutError, httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError) as exc:
         reason = type(exc).__name__
+        meta["failure_stage"]=reason
         if isinstance(exc, httpx.HTTPStatusError):
             reason += f" HTTP {exc.response.status_code}"
         record("Ollama", reason)

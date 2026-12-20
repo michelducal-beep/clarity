@@ -157,3 +157,15 @@ RAG V6 holdout @3=88.89%, @5=90.74% versus required 95%; no independent precisio
 Follow-up WP09/WP10: existing minimum/maximum weight, maximum net turnover and optional transaction cost now wired into Simulator, P05/P95 displayed from the same paired Future Lab paths, legacy quantiles preserved. Controlled browser and Python regression; rubric remains 70% → 70% for these two modules due missing full constraints, empirical data and R. No gate inflation.
 
 RAG follow-up: delivered expected domain 96/108 positive holdout, external pre-registered review harness added; no change to rank/held-out labels or percentage. Latest local full Python 682/682, no independent model score.
+
+## 2026-12-20 — V7 critical intelligence repair (current)
+Same K/T/I/U/R five-part rubric, controlled tests not real-model certification. Historical rows above retained for audit.
+
+| Moduł / scope | P | K/T/I/U/R | Techniczne pokrycie | Ograniczenie |
+|---|---|---|---:|---|
+| Clarity AI: general economics, asset and event intent | P0 | 1/1/1/1/0 | 80% | Actual 0/100 Qwen; independent quality blocked |
+| Asset valuation and public evidence | P0 | ½/1/1/1/0 | 70% | SEC annual and conditional EPS ratio; TTM, peers, forward and live authorized market acceptance open |
+| News relevance, dedup and event detail | P0 | 1/1/1/1/½ | 90% | Actual ECB public source + exact excerpt; independent ranking, general dedup .9333, actual semantic model open |
+| News images | P1 | ½/1/½/1/0 | 60% | Local placeholder and approved URL gate; broader authorized imagery/content-type evidence open |
+
+**NOT_RELEASE_READY**. These percentages measure technical criteria only. V7 scoped reports and actual evidence: V7_CRITICAL_REPAIR_REPORT.md, V7_ACTUAL_AI_BENCHMARK.json, V7_NEWS_ACCEPTANCE.json, V7_UNRESOLVED_DEFECTS.md. No historical gate denominators increased or retroactive certification.

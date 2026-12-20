@@ -71,6 +71,7 @@ class BrowserRiskValidation(BrowserPositions):
 
 
 class BrowserNews(BrowserPositions):
+    demo: StrictBool = False
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
 
 
@@ -95,6 +96,7 @@ class BrowserSimulation(BrowserPositions):
 
 
 class AnalyticalQuestion(portfolio_chat.Question):
+    event_revision: str | None = Field(default=None,min_length=1,max_length=120)
     visible_positions: VisiblePositions = Field(default_factory=dict)
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
     simulation: Candidate | None = None
@@ -905,17 +907,23 @@ async def browser_news(req: BrowserNews):
     # automatic news-provider requests. Quote retrieval uses the normal cache.
     available, valuation = await browser_snapshot(req.visible_positions)
     weights = valuation["weights"]
+    positions = req.visible_positions
+    if req.demo:
+        if positions:
+            raise HTTPException(422, "Demo must not include private positions")
+        weights = {"NVDA":.4,"AAPL":.35,"BTC":.25}
+        positions = weights
     # Prefer the exact held listing over duplicate registry aliases for
     # matching headlines. Preserve unrelated listings for graph traversal.
-    registry = market_scope_registry(available, req.visible_positions)
+    registry = market_scope_registry(available, positions)
     if req.event_id:
         result = await live_context.explain(req.event_id, weights, registry, "context")
         result["context"]["portfolio_snapshot_id"] = valuation["snapshot_id"]
         result["context"]["valuation_missing"] = valuation["missing"]
         return result
-    items = await asyncio.to_thread(live_context.recent_items, weights, registry)
-    return dict(items=items, basis="browser_weights", source="archive", snapshot_id=valuation["snapshot_id"],
-                status="success" if weights else "insufficient_evidence", coverage=live_context.newsroom.coverage())
+    items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions)
+    return dict(items=items, basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
+                status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=live_context.newsroom.coverage())
 
 
 def market_scope_registry(available, positions):
@@ -958,12 +966,23 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     facts = {} if visible else await asyncio.to_thread(portfolio_chat.context, p, items)
     if not visible:
         facts["portfel"]["snapshot_id"] = p["revision"]
-    from chat_router import resolve_assets
+    from chat_router import resolve_assets, route, user_question
 
+    req = req.model_copy(update={"question":user_question(req.question)})
     requested = resolve_assets(req.question, req.previous, list(available))
+    preplan = route(req.question,req.previous,list(available),facts,event_id=req.event_id)
+    personal = bool(req.simulation or req.holding or preplan.get("mode") in ("PORTFOLIO_ANALYSIS","INVESTMENT_SIMULATION"))
+    if req.event_id and preplan.get("mode")=="ASSET_INVESTMENT_ANALYSIS" and not personal:
+        req=req.model_copy(update={"event_id":None,"event_revision":None})
+    # Public requests neither fetch private positions' quotes nor expose holdings
+    # to the synthesis. An explicit simulation retains its original scope.
+    if not personal:
+        facts={}
+        items=[]
+
     # Preserve the 50-position valuation even when asking about another instrument.
     simulation_ids = [req.simulation.asset_id] if req.simulation else []
-    ids = list(dict.fromkeys(x for x in [*req.visible_positions, *simulation_ids, *requested[:5]] if x in available))
+    ids = list(dict.fromkeys(x for x in [* (req.visible_positions if personal else {}), *simulation_ids, *requested[:5]] if x in available))
     quotes = {}
     if ids:
         rows = {}
@@ -976,7 +995,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             quotes[key] = raw
         facts["notowania"] = {k: {f: row.get(f) for f in ("price_usd", "source", "observed_at", "status")} for k, row in quotes.items()}
         targets = [x for x in requested if x in quotes]
-        if not req.simulation and len(targets) == 1 and re.search(r"ile.*koszt|cen[ayę]|kurs|price|quote", req.question.lower()) and not re.search(r"potencjał|ryzyk|prognoz|dlaczego|histori|analiz|porówn|portfel|fundament|makro|wiadomo|wpływ|wycen|wyjaśnij|forecast|risk|portfolio|compar", req.question.lower()):
+        if not req.simulation and not req.event_id and len(targets)==1 and preplan["calls"]==[{"tool":"quotes","assets":targets}]:
             ticker = targets[0]
             row = quotes[ticker]
             price = row.get("price_usd")
@@ -986,15 +1005,17 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                 label = "Ostatnie dostępne notowanie" if row.get("status") != "success" else "Cena rynkowa"
                 answer = f"{label} {ticker}: ${price:,.2f} USD.\nŹródło: {row.get('source') or 'nieznane'}.\nCzas notowania: {row.get('observed_at') or 'nieznany'}."
             return dict(answer=answer, sources={"notowania": {ticker: facts["notowania"][ticker]}}, status="missing" if price is None else "verified_data" if row.get("status") == "success" else "stale", tools={})
-    if visible:
+    if visible and personal:
         facts["portfel_interfejsu"] = visible_valuation(req.visible_positions, quotes)
         weights = facts["portfel_interfejsu"]["weights"]
         if not weights:
             facts["portfolio_quality"] = "insufficient_evidence" if req.visible_positions else "empty"
         else:
-            items = await asyncio.to_thread(live_context.recent_items, weights, market_scope_registry(available, req.visible_positions))
+            items = await asyncio.to_thread(live_context.personalized_items, weights, market_scope_registry(available, req.visible_positions),req.visible_positions)
 
     def analysis_weights():
+        if not personal:
+            return {}
         if visible:
             return facts["portfel_interfejsu"]["weights"]
         return p["weights"] if p["status"] == "success" else {}
@@ -1025,12 +1046,15 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         facts["pozycja"] = dict(asset=req.holding, weight=analysis_weights()[req.holding])
     if req.event_id:
         detail = await live_context.explain(
-            req.event_id, analysis_weights(), market_scope_registry(available, req.visible_positions) if visible else registry, "context"
+            req.event_id, analysis_weights(), market_scope_registry(available, req.visible_positions if personal else requested) if visible else registry, "context"
         )
         ctx = detail["context"]
         event = ctx["event"]
+        if req.event_revision and req.event_revision != event.get("revision"):
+            raise HTTPException(409,"Event revision changed; reopen article")
+        event=await live_context.news_events.official_event_excerpt(event)
         facts["zdarzenie"] = {
-            k: event.get(k) for k in ("title", "source", "published", "exposure", "scenarios", "analysis_status", "lookthrough_exposure", "impact_v2")
+            k: event.get(k) for k in ("id","revision","title", "source", "published","article_evidence","content_status", "excerpt","official_excerpt_receipt", "scenarios", "analysis_status") + (("exposure","lookthrough_exposure","impact_v2") if personal else ())
         }
         if event.get("semantic"):
             facts["hipotezy_zdarzenia"] = dict(status="unverified_semantics", claims=event["semantic"]["claims"][:3],
@@ -1081,14 +1105,17 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return shared_panel
     async def dispatch_tool(name, assets):
         chosen = list(assets)
+        if not personal and name in portfolio_chat.chat_router._BOOK | {"investment_simulation"}:
+            return {"status":"invalid","reason":"portfolio_not_requested"}
         if name == "quotes" and chosen:
-            return await dashboard_quotes(",".join(chosen))
+            return {"quotes":{k:quotes[k] for k in chosen if k in quotes}} if all(k in quotes for k in chosen) else await dashboard_quotes(",".join(chosen))
         if name == "history" and chosen:
             return dict(await asyncio.gather(*(collect_history(k) for k in chosen)))
         if name == "fundamentals" and chosen:
             rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
             return {k: {**{field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing","method","asset_id")},
-                        "annual_comparison": portfolio_chat.chat_evidence.fundamental_trends(row)} for k,row in zip(chosen,rows)}
+                        "annual_comparison": portfolio_chat.chat_evidence.fundamental_trends(row),
+                        "annual_valuation_context":live_profiles.price_to_reported_earnings(row,quotes.get(k,{}))} for k,row in zip(chosen,rows)}
         if name == "portfolio_risk":
             weights = analysis_weights()
             if not weights or len(weights)>50 or not set(weights)<=set(available):
@@ -1138,8 +1165,11 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             results = []
             for row in selected:
                 try:
-                    ctx = await asyncio.to_thread(live_context._context, row.get("uid") or row.get("id"), weights, market_scope_registry(available, req.visible_positions) if visible else registry)
-                    results.append({k: ctx.get(k) for k in ("event", "historical_data", "observed_reactions", "findings", "scenario_context", "limitations")})
+                    ctx = await asyncio.to_thread(live_context._context, row.get("uid") or row.get("id"), weights, market_scope_registry(available, req.visible_positions if personal else requested) if visible else registry)
+                    result={k: ctx.get(k) for k in ("event", "historical_data", "observed_reactions", "findings", "scenario_context", "limitations")}
+                    if not personal:
+                        result["event"]={k:row.get(k) for k in ("id","revision","title","source","published","excerpt","article_evidence","official_excerpt_receipt")}
+                    results.append(result)
                 except (HTTPException, ValueError, KeyError, TypeError):
                     continue
             return results or {"status": "insufficient_evidence"}
@@ -1189,13 +1219,34 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return {k: await historical_stress(k) for k in chosen if k in registry}
         if name == "news":
             weights = analysis_weights()
+            if not personal:
+                public_registry=market_scope_registry(available,requested)
+                items[:] = await asyncio.to_thread(live_context.public_event_items, public_registry,
+                                                   assets=requested, question=req.question)
+                # Only existing authorized adapters. Refresh missing public evidence,
+                # never send a query or the private portfolio to an external news model.
+                if not items:
+                    try:
+                        async with asyncio.timeout(12):
+                            if preplan.get("mode")=="EVENT_ANALYSIS" and re.search(r"ecb|ebc|lagarde|monetary policy statement",req.question,re.I):
+                                rows=await live_context.providers.ecb()
+                                await asyncio.to_thread(live_context.archive_articles,rows,True,"ecb")
+                            else:
+                                await live_context.headlines({},public_registry)
+                        items[:] = await asyncio.to_thread(live_context.public_event_items,public_registry,assets=requested,question=req.question)
+                    except (TimeoutError,HTTPException,ValueError,KeyError,live_features.providers.IntegrationUnavailable):
+                        pass
+                if preplan.get("mode")=="EVENT_ANALYSIS" and len(items)==1:
+                    items[0]=await live_context.news_events.official_event_excerpt(items[0])
+                    facts["zdarzenie"]={k:items[0].get(k) for k in ("id","revision","title","source","published","excerpt","content_status")}
+                return [{k: row.get(k) for k in ("title","source","published","id","revision","excerpt","article_evidence","symbols","content_status","official_excerpt_receipt")} for row in items] or {"status":"insufficient_evidence","reason":"no_matching_public_news"}
             if not weights:
                 return {"status": "insufficient_evidence", "reason": "no_portfolio_weights"}
             try:
                 async with asyncio.timeout(18):
                     fresh = await live_context.headlines(weights, market_scope_registry(available, req.visible_positions) if visible else available)
                 if fresh.get("items"):
-                    items[:] = fresh["items"]
+                    items[:] = await asyncio.to_thread(live_context.personalized_items,weights,market_scope_registry(available,req.visible_positions) if visible else available,req.visible_positions if visible else weights)
             except (TimeoutError, HTTPException, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
                 pass
             return [{k: row.get(k) for k in ("title", "source", "published", "symbols", "url", "uid", "id")} for row in items[:8]] or {"status": "insufficient_evidence", "reason": "no_headlines"}

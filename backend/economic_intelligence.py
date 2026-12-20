@@ -93,12 +93,13 @@ def assessment(event):
                 direction="unknown",urgency="review" if level>=3 else "unknown",
                 horizon="unknown",limitations=["Type-based severity, not measured economic loss or price change"])
 
-def enrich(event,weights,registry):
+def enrich(event,weights,registry,held=None):
     a=assessment(event)
     candidates=[]
+    held=set(weights) if held is None else set(held)
     claims=(event.get("semantic") or {}).get("claims",[])
     for key,link in event.get("evidence",{}).items():
-        if key not in weights or weights[key]<=0 or key not in registry:
+        if key not in held or key not in registry or (key in weights and weights[key]<=0):
             continue
         r=registry[key]
         matching=[c for c in claims if c.get("kind")=="hypothesis" and c.get("subject") and str(c["subject"]).casefold() in {key.casefold(),str(r.get("ticker","")).casefold(),str(r.get("name","")).casefold()}]
@@ -106,7 +107,7 @@ def enrich(event,weights,registry):
         direction=next(iter(directions)) if len(directions)==1 else "mixed" if directions else "unknown"
         grade=a["event_grade"] if link["kind"]=="direct" else min(a["event_grade"],2)
         candidates.append(dict(asset_id=key,ticker=r.get("ticker",key),name=r.get("name",key),sector=r.get("sector"),
-            weight=weights[key],level=LEVELS[grade],grade=grade,direction=direction,
+            weight=weights.get(key),level=LEVELS[grade],grade=grade,direction=direction,
             direction_status="unverified_hypothesis" if matching else "unknown",
             relationship=link["kind"],evidence=link.get("evidence"),path=link.get("path"),
             link_fraction=link.get("fraction"),confidence_status="documented_link_not_event_effect",
@@ -114,7 +115,7 @@ def enrich(event,weights,registry):
             reason=matching[0]["statement"] if matching else
             ("Źródło wymienia instrument." if link["kind"]=="direct" else "Istnieje udokumentowane powiązanie pośrednie. Skala zmiany ceny nie jest znana."),
             evidence_ids=sorted({c["article_id"] for c in matching}),))
-    candidates.sort(key=lambda r:(-r["grade"],-r["weight"],r["asset_id"]))
+    candidates.sort(key=lambda r:(-r["grade"],-(r["weight"] or 0),r["asset_id"]))
     # Severity and verified relevance are primary; weights only break ties.
     # No undocumented position is inserted in the asset map.
     a.update(portfolio_level=LEVELS[max((r["grade"] for r in candidates),default=0)],

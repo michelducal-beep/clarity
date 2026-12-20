@@ -268,6 +268,66 @@ def recent_items(weights, registry, rows=None):
     return sorted(attach_impact(items, weights, registry),key=econ.ranking,reverse=True)
 
 
+def public_event_items(registry, *, assets=(), question="", limit=8):
+    """Public archive, never portfolio-weighted. Resolve exact title or official policy event;
+    do not substitute unrelated headlines when the requested event is missing."""
+    rows = recent_items({}, registry)
+    import chat_router
+    query = chat_router._norm(chat_router.user_question(question))
+    if "omow wiadomosc:" in query:
+        title = query.split("omow wiadomosc:",1)[1].strip()
+        rows = [r for r in rows if chat_router._norm(r["title"]) == title or (
+            r.get("source","").casefold()=="ecb" and "monetary policy statement" in title
+            and chat_router._norm(news_events.statement_title(r["title"]))==title)]
+        # Distinct dates/revisions with the same title need exact identity.
+        if len(rows)>1 and all(news_events.same_publication(rows[0],r) for r in rows[1:]):
+            # Existing archival duplicates remain immutable; preserve all source
+            # IDs in the one public read projection.
+            first=dict(rows[0])
+            first["related_duplicate_ids"]=[r["id"] for r in rows[1:]]
+            first["article_evidence"]=list({a["article_id"]:a for r in rows for a in r.get("article_evidence",[])}.values())
+            rows=[first]
+        if len(rows) != 1:
+            return []
+    elif re.search(r"\b(ecb|ebc|lagarde)\b", query) and "decyzj" in query:
+        rows = [r for r in rows if r.get("source","").casefold()=="ecb" and
+                re.search(r"monetary policy (?:decision|statement)|interest rate decision",r["title"],re.I)]
+        rows = sorted(rows,key=lambda r:r["published"],reverse=True)[:1]
+    elif assets:
+        rows = [r for r in rows if set(assets).intersection(r.get("symbols",[]))]
+    return rows[:limit]
+
+
+def personalized_items(weights, registry, positions):
+    """No unrelated fallback, even when the quote provider is down."""
+    held = set(positions) & set(registry)
+    if not held:
+        return []
+    rows = recent_items(weights, registry)
+    qualified = []
+    for row in rows:
+        relevant = held.intersection(row.get("evidence", {}))
+        if not relevant:
+            continue
+        row["held_symbols"] = sorted(relevant)
+        if not weights:
+            row["relevance_status"] = "documented_link_unvalued"
+            row["impact_v2"]=econ.enrich(row,{},registry,held=held)
+        qualified.append(row)
+    # Strict exact-publication suppression for legacy archive duplicates.
+    # Preserve the underlying immutable IDs and sources; never coalesce events
+    # merely because they share a publisher or topic.
+    out = []
+    for row in sorted(qualified,key=econ.ranking,reverse=True):
+        prior=next((r for r in out if news_events.same_publication(r,row)),None)
+        if prior:
+            prior.setdefault("related_duplicate_ids",[]).append(row["id"])
+            prior["article_evidence"]=list({a["article_id"]:a for r in (prior,row) for a in r.get("article_evidence",[])}.values())
+            continue
+        out.append(row)
+    return out
+
+
 def feed_result(items, available):
     if not available:
         status = (
