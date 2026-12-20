@@ -77,6 +77,24 @@ try:
                 assert result["diagnostics"]["intents"] and result["answer"]
                 page.locator(".clarityAnswerText").last.wait_for()
                 assert not errors, errors
+                if width==390:
+                    questions=["Omów wiadomość: Christine Lagarde, Boris Vujčić: Monetary policy statement",
+                               "czy warto kupic aktualnie nvidie",
+                               "ale ogolnie czy teraz jest dobra okazja do zakupu nvidia bo jest tanio"]
+                    for q,mode in zip(questions,["EVENT_ANALYSIS","ASSET_INVESTMENT_ANALYSIS","ASSET_INVESTMENT_ANALYSIS"]):
+                        with page.expect_response(lambda r:r.url.endswith("/live/chat"),timeout=40000) as response:
+                            page.fill("#prompt",q)
+                            page.press("#prompt","Enter")
+                        r=response.value
+                        assert r.ok,(r.status,r.text()[:120])
+                        assert r.request.post_data_json["question"]==q
+                        assert r.request.post_data_json["visible_positions"]=={}
+                        result=r.json()
+                        assert result["diagnostics"]["mode"]==mode
+                        assert not {t["tool"] for t in result["diagnostics"]["tools"]}&{"investment_simulation","portfolio_risk","benchmark"}
+                        page.locator(".clarityAnswerText").last.wait_for()
+                        page.get_by_text("Clarity AI analizuje pytanie…",exact=True).wait_for(state="hidden")
+                    print(name,width,"V7 three-question UI route PASS",flush=True)
                 print(name, width, result["status"], flush=True)
                 page.close()
             browser.close()

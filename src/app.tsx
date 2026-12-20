@@ -163,9 +163,10 @@ let pendingQuestion = "";
 let pendingEventId = "";
 let pendingEventRevision = "";
 window.addEventListener("clarity-analyze-asset", (e) => { pendingQuestion = String((e as CustomEvent<string>).detail); location.hash = "ai"; });
-type TurnView = { question: string; body: ReactNode; recall?: string; pending?: boolean };
+type EventReceipt = {id:string;revision?:string};
+type TurnView = { question: string; body: ReactNode; recall?: string; pending?: boolean; eventReceipt?:EventReceipt };
 type Threads = { active: TurnView[]; past: TurnView[][] };
-function ChatAnswer({result}: {result: {answer?: string; status?: string; sources?: Record<string, unknown>}}) {
+function ChatAnswer({result}: {result: {answer?: string; status?: string; sources?: Record<string, unknown>;diagnostics?:{outcome?:string}}}) {
   const quotes = result.sources?.notowania as Record<string,{price_usd?:number;source?:string;observed_at?:string;status?:string}> | undefined;
   const quote = result.status === "verified_data" && quotes ? Object.entries(quotes)[0] : undefined;
   if (quote && typeof quote[1].price_usd === "number") {
@@ -173,8 +174,10 @@ function ChatAnswer({result}: {result: {answer?: string; status?: string; source
     const at = data.observed_at ? new Date(data.observed_at) : null;
     return <section className="clarityQuoteReply"><div className="clarityQuoteTop"><span>{ticker} · USD</span><span className="clarityQuoteState">{data.status==="success"?"Notowanie rynkowe":"Ostatnie notowanie"}</span></div><strong>{new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(data.price_usd!)}</strong><div className="clarityQuoteMeta"><span>{data.source??"Źródło nieznane"}</span><span>{at&&!isNaN(at.getTime())?at.toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Czas niedostępny"}</span></div></section>;
   }
+  const outcome=result.diagnostics?.outcome;
+  const caption=outcome==="fallback"?"Dane i reguły Clarity · bez interpretacji modelu":outcome==="safety_abstention"?"Interpretacja wstrzymana":outcome==="partial_synthesis"?"Niepełna odpowiedź AI · wymaga weryfikacji":result.status==="missing"||result.status==="provider_unavailable"?"Brak danych lub połączenia z modelem":"Interpretacja AI · wymaga weryfikacji";
   const inline = (line:string) => line.split(/(\*\*[^*]+\*\*)/g).map((part,i)=>part.startsWith("**")&&part.endsWith("**")?<strong key={i}>{part.slice(2,-2)}</strong>:part);
-  return <div className="clarityAnswerText">{(result.answer||"Model nie zwrócił poprawnej odpowiedzi.").split(/\n+/).filter(line=>line.trim()).map((line,i)=>{const heading=line.match(/^#{1,4}\s+(.+)$/);const bullet=line.match(/^\s*[-*•]\s+(.+)$/);return heading?<h3 key={i}>{inline(heading[1])}</h3>:bullet?<div className="clarityAnswerBullet" key={i}><span aria-hidden="true">•</span><span>{inline(bullet[1])}</span></div>:<p key={i}>{inline(line)}</p>})}<small>{result.status==="missing"?"Brak danych rynkowych":"Interpretacja AI · wymaga weryfikacji"}</small></div>;
+  return <div className="clarityAnswerText">{(result.answer||"Model nie zwrócił poprawnej odpowiedzi.").split(/\n+/).filter(line=>line.trim()).map((line,i)=>{const heading=line.match(/^#{1,4}\s+(.+)$/);const bullet=line.match(/^\s*[-*•]\s+(.+)$/);return heading?<h3 key={i}>{inline(heading[1])}</h3>:bullet?<div className="clarityAnswerBullet" key={i}><span aria-hidden="true">•</span><span>{inline(bullet[1])}</span></div>:<p key={i}>{inline(line)}</p>})}<small>{caption}</small></div>;
 }
 function Conversation({
   p,
@@ -187,8 +190,8 @@ function Conversation({
   update: React.Dispatch<React.SetStateAction<Threads>>;
   trial?: Trial;
 }) {
-  const [eventContext,setEventContext] = useState(pendingEventId);
-  const [eventRevision] = useState(pendingEventRevision);
+  const [eventContext,setEventContext] = useState(pendingEventId||threads.active.at(-1)?.eventReceipt?.id||"");
+  const [eventRevision,setEventRevision] = useState(pendingEventRevision||threads.active.at(-1)?.eventReceipt?.revision||"");
   const [draft, setDraft] = useState(pendingQuestion),
     [context, setContext] = useState(
       pendingQuestion && trial && pendingQuestion.includes("symulację")
@@ -229,7 +232,8 @@ function Conversation({
     });
     setDraft("");
     setContext("");
-    setEventContext("");
+    setEventContext(past[i]?.at(-1)?.eventReceipt?.id??"");
+    setEventRevision(past[i]?.at(-1)?.eventReceipt?.revision??"");
     history.current?.close();
   }
   const busy = turns.some(t => t.pending);
@@ -242,6 +246,7 @@ function Conversation({
     update(current => ({...current,active:[...current.active,pending].slice(-50)}));
     let body: ReactNode;
     let recall: string | undefined;
+    let eventReceipt:EventReceipt|undefined;
     try {
       const selectedTrial = context==="trial" ? trial : undefined;
       const scope = selectedTrial
@@ -254,6 +259,16 @@ function Conversation({
         previous:turns.slice(-4).map(t=>t.question.slice(0,600)),
         prior_thesis:turns.at(-1)?.recall,
       });
+      const event=result.sources?.zdarzenie;
+      if(event&&typeof event.id==="string"){
+        eventReceipt={id:event.id,revision:typeof event.revision==="string"?event.revision:undefined};
+        setEventContext(eventReceipt.id);
+        setEventRevision(eventReceipt.revision??"");
+      }else if(eventContext && !context && (/^omów wiadomość:/i.test(q)||/^(dlaczego|rozwiń|co to|jakie skutki|jak wpłynie to)/i.test(q)) && result.diagnostics?.mode==="EVENT_ANALYSIS"){
+        eventReceipt={id:eventContext,revision:eventRevision||undefined};
+      }else{
+        setEventContext("");setEventRevision("");
+      }
       if (result.status==="unverified_interpretation" && result.answer) {
         recall=JSON.stringify({thesis:result.answer.slice(0,450),sources:Object.keys(result.sources??{}).slice(0,6)}).slice(0,850);
       }
@@ -264,7 +279,7 @@ function Conversation({
     // A reply may finish after navigation or a switch to another portfolio.
     // Replace only the original pending turn, never another book's conversation.
     update(current => current.active.includes(pending)
-      ? {...current,active:current.active.map(t => t === pending ? {question:q,body,recall} : t)}
+      ? {...current,active:current.active.map(t => t === pending ? {question:q,body,recall,eventReceipt} : t)}
       : current);
   }
   return (
