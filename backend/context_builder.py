@@ -113,8 +113,12 @@ def compile_context(prompt, payload, *, context=None, min_answer=768, reasoning_
     if context not in {4096, 8192, 12288}:
         raise IntegrationUnavailable("Ollama: unsupported configured context")
     if isinstance(payload, Packet):
-        if payload.context != context or payload.prompt_hash != hashlib.sha256(prompt.encode()).hexdigest() or payload.estimate > context-min_answer-reasoning_reserve-SAFETY:
+        # A previous stage or queued request may have raised the calibration
+        # since this packet was compiled. Never reuse a stale lower estimate.
+        updated=max(payload.estimate,estimate(prompt,payload.text))
+        if payload.context != context or payload.prompt_hash != hashlib.sha256(prompt.encode()).hexdigest() or updated > context-min_answer-reasoning_reserve-SAFETY:
             raise IntegrationUnavailable("Ollama: compiled context mismatch")
+        payload.estimate=updated
         return payload
     data = deepcopy(payload)
     original_ids = evidence_ids(data.get("facts"))

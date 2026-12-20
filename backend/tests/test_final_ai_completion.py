@@ -118,6 +118,17 @@ def test_calibration_only_increases(monkeypatch):
     finally:context_builder._CALIBRATION.pop("calibration-test",None)
 
 
+def test_compiled_packet_cannot_reuse_stale_low_estimate(monkeypatch):
+    monkeypatch.setenv("CLARITY_AI_CONTEXT","4096")
+    monkeypatch.setenv("OLLAMA_MODEL","stale-packet")
+    try:
+        packet=context_builder.compile_context("system",{"facts":{"long_text":"x"*5000}})
+        context_builder.observe_tokens("stale-packet","system",packet.text,5000)
+        with pytest.raises(providers.IntegrationUnavailable):
+            context_builder.compile_context("system",packet)
+    finally:context_builder._CALIBRATION.pop("stale-packet",None)
+
+
 def periods():
     def m(v):return dict(value=v,unit="USD",quality="reported")
     return {"tool_fundamentals_0":{"NVDA":{"status":"partial","source":"SEC","method":"us_gaap_annual_usd_v2",

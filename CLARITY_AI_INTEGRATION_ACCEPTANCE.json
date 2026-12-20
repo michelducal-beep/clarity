@@ -1,7 +1,7 @@
 {
   "scope": "Controlled local integration and actual accessible public-source replay; not model or production acceptance",
   "python": {
-    "passed": 749,
+    "passed": 751,
     "warnings": 3
   },
   "controlled_replay": {
@@ -62,5 +62,17 @@
     "date serialization"
   ],
   "remote_ci": "pending_observation",
-  "release_ready": false
+  "release_ready": false,
+  "followup": {
+    "baseline_commit": "63e7a40b9f4a1210abcf35aad65c1e6a5bbeccf4",
+    "focused_context_ollama_tests": 50,
+    "full_suite": 751,
+    "critical_lint": "PASS",
+    "browser_results": "preceding code checkpoint; unchanged frontend; browser fake transport does not exercise production retry budget",
+    "defects_repaired": [
+      "compiled packet stale estimate after another inference recalibrates",
+      "queued or retry request reuses stale budget",
+      "reported prompt token floor and retry instruction not included in retry budget"
+    ]
+  }
 }

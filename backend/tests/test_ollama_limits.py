@@ -102,3 +102,15 @@ def test_actual_token_overrun_is_not_complete(run):
     result=run([bad, bad])
     assert "częściowa" in result and run.trace[-1]["stop"]=="context_overrun"
     assert run.trace[-1]["status"]=="partial"
+    assert len(run.calls)==1
+    assert run.trace[-1]["request_started"] is False
+
+
+def test_retry_recalculates_observed_prompt_budget(run):
+    first=dict(row("Wstęp.","length"),prompt_eval_count=6500)
+    assert run([first,row("Zakończona analiza.")])=="Zakończona analiza."
+    assert len(run.calls)==2
+    second=run.calls[1]["options"]
+    assert second["num_predict"]<run.calls[0]["options"]["num_predict"]
+    assert run.trace[-1]["prompt_estimate"]+second["num_predict"]+p.context_builder.SAFETY<=second["num_ctx"]
+

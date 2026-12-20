@@ -224,19 +224,34 @@ async def local_completion(model, prompt, payload, schema):
             base["queue_wait_ms"]=round((time.monotonic()-started)*1000)
             meta.update(base)
             deadline=loop.time()+seconds
+            observed_prompt_floor=0
             for attempt in (1,2):
                 retry=attempt==2
-                reasoning=think and not retry
-                # Total output capacity includes hidden reasoning, never subtract
-                # it twice. Retry uses bounded extra capacity where available.
-                budget=min(available,cap+(768 if reasoning or retry else 0))
-                meta.update(attempt=attempt,thinking=reasoning,num_predict=budget,
-                            reserved_reasoning_tokens=768 if reasoning else 0,failure_stage="inference")
                 instruction=prompt
                 if retry:
                     instruction += ("\nPopraw format: zwróć kompletny JSON zgodny ze schematem, bez zmiany faktów."
                                     if schema is not None else
                                     "\nUkończ wszystkie istotne elementy analizy. Zacznij od wniosku, ogranicz powtórzenia, zachowaj dowody i zakończ pełnym zdaniem.")
+                # Recalculate inside the scheduler: another generation may have
+                # calibrated the model while this request was waiting. On retry
+                # the observed input count is a floor even for a short prompt,
+                # and the added instruction consumes additional context.
+                estimate=max(packet.estimate,context_builder.estimate(instruction,text))
+                if retry and observed_prompt_floor:
+                    estimate=max(estimate,observed_prompt_floor+len(instruction[len(prompt):].encode()))
+                available=packet.context-estimate-context_builder.SAFETY
+                reasoning=think and not retry and available>=_minimum(profile)+768
+                budget=min(available,cap+(768 if reasoning or retry else 0))
+                meta.update(attempt=attempt,thinking=reasoning,num_predict=max(0,budget),
+                            prompt_estimate=estimate,available_generation_tokens=available,
+                            reserved_reasoning_tokens=768 if reasoning else 0,failure_stage="inference")
+                if budget<_minimum(profile):
+                    meta.update(stop="context_overrun",failure_stage="context",request_started=False)
+                    if partial_content:
+                        meta["status"]="partial"
+                        record("Ollama","Analiza częściowa")
+                        return partial_content+"\n\n[Analiza częściowa: brak zakończenia.]"
+                    raise IntegrationUnavailable("Ollama: mandatory context exceeds calibrated capacity")
                 inference_start=time.monotonic()
                 meta["request_started"]=True
                 response=await client.post(model_url()+"/api/chat",json={
@@ -258,6 +273,7 @@ async def local_completion(model, prompt, payload, schema):
                 _measure(meta,body)
                 if meta["prompt_tokens"] is not None:
                     meta["estimation_error_tokens"]=meta["prompt_tokens"]-estimate
+                    observed_prompt_floor=max(observed_prompt_floor,meta["prompt_tokens"])
                     context_builder.observe_tokens(model,instruction,text,meta["prompt_tokens"])
                 content=body.get("message",{}).get("content","")
                 if not isinstance(content,str): raise ValueError()

@@ -192,7 +192,7 @@ Baseline V8.1 fd801191 CI 50579594207 SUCCESS, main unchanged. Scope AI only. Pr
 | Fine-grained RAG | 44 authored development cases, @3 95.24%, @5 100%, compiled delivery 95.24%; broad label precision@5 35%, source precision unknown | Incomplete |
 | Context & runtime | bounded stages plus deterministic portfolio results, adaptive actual-count calibration, four-arm comparison/review workflow | Staged full synthesis and target token calibration incomplete |
 | Financial evidence | discrete quarters, period guard, matched peer ratios, optional cost-budgeted vendor market cap, reverse DCF, issuer-unconfirmed earnings dates | Partial |
-| Application | controlled 749 Python, 150 replay, 28 Node, TS/build, 16 PWA+8 chat cases including exact conversation (final CI separate) | Engineering regression passed; independent quality pending |
+| Application | controlled 751 Python (749 at first checkpoint + 2 new regressions), 150 replay, 28 Node, TS/build, 16 PWA+8 chat cases including exact conversation (final CI separate) | Engineering regression passed; independent quality pending |
 | Actual Qwen/provider acceptance | 0/100; no model, GPU, six credential/config values absent; Fed/ECB accessible | PRODUCTION_ACCEPTANCE_PENDING |
 
 PROGRAMMING_INCOMPLETE, RELEASE_READY=NO.

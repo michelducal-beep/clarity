@@ -2,11 +2,11 @@
   "mode": "Preflight",
   "preflight": {
     "application_commit": null,
-    "application_fingerprint": "886d539e1b82de98edc316db623a0a9c503f9cc0b40436631561ad415308c2a7",
+    "application_fingerprint": "0c38894cf2fc35afa98d8ac90d27509ff8db086baead0810c306cf43bf2f55dc",
     "ram": {
       "status": "measured",
       "total_bytes": 10451402752,
-      "available_bytes": 9208279040
+      "available_bytes": 9511989248
     },
     "model_configured": false,
     "model_tag": null,
@@ -40,11 +40,11 @@
     "mode": "Full",
     "preflight": {
       "application_commit": null,
-      "application_fingerprint": "886d539e1b82de98edc316db623a0a9c503f9cc0b40436631561ad415308c2a7",
+      "application_fingerprint": "0c38894cf2fc35afa98d8ac90d27509ff8db086baead0810c306cf43bf2f55dc",
       "ram": {
         "status": "measured",
         "total_bytes": 10451402752,
-        "available_bytes": 9135861760
+        "available_bytes": 9468747776
       },
       "model_configured": false,
       "model_tag": null,
@@ -110,11 +110,11 @@
     "mode": "Compare",
     "preflight": {
       "application_commit": null,
-      "application_fingerprint": "886d539e1b82de98edc316db623a0a9c503f9cc0b40436631561ad415308c2a7",
+      "application_fingerprint": "0c38894cf2fc35afa98d8ac90d27509ff8db086baead0810c306cf43bf2f55dc",
       "ram": {
         "status": "measured",
         "total_bytes": 10451402752,
-        "available_bytes": 9132331008
+        "available_bytes": 9433493504
       },
       "model_configured": false,
       "model_tag": null,
