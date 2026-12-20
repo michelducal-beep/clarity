@@ -28,6 +28,7 @@ import push
 import nightly
 import factory
 import comparisons
+import financial_analysis
 import listings
 import knowledge
 import findings
@@ -972,8 +973,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     from chat_router import resolve_assets, route, user_question
 
     req = req.model_copy(update={"question":user_question(req.question)})
-    requested = resolve_assets(req.question, req.previous, list(available))
-    preplan = route(req.question,req.previous,list(available),facts,event_id=req.event_id)
+    requested = resolve_assets(req.question, req.previous, available)
+    preplan = route(req.question,req.previous,available,facts,event_id=req.event_id)
     personal = bool(req.simulation or req.holding or preplan.get("mode") in ("PORTFOLIO_ANALYSIS","INVESTMENT_SIMULATION"))
     if req.event_id and preplan.get("mode")=="ASSET_INVESTMENT_ANALYSIS" and not personal:
         req=req.model_copy(update={"event_id":None,"event_revision":None})
@@ -1111,6 +1112,8 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         if not personal and name in portfolio_chat.chat_router._BOOK | {"investment_simulation"}:
             return {"status":"invalid","reason":"portfolio_not_requested"}
         if name == "calendar":
+            if requested and re.search(r"raport|wynik|earnings",req.question,re.I):
+                return await financial_analysis.earnings_calendar({k:available[k] for k in requested[:5] if k in available})
             if re.search(r"\b(?:fed|fomc)\b",req.question,re.I):
                 value=await asyncio.to_thread(economic_calendar.fomc_upcoming)
                 if value["status"]!="success":
@@ -1137,10 +1140,19 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return dict(await asyncio.gather(*(collect_history(k) for k in chosen)))
         if name == "fundamentals" and chosen:
             rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
-            return {k: {**{field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing","method","asset_id")},
+            result={k: {**{field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing","method","asset_id")},
                         "annual_comparison": portfolio_chat.chat_evidence.fundamental_trends(row),
+                        "financial_history":(row.get("history") or [])[-2:-1],
+                        "quarterly":(row.get("quarterly") or [])[-2:],
                         "ttm":row.get("ttm"),
+                        "accounting_valuation":financial_analysis.valuation(row,quotes.get(k,{})),
                         "annual_valuation_context":live_profiles.price_to_reported_earnings(row,quotes.get(k,{}))} for k,row in zip(chosen,rows)}
+            if "valuation" in preplan.get("intents",[]):
+                caps=await asyncio.gather(*(financial_analysis.market_cap_context(available[k],row) for k,row in zip(chosen,rows)))
+                for k,cap in zip(chosen,caps):result[k]["market_cap_context"]=cap
+            if len(chosen)>1:
+                result["peer_comparison"]=financial_analysis.compare(dict(zip(chosen,rows)))
+            return result
         if name == "portfolio_risk":
             weights = analysis_weights()
             if not weights or len(weights)>50 or not set(weights)<=set(available):
@@ -1172,6 +1184,18 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return await asyncio.to_thread(factory.context, chosen, datetime.now(UTC))
         if name == "relationships" and chosen:
             return {k: await asyncio.to_thread(knowledge.dna, k) for k in chosen}
+        if name == "asset_lookthrough" and chosen:
+            public_registry=await asyncio.to_thread(knowledge.registry)
+            result={}
+            for k in chosen:
+                if public_registry.get(k,{}).get("kind")!="etf":
+                    result[k]={"status":"insufficient_evidence","reason":"verified_fund_listing_required"};continue
+                try:
+                    values=await asyncio.to_thread(knowledge.lookthrough,knowledge.Basket(weights={k:1.0}))
+                    result[k]=dict(values,status="partial" if values.get("partial") else "success",asset_id=k,source="Knowledge Center dated compositions",scope="public_fund_only")
+                except (ValueError,TypeError,KeyError,HTTPException):
+                    result[k]={"status":"insufficient_evidence","reason":"validated_composition_missing"}
+            return result
         if name in ("benchmark", "lookthrough"):
             weights = analysis_weights()
             if not weights:
@@ -1296,7 +1320,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             row.setdefault("snapshot_id",facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"])
             row.setdefault("weight_basis","invested_instruments_only")
         return row
-    reply = await portfolio_chat.answer(req, facts, run_tool, sorted(allowed & set(available)))
+    reply = await portfolio_chat.answer(req, facts, run_tool, portfolio_chat.chat_router.AssetScope({k:available[k] for k in allowed & set(available)}))
     if not visible and (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
     return dict(reply, tools=tools, snapshot_id=facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"],

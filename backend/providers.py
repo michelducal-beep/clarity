@@ -258,6 +258,7 @@ async def local_completion(model, prompt, payload, schema):
                 _measure(meta,body)
                 if meta["prompt_tokens"] is not None:
                     meta["estimation_error_tokens"]=meta["prompt_tokens"]-estimate
+                    context_builder.observe_tokens(model,instruction,text,meta["prompt_tokens"])
                 content=body.get("message",{}).get("content","")
                 if not isinstance(content,str): raise ValueError()
                 clipped=body.get("done") is False or body.get("done_reason") not in (None,"stop")

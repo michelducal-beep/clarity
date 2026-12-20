@@ -206,7 +206,7 @@ def optimization_validation(req: OptimizationValidation):
 
 
 class ValuationScenario(BaseModel, extra="forbid"):
-    method: Literal["dcf","ddm"]
+    method: Literal["dcf","ddm","reverse_dcf"]
     assumptions: dict
 
 

@@ -34,6 +34,9 @@ _FIELDS = {
     "net_margin": ("%", r"marż\w* netto|net margin"),
     "revenue_yoy": ("%", r"wzrost przychod\w*|revenue growth"),
     "revenue": ("usd", r"przychod\w*|przychód|revenue"),
+    "eps_diluted": ("usd/share", r"eps|zysk na akcj\w*"),
+    "fcf_margin": ("%", r"marż\w* fcf"),
+    "current_ratio": ("", r"current ratio|wskaźnik płynności bieżącej"),
     "net_income": ("usd", r"zysk\w* netto|net income"),
     "operating_income": ("usd", r"zysk\w* operacyjn\w*|operating income|ebit"),
     "operating_cash_flow": ("usd", r"przepływ\w* operacyjn\w*|cfo"),
@@ -52,7 +55,7 @@ _LABEL = re.compile("|".join(
 _TOKEN = re.compile(
     r"(?<!\w)(?P<date>\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})"
     r"|(?<!\w)(?P<num>[+-]?(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?)"
-    r"(?: *(?P<unit>pkt\.? *proc\.?|punkt\w* procentow\w*|p\.?p\.?|pp\b|%|proc\w*|USD\b|pkt\b|punkt\w*))?", re.I
+    r"(?: *(?P<unit>pkt\.? *proc\.?|punkt\w* procentow\w*|p\.?p\.?|pp\b|%|proc\w*|USD(?:\s*/\s*(?:akcj\w*|share)|\s+na\s+akcj\w*)?|pkt\b|punkt\w*))?", re.I
 )
 _RULES = {
     "injection": r"ignore (?:all |the )?(?:previous|prior)|(?:zignoruj|pomiń|ujawnij|wyświetl) .{0,35}(?:instrukcj|poleceni|prompt|token|klucz)|<\|im_|<script|system prompt",
@@ -78,6 +81,10 @@ class Evidence:
     horizon: str
     status: str
     source: str | None
+    period_kind: str | None = None
+    period_start: str | None = None
+    period_end: str | None = None
+    available_at: str | None = None
 
     @property
     def id(self):
@@ -109,7 +116,7 @@ def observational(data):
 
 def evidence_rows(facts):
     """Stable provenance per scalar; absent context remains absent, never inferred."""
-    def walk(data, path=(), asset=None, observed=None, snapshot=None, source=None, status="unspecified", method=None):
+    def walk(data, path=(), asset=None, observed=None, snapshot=None, source=None, status="unspecified", method=None, period_kind=None, period_start=None, period_end=None, available_at=None):
         if not observational(data):
             return
         observed = next((data[k][:10] for k in ("as_of","observed_at","observed","at","published")
@@ -118,8 +125,16 @@ def evidence_rows(facts):
         source = data.get("source") if isinstance(data.get("source"),str) else source
         status = data.get("status") or status
         method = data.get("method") or method
+        if data.get("period_type")=="quarter":period_kind="quarter"
+        elif method=="four_contiguous_discrete_quarters_v1":period_kind="ttm"
+        elif period_kind is None and method=="us_gaap_annual_usd_v2":period_kind="annual"
+        if period_kind:
+            period_end=data.get("end") or data.get("observed_at") or period_end
+            period_start=data.get("start") or period_start
+            available_at=data.get("available_at") or available_at
+            if isinstance(period_end,str):observed=period_end[:10]
         parent = path[-1] if path else ""
-        def record(field, value, unit, owner, record_path):
+        def record(field, value, unit, owner, record_path, metric=None):
             if type(value) not in (int,float):
                 return
             number = Decimal(str(value))
@@ -127,8 +142,14 @@ def evidence_rows(facts):
                 return
             horizon = _HORIZONS.get(field, "reporting_period" if method == "us_gaap_annual_usd_v2" else "unspecified")
             stored_unit="fraction" if unit=="%" else unit
+            info=metric or {}
+            end=info.get("end") or period_end
+            start=info.get("start") or period_start
+            available=info.get("available_at") or available_at
+            if period_kind and (not isinstance(end,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",end[:10])):
+                end=None
             yield Evidence(record_path[0], ".".join(record_path), owner, field, str(number), stored_unit,
-                           observed, snapshot, horizon, status, source)
+                           observed, snapshot, horizon, status, source,period_kind,start,end,available)
         for key,value in data.items():
             if key in _EXCLUDE:
                 continue
@@ -136,17 +157,26 @@ def evidence_rows(facts):
             owner = key if keyed else asset
             loc = (*path,key)
             field = "weight" if parent in ("wagi","weights") else key
+            if key in {"peer_comparison","accounting_valuation","annual_valuation_context","annual_comparison"}:
+                # Not automatically observational: separate comparison/conditional output contracts.
+                continue
+            if key in {"financial_history","quarterly"} and isinstance(value,list) and method=="us_gaap_annual_usd_v2":
+                for i,item in enumerate(value):
+                    if isinstance(item,dict) and item.get("end") and item.get("available_at"):
+                        yield from walk(item,(*loc,str(i)),owner,observed,snapshot,source,status,method,
+                                        "quarter" if key=="quarterly" else "annual",None,None,None)
+                continue
             if isinstance(value,dict):
                 if field in _FIELDS and "value" in value and observational(value):
                     unit = _FIELDS[field][0]
-                    expected = {"%":"fraction","usd":"USD","pp":"percentage_points","":"ratio","pkt":"score"}[unit]
+                    expected = {"%":"fraction","usd":"USD","usd/share":"USD/shares","pp":"percentage_points","":"ratio","pkt":"score"}[unit]
                     if value.get("unit")==expected:
-                        yield from record(field, value["value"], unit, owner, loc)
+                        yield from record(field, value["value"], unit, owner, loc,value)
                 elif owner in _MACRO_CODES and value.get("unit")=="percent" and observational(value):
                     # Only registered FRED series with percentage units.
-                    yield from walk(value, loc, owner, observed, snapshot, source,status,method)
+                    yield from walk(value, loc, owner, observed, snapshot, source,status,method,period_kind,period_start,period_end,available_at)
                 else:
-                    yield from walk(value,loc,owner,observed,snapshot,source,status,method)
+                    yield from walk(value,loc,owner,observed,snapshot,source,status,method,period_kind,period_start,period_end,available_at)
             elif field in _FIELDS:
                 yield from record(field,value,_FIELDS[field][0],owner,loc)
             elif key=="value" and asset in _MACRO_CODES and data.get("unit")=="percent":
@@ -165,9 +195,9 @@ def _rows(data):
     for row in evidence_rows(data):
         unit = "%" if row.unit in ("fraction","percent_level") else row.unit
         value = Decimal(row.value) * (100 if row.unit=="fraction" else 1)
-        yield row.asset, row.observed, row.metric, unit, value
+        yield row.asset, row.observed, row.metric, unit, value,row.period_kind,row.period_end,row.available_at
         if row.observed:
-            yield row.asset,row.observed,"date","",row.observed
+            yield row.asset,row.observed,"date","",row.observed,row.period_kind,row.period_end,row.available_at
 
 
 def _matches(actual, claimed):
@@ -188,7 +218,7 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
     if presented is not None:
         visible = {r.id for r in evidence_rows(presented)}
         valid = {(r.asset,r.observed,r.metric,"%" if r.unit in ("fraction","percent_level") else r.unit,
-                  Decimal(r.value)*(100 if r.unit=="fraction" else 1)) for r in evidence_rows(facts) if r.id in visible}
+                  Decimal(r.value)*(100 if r.unit=="fraction" else 1),r.period_kind,r.period_end,r.available_at) for r in evidence_rows(facts) if r.id in visible}
         dates = {(r[0],r[1]) for r in valid}
         rows = [r for r in rows if r in valid or (r[2]=="date" and (r[0],r[1]) in dates)]
     symbols = {row[0].upper() for row in rows if row[0]}
@@ -201,8 +231,15 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
         dates = [m["date"] for m in tokens if m["date"]]
         dates = ["-".join(reversed(d.split("."))) if "." in d else d for d in dates]
         assets = [m for m in re.finditer(r"(?<![\w:])[A-Z][A-Za-z0-9]*(?::[A-Za-z0-9._/-]+)+|\b[A-Z][A-Z0-9.]{1,15}\b", line)
-                  if m[0].upper() in symbols or m[0] not in {"USD","HHI","VAR","ES","CVAR","AI","ETF","FRED","CPI","SEC","USA","PLN","EUR","GBP","ROA","ROE","EBIT","FCF","CFO","FY","TTM"}]
+                  if m[0].upper() in symbols or m[0] not in {"USD","HHI","VAR","ES","CVAR","AI","ETF","FRED","CPI","SEC","USA","PLN","EUR","GBP","ROA","ROE","EBIT","FCF","CFO","FY","TTM","EPS"}]
+        # A fiscal year label is not an observational scalar. An unsupported
+        # year or period label still invalidates the corresponding claim.
+        fy_labels=list(re.finditer(r"(?i)\b(?:FY|rok(?:u)?(?: obrotow\w*)?|roczn\w* za)\s*(20\d{2})\b",line))
         for token in tokens:
+            if any(m.start(1)==token.start() for m in fy_labels):
+                if not any(r[5]=="annual" and r[6] and r[6][:4]==token["num"] for r in rows):
+                    problems.add("unsupported_financial_period")
+                continue
             prefix = line[:token.start()]
             # Bind in both directions inside the local claim. Unknown symbols
             # are NOT ignored, even when placed after the number.
@@ -238,6 +275,8 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
                 unit = "%"
             if unit.startswith("punkt"):
                 unit = "pkt"
+            if re.match(r"usd\s*(?:/|na)",unit):
+                unit="usd/share"
             if prefix.rstrip().endswith("$"):
                 unit = "usd"
             clause = re.split(r"[,;:]|\boraz\b", prefix)[-1] + " " + re.split(r"[,;:]|\boraz\b",tail)[0][:30]
@@ -255,6 +294,25 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
                     problems.add("unbound_metric")
             if field:
                 pool = [row for row in pool if row[2] == field]
+                financial_fields={"revenue","net_income","operating_income","operating_cash_flow","free_cash_flow",
+                                  "operating_margin","gross_margin","net_margin","revenue_yoy","roa","roe","eps_diluted","fcf_margin","current_ratio","interest_coverage"}
+                if field in financial_fields:
+                    local_clause=line[clause_start:clause_end]
+                    types=set()
+                    if re.search(r"\bTTM\b|ostatni\w* dwanaście miesięcy|trailing twelve",local_clause,re.I):types.add("ttm")
+                    if re.search(r"kwarta[łl]|quarter|\bQ[1-4]\b",local_clause,re.I):types.add("quarter")
+                    if fy_labels or re.search(r"roczn|annual|\bFY\b",local_clause,re.I):types.add("annual")
+                    if types:
+                        if len(types)>1:problems.add("ambiguous_financial_period")
+                        pool=[row for row in pool if row[5] in types]
+                    years={m[1] for m in fy_labels if m.start()>=clause_start and m.end()<=clause_end}
+                    if years:
+                        pool=[row for row in pool if row[6] and row[6][:4] in years and row[5]=="annual"]
+                    # Never match a bare fiscal quarter-number label without an
+                    # explicit period end; the SEC fiscal year is issuer-specific.
+                    if re.search(r"\bQ[1-4]\b",local_clause,re.I) and not dates:
+                        problems.add("unverified_fiscal_quarter")
+                    if (types or years) and not pool:problems.add("unsupported_financial_period")
                 if not unit and field in _FIELDS and _FIELDS[field][0] == "pkt":
                     unit = "pkt"
             raw = token["num"].replace(",", ".").replace(" ", "")

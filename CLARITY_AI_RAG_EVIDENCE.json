@@ -1,0 +1,1140 @@
+{
+  "dataset_sha256": "024e95712366b59eeb4cbd54a4fcd2921760627e45294b327ecca135583ecdb7",
+  "scope": "compiled card/example/historical delivery; not LLM ablation or independently verified review",
+  "cases": 44,
+  "recall_at_3": 0.9523809523809523,
+  "recall_at_5": 1.0,
+  "delivered_knowledge_recall": 0.9523809523809523,
+  "delivered_example_recall": null,
+  "delivered_historical_recall": 1.0,
+  "relevant_card_precision_at_5": 0.35,
+  "source_precision": null,
+  "rows": [
+    {
+      "id": "author-dev-01",
+      "expected_cards": [
+        "real-return"
+      ],
+      "ranked": [
+        "real-return",
+        "forward-pe",
+        "income-statement",
+        "pe"
+      ],
+      "delivered": [
+        "example-real-return",
+        "forward-pe",
+        "income-statement",
+        "real-return"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 4,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-02",
+      "expected_cards": [
+        "dcf"
+      ],
+      "ranked": [
+        "dcf",
+        "pb",
+        "wacc"
+      ],
+      "delivered": [
+        "dcf",
+        "example-dcf",
+        "pb",
+        "wacc"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-03",
+      "expected_cards": [
+        "unemployment"
+      ],
+      "ranked": [
+        "unemployment"
+      ],
+      "delivered": [
+        "example-unemployment",
+        "unemployment"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 1,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-04",
+      "expected_cards": [
+        "gdp"
+      ],
+      "ranked": [
+        "gdp",
+        "quarterly-growth",
+        "ttm"
+      ],
+      "delivered": [
+        "example-gdp",
+        "gdp",
+        "quarterly-growth",
+        "ttm"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-05",
+      "expected_cards": [
+        "fiscal-policy"
+      ],
+      "ranked": [
+        "fiscal-policy",
+        "quarterly-growth"
+      ],
+      "delivered": [
+        "example-fiscal-policy",
+        "fiscal-policy",
+        "quarterly-growth"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-06",
+      "expected_cards": [
+        "yield-curve"
+      ],
+      "ranked": [
+        "yield-curve",
+        "commodity-curve",
+        "expected-return",
+        "fcf-yield",
+        "inflation-surprise"
+      ],
+      "delivered": [
+        "commodity-curve",
+        "example-yield-curve",
+        "expected-return",
+        "yield-curve"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-07",
+      "expected_cards": [
+        "policy-real-rate"
+      ],
+      "ranked": [
+        "real-return",
+        "fcf-yield",
+        "monetary-transmission",
+        "policy-real-rate"
+      ],
+      "delivered": [
+        "example-real-return",
+        "fcf-yield",
+        "monetary-transmission",
+        "real-return"
+      ],
+      "recall_at_3": 0.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 0.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 4,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-08",
+      "expected_cards": [
+        "earnings-quality",
+        "cash-flow"
+      ],
+      "ranked": [
+        "net-debt",
+        "earnings-quality",
+        "cash-flow",
+        "dcf",
+        "fcf-yield"
+      ],
+      "delivered": [
+        "cash-flow",
+        "earnings-quality",
+        "example-net-debt",
+        "net-debt"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 2,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-09",
+      "expected_cards": [
+        "cash-cycle"
+      ],
+      "ranked": [
+        "cash-cycle",
+        "earnings-quality",
+        "cycle",
+        "cash-flow",
+        "dcf"
+      ],
+      "delivered": [
+        "cash-cycle",
+        "cycle",
+        "earnings-quality",
+        "example-cash-cycle"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-10",
+      "expected_cards": [
+        "working-capital"
+      ],
+      "ranked": [
+        "working-capital",
+        "ev-equity"
+      ],
+      "delivered": [
+        "ev-equity",
+        "example-working-capital",
+        "working-capital"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-11",
+      "expected_cards": [
+        "interest-coverage"
+      ],
+      "ranked": [
+        "interest-coverage",
+        "operating-margin"
+      ],
+      "delivered": [
+        "example-interest-coverage",
+        "interest-coverage",
+        "operating-margin"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-12",
+      "expected_cards": [
+        "net-debt"
+      ],
+      "ranked": [
+        "net-debt",
+        "debt-ebitda",
+        "net-margin"
+      ],
+      "delivered": [
+        "debt-ebitda",
+        "example-net-debt",
+        "net-debt",
+        "net-margin"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-13",
+      "expected_cards": [
+        "roe",
+        "share-buybacks"
+      ],
+      "ranked": [
+        "roe",
+        "share-buybacks",
+        "equity-rights",
+        "split"
+      ],
+      "delivered": [
+        "equity-rights",
+        "example-roe",
+        "roe",
+        "share-buybacks"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 4,
+      "selected_relevant": 2,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-14",
+      "expected_cards": [
+        "roic",
+        "wacc"
+      ],
+      "ranked": [
+        "roic",
+        "dcf",
+        "sensitivity",
+        "wacc"
+      ],
+      "delivered": [
+        "dcf",
+        "example-roic",
+        "roic",
+        "sensitivity"
+      ],
+      "recall_at_3": 0.5,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 0.5,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 4,
+      "selected_relevant": 2,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-15",
+      "expected_cards": [
+        "free-cash-flow"
+      ],
+      "ranked": [
+        "free-cash-flow",
+        "fcf-yield",
+        "semiconductor"
+      ],
+      "delivered": [
+        "example-free-cash-flow",
+        "fcf-yield",
+        "free-cash-flow",
+        "semiconductor"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-16",
+      "expected_cards": [
+        "dilution"
+      ],
+      "ranked": [
+        "dilution",
+        "earnings-surprise",
+        "expected-return",
+        "split"
+      ],
+      "delivered": [
+        "dilution",
+        "earnings-surprise",
+        "example-dilution",
+        "expected-return"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 4,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-17",
+      "expected_cards": [
+        "ttm",
+        "quarterly-growth"
+      ],
+      "ranked": [
+        "ttm",
+        "earnings-surprise",
+        "quarterly-growth"
+      ],
+      "delivered": [
+        "earnings-surprise",
+        "example-ttm",
+        "quarterly-growth",
+        "ttm"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 2,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-18",
+      "expected_cards": [
+        "pe",
+        "split"
+      ],
+      "ranked": [
+        "split",
+        "forward-pe",
+        "pe"
+      ],
+      "delivered": [
+        "example-split",
+        "forward-pe",
+        "pe",
+        "split"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 2,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-19",
+      "expected_cards": [
+        "forward-pe"
+      ],
+      "ranked": [
+        "forward-pe",
+        "pe",
+        "dilution",
+        "earnings-surprise",
+        "expected-return"
+      ],
+      "delivered": [
+        "dilution",
+        "example-forward-pe",
+        "forward-pe",
+        "pe"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-20",
+      "expected_cards": [
+        "pb",
+        "bank"
+      ],
+      "ranked": [
+        "bank",
+        "pb"
+      ],
+      "delivered": [
+        "bank",
+        "example-bank",
+        "pb"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 2,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-21",
+      "expected_cards": [
+        "dcf",
+        "terminal-value"
+      ],
+      "ranked": [
+        "dcf",
+        "sensitivity",
+        "reverse-dcf",
+        "terminal-value",
+        "wacc"
+      ],
+      "delivered": [
+        "dcf",
+        "example-dcf",
+        "reverse-dcf",
+        "sensitivity"
+      ],
+      "recall_at_3": 0.5,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 0.5,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 2,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-22",
+      "expected_cards": [
+        "reverse-dcf"
+      ],
+      "ranked": [
+        "reverse-dcf",
+        "dcf",
+        "capex",
+        "expected-return",
+        "gdp"
+      ],
+      "delivered": [
+        "capex",
+        "dcf",
+        "example-reverse-dcf",
+        "reverse-dcf"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-23",
+      "expected_cards": [
+        "ddm"
+      ],
+      "ranked": [
+        "ddm",
+        "historic-valuation",
+        "share-buybacks"
+      ],
+      "delivered": [
+        "ddm",
+        "example-ddm",
+        "historic-valuation",
+        "share-buybacks"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-24",
+      "expected_cards": [
+        "multiple-change"
+      ],
+      "ranked": [
+        "multiple-change",
+        "balance-risk",
+        "ev-ebitda",
+        "dilution",
+        "earnings-surprise"
+      ],
+      "delivered": [
+        "balance-risk",
+        "ev-ebitda",
+        "example-multiple-change",
+        "multiple-change"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-25",
+      "expected_cards": [
+        "earnings-surprise"
+      ],
+      "ranked": [
+        "earnings-surprise",
+        "inflation-surprise",
+        "earnings-quality",
+        "pe",
+        "upcoming-event"
+      ],
+      "delivered": [
+        "earnings-quality",
+        "earnings-surprise",
+        "example-earnings-surprise",
+        "inflation-surprise"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-26",
+      "expected_cards": [
+        "guidance"
+      ],
+      "ranked": [
+        "guidance",
+        "earnings-surprise",
+        "income-statement"
+      ],
+      "delivered": [
+        "earnings-surprise",
+        "example-earnings-surprise",
+        "guidance",
+        "income-statement"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-27",
+      "expected_cards": [
+        "etf-exposure"
+      ],
+      "ranked": [
+        "etf-exposure",
+        "etf-tracking"
+      ],
+      "delivered": [
+        "etf-exposure",
+        "etf-tracking",
+        "example-etf-exposure"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-28",
+      "expected_cards": [
+        "etf-tracking"
+      ],
+      "ranked": [
+        "etf-tracking",
+        "etf-exposure",
+        "tracking-risk"
+      ],
+      "delivered": [
+        "etf-exposure",
+        "etf-tracking",
+        "example-etf-tracking",
+        "tracking-risk"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-29",
+      "expected_cards": [
+        "bond-duration"
+      ],
+      "ranked": [
+        "bond-duration",
+        "bond-credit",
+        "risk-appetite",
+        "scenario-risk",
+        "volatility"
+      ],
+      "delivered": [
+        "bond-credit",
+        "bond-duration",
+        "example-bond-duration",
+        "risk-appetite"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-30",
+      "expected_cards": [
+        "crypto-supply"
+      ],
+      "ranked": [
+        "crypto-supply",
+        "oil-balance",
+        "crypto-network"
+      ],
+      "delivered": [
+        "crypto-network",
+        "crypto-supply",
+        "example-crypto-supply",
+        "oil-balance"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 3,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-31",
+      "expected_cards": [
+        "crypto-custody"
+      ],
+      "ranked": [
+        "crypto-custody",
+        "share-buybacks"
+      ],
+      "delivered": [
+        "crypto-custody",
+        "example-crypto-custody",
+        "share-buybacks"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-32",
+      "expected_cards": [
+        "oil-balance"
+      ],
+      "ranked": [
+        "oil-balance"
+      ],
+      "delivered": [
+        "oil-balance"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 1,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-33",
+      "expected_cards": [
+        "commodity-curve"
+      ],
+      "ranked": [
+        "commodity-curve",
+        "expected-return",
+        "fcf-yield",
+        "inflation-surprise",
+        "yield-curve"
+      ],
+      "delivered": [
+        "commodity-curve",
+        "example-fcf-yield",
+        "expected-return",
+        "fcf-yield"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-34",
+      "expected_cards": [
+        "bank"
+      ],
+      "ranked": [
+        "bank"
+      ],
+      "delivered": [
+        "bank",
+        "example-bank"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 1,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-35",
+      "expected_cards": [
+        "insurance"
+      ],
+      "ranked": [
+        "insurance",
+        "earnings-surprise",
+        "current-ratio",
+        "tracking-risk"
+      ],
+      "delivered": [
+        "current-ratio",
+        "earnings-surprise",
+        "example-insurance",
+        "insurance"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 4,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-36",
+      "expected_cards": [
+        "software"
+      ],
+      "ranked": [
+        "software",
+        "communication"
+      ],
+      "delivered": [
+        "communication",
+        "software"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-37",
+      "expected_cards": [
+        "semiconductor"
+      ],
+      "ranked": [
+        "semiconductor",
+        "materials"
+      ],
+      "delivered": [
+        "example-semiconductor",
+        "materials",
+        "semiconductor"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-38",
+      "expected_cards": [
+        "cloud"
+      ],
+      "ranked": [
+        "cloud",
+        "free-cash-flow",
+        "industrials",
+        "semiconductor"
+      ],
+      "delivered": [
+        "cloud",
+        "example-cloud",
+        "free-cash-flow",
+        "industrials"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 4,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-39",
+      "expected_cards": [
+        "real-estate"
+      ],
+      "ranked": [
+        "real-estate",
+        "fx-pass",
+        "monetary-transmission",
+        "policy-real-rate",
+        "utilities"
+      ],
+      "delivered": [
+        "example-fx-pass",
+        "fx-pass",
+        "monetary-transmission",
+        "real-estate"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-40",
+      "expected_cards": [
+        "communication"
+      ],
+      "ranked": [
+        "communication",
+        "software"
+      ],
+      "delivered": [
+        "communication",
+        "software"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 2,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-41",
+      "expected_cards": [
+        "incomplete-evidence"
+      ],
+      "ranked": [
+        "incomplete-evidence",
+        "dilution",
+        "earnings-surprise",
+        "expected-return",
+        "split"
+      ],
+      "delivered": [
+        "dilution",
+        "earnings-surprise",
+        "example-incomplete-evidence",
+        "incomplete-evidence"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 5,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-42",
+      "expected_cards": [
+        "monetary-transmission"
+      ],
+      "ranked": [
+        "monetary-transmission"
+      ],
+      "delivered": [
+        "example-monetary-transmission",
+        "fed-rate-2022-09-22",
+        "fed-rate-2022-11-03",
+        "fed-rate-2022-12-15",
+        "monetary-transmission"
+      ],
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "delivered_card_recall": 1.0,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": 1.0,
+      "source_precision": null,
+      "selected_count": 1,
+      "selected_relevant": 1,
+      "correct_abstention": null
+    },
+    {
+      "id": "author-dev-43",
+      "expected_cards": [],
+      "ranked": [],
+      "delivered": [],
+      "recall_at_3": null,
+      "recall_at_5": null,
+      "delivered_card_recall": null,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 0,
+      "selected_relevant": 0,
+      "correct_abstention": true
+    },
+    {
+      "id": "author-dev-44",
+      "expected_cards": [],
+      "ranked": [],
+      "delivered": [],
+      "recall_at_3": null,
+      "recall_at_5": null,
+      "delivered_card_recall": null,
+      "delivered_example_recall": null,
+      "delivered_historical_recall": null,
+      "source_precision": null,
+      "selected_count": 0,
+      "selected_relevant": 0,
+      "correct_abstention": true
+    }
+  ]
+}

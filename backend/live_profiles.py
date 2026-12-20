@@ -189,12 +189,8 @@ def sec_history(doc, cik, as_of):
 _TTM_FIELDS=("revenue","net_income","gross_profit","operating_income","operating_cash_flow","capex")
 
 
-def sec_discrete_ttm(doc,cik,as_of):
-    """Four contiguous, directly reported discrete quarters, exact units/tag.
-
-    No YTD summation, extrapolated Q4, balance-sheet addition, or EPS inference.
-    Same-day filing availability is conservatively delayed to next UTC day.
-    """
+def _discrete_candidates(doc,cik,as_of):
+    """Common directly reported quarterly rows, validated before aggregation."""
     if str(doc["cik"]).zfill(10)!=cik:
         raise ValueError("Issuer mismatch")
     gaap=doc["facts"]["us-gaap"]
@@ -223,6 +219,29 @@ def sec_discrete_ttm(doc,cik,as_of):
             if periods:
                 options.append((tag,periods))
         candidates[field]=options
+    return candidates,latest
+
+
+def sec_quarterly(doc,cik,as_of):
+    candidates,_=_discrete_candidates(doc,cik,as_of)
+    periods={}
+    for field,options in candidates.items():
+        seen=set()
+        for tag,rows in options:
+            for (start,end),(_,item) in rows.items():
+                if item is None or (start,end) in seen:continue
+                seen.add((start,end))
+                periods.setdefault((start,end),{})[field]=dict(item,quality="reported")
+    result=[]
+    for (start,end),metrics in sorted(periods.items(),key=lambda x:x[0][1]):
+        available=max(date.fromisoformat(v["filed"]) for v in metrics.values())+timedelta(days=1)
+        result.append(dict(start=str(start),end=str(end),available_at=available.isoformat(),metrics=metrics,period_type="quarter"))
+    return result[-8:]
+
+
+def sec_discrete_ttm(doc,cik,as_of):
+    """Four contiguous directly reported quarters; no overlapping/YTD or EPS."""
+    candidates,latest=_discrete_candidates(doc,cik,as_of)
     metrics={}
     if latest:
         for field,options in candidates.items():
@@ -352,6 +371,7 @@ async def profile(asset: dict):
         now = datetime.now(UTC)
         if crypto:
             ttm=None
+            quarterly=[]
             metrics, observed = coin_metrics(doc, key, asset["ticker"], now)
             history = []
             available = now.isoformat()
@@ -361,6 +381,7 @@ async def profile(asset: dict):
         else:
             history = await asyncio.to_thread(sec_history, doc, key.zfill(10), now)
             ttm = await asyncio.to_thread(sec_discrete_ttm, doc, key.zfill(10), now)
+            quarterly = await asyncio.to_thread(sec_quarterly, doc, key.zfill(10), now)
             if not history:
                 raise ValueError("Missing supported annual filings")
             latest = history[-1]
@@ -399,6 +420,7 @@ async def profile(asset: dict):
         metrics=metrics,
         history=history,
         ttm=ttm,
+        quarterly=quarterly,
         missing=missing,
     )
     if previous:
@@ -407,7 +429,7 @@ async def profile(asset: dict):
         # Cache hits must not advance first availability or churn DB revisions.
         if all(
             previous.get(field) == result[field]
-            for field in ("observed_at", "metrics", "history", "registry", "status", "ttm")
+            for field in ("observed_at", "metrics", "history", "registry", "status", "ttm", "quarterly")
         ):
             return previous
         if crypto and previous["observed_at"] == end and previous["metrics"] == metrics:

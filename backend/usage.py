@@ -42,7 +42,8 @@ def read(sql, name, stamp):
     return today, month
 
 
-def charge(name, ticket=None, usage=None):
+def charge(name, ticket=None, usage=None, *, units=1):
+    if type(units) is not int or not 1<=units<=100:raise BudgetExceeded("Invalid provider units")
     stamp = ticket or datetime.now(timezone.utc).isoformat()
     kind = "usage:" + name
     with store.database() as sql:
@@ -54,9 +55,9 @@ def charge(name, ticket=None, usage=None):
         if ticket is None:
             for period, row in (("DAY", today), ("MONTH", month)):
                 cap = limits(name)[period]
-                if cap is not None and row["calls"] >= cap:
+                if cap is not None and row["calls"] + units > cap:
                     raise BudgetExceeded("Provider request limit")
-            today["calls"] += 1
+            today["calls"] += units
         else:
             fields = ("input_tokens", "output_tokens")
             if not isinstance(usage, dict) or not all(

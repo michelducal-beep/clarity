@@ -15,6 +15,7 @@ _SPECS = {
     "relationships": ("Economic links", "", "per edge", "knowledge.dna", "Not measured correlation", "local", "Konkurencja Apple"),
     "benchmark": ("Relative risk and beta", "", "fractions and ratios", "comparisons.compare", "SPY only", "panel", "Beta portfela"),
     "lookthrough": ("Underlying exposures", "", "weights", "knowledge.lookthrough", "Incomplete holdings limit coverage", "local", "Skład ETF"),
+    "asset_lookthrough": ("Public fund composition by exact requested listing", "status dates weights unresolved", "fractions", "knowledge.lookthrough", "Requires verified fund listing and dated composition; no private holdings", "local", "Skład ETF SPY"),
     "research": ("Dated findings", "", "per finding", "findings.retrieve", "Not current quotes", "local", "Badania AAPL"),
     "event_research": ("Event analogues and channels", "event historical_data limitations", "per horizon", "live_context", "Not a causal event study", "panel", "Wpływ wydarzeń"),
     "optimization": ("Minimum variance allocation", "target objective limitations", "weights", "quant_validation + live_features", "Optional explicit weight/turnover limits; costs not assumed", "panel", "Optymalizacja portfela"),
@@ -26,7 +27,7 @@ _SPECS = {
     "monte_carlo_validation": ("Chronological simulation benchmark","metrics status","fractions","quant_validation.simulation_backtest","Not event-calibrated","panel","Kalibracja Monte Carlo portfela"),
     "investment_simulation": ("Proposed purchase impact", "status", "USD and fractions", "live.simulate", "Do not invent funding or amount", "panel", "Symuluj zakup"),
 }
-_REQUIRED = {"quotes", "history", "fundamentals", "asset_intelligence", "relationships", "stress"}
+_REQUIRED = {"quotes", "history", "fundamentals", "asset_intelligence", "relationships", "stress", "asset_lookthrough"}
 _OPTIONAL = {"research", "research_validation"}
 _LIST = {"news", "event_research", "research_validation"}
 _BOOK = {"portfolio_risk", "lookthrough", "optimization", "benchmark", "future", "risk_model_validation", "allocation_validation", "monte_carlo_validation"}
@@ -80,6 +81,7 @@ _ALIASES = {
     "BITCOINEM": "BTC", "BITCOIN": "BTC", "BITCOINA": "BTC", "ETHEREUM": "ETH", "MICROSOFT": "MSFT",
     "TESLA": "TSLA", "TESLI": "TSLA", "AMAZON": "AMZN", "ALPHABET": "GOOGL",
     "GOOGLE": "GOOGL", "META": "META", "NETFLIX": "NFLX",
+    "JPMORGAN":"JPM","JPMORGANCHASE":"JPM","GOLDMAN":"GS","CITIGROUP":"C","BERKSHIRE":"BRK.B","ALLIANZ":"ALV","METLIFE":"MET",
 }
 
 
@@ -91,8 +93,25 @@ def _follow(text):
     return re.search(r"^(a |and |what about|how about|co z |dalej|rozwin|kontynuuj|dlaczego|why|more)|\b(its|it|their|them|jego|jej|ich|niej|nim|tego|tych|powyzej)\b|\b(?:wplynie to|wplyw tego|co to zmienia|how does that affect)\b", text.strip())
 
 
+class AssetScope(list):
+    """Preserve list-based tool API while carrying read-only public name metadata."""
+    def __init__(self,registry):
+        super().__init__(sorted(registry))
+        self.registry=registry
+
+
 def resolve_assets(question, previous, assets):
     allowed = {symbol.upper(): symbol for symbol in assets}
+    names={}
+    registry=assets if isinstance(assets,dict) else getattr(assets,"registry",{})
+    if isinstance(registry,dict):
+        for symbol,row in registry.items():
+            name=row.get("name") if isinstance(row,dict) else None
+            if not isinstance(name,str):continue
+            normalized=re.sub(r"[^a-z0-9 ]"," ",_norm(name))
+            normalized=re.sub(r"\b(?:inc|corp|corporation|ltd|plc|limited|sa|ag|co)\b"," ",normalized)
+            normalized=" ".join(normalized.split())
+            if len(normalized.split())>=2 and len(normalized)>=8:names.setdefault(normalized,set()).add(symbol)
 
     def mentioned(text):
         found = []
@@ -103,6 +122,11 @@ def resolve_assets(question, previous, assets):
             symbol = allowed.get(_ALIASES.get(key, key)) or allowed.get(key)
             if symbol and symbol not in found:
                 found.append(symbol)
+        clean=" ".join(re.sub(r"[^a-z0-9 ]"," ",_norm(text)).split())
+        for name,candidates in names.items():
+            if len(candidates)==1 and name in clean and re.search(r"\b"+re.escape(name)+r"\b",clean):
+                symbol=next(iter(candidates))
+                if symbol not in found:found.append(symbol)
         return found
 
     current = mentioned(question)
@@ -161,6 +185,14 @@ def public_intent(question, previous, assets, event_id=None):
         return "INVESTMENT_SIMULATION"
     if personal or (not named and re.fullmatch(r"(?:jaka jest )?wartosc[? ]*",text)):
         return "PORTFOLIO_ANALYSIS"
+    # Explicit past policy years are not current-market research. Do not fetch
+    # today's macro values as evidence of last decade's policy decision.
+    from datetime import date
+    years={int(v) for v in re.findall(r"\b20\d{2}\b",text)}
+    if not named and years and max(years)<date.today().year and re.search(r"\b(?:fed|fomc|federal)\b",text) and not re.search(r"aktualn|dzis|teraz|current|latest|obecnie",text):
+        return "GENERAL_ECONOMICS"
+    if named and re.search(r"\b(?:kiedy|when|termin|data)\b",text) and re.search(r"raport|wynik|earnings",text):
+        return "FUTURE_EVENT_ANALYSIS"
     if re.search(r"\b(?:nadchodzac\w*|najblizsz\w*|upcoming|kalendarz|calendar|zaplanowan\w*)\b", text) and re.search(r"wydarze|publikac|release|decyzj|event|bls|fed|ecb|danych|raport|earnings",text):
         return "FUTURE_EVENT_ANALYSIS"
     if named and re.search(r"\b(?:warto|kup\w*|zakup\w*|tani\w*|tanio|okazj\w*|drog\w*|drogo|atrakcyjn\w*|undervalu\w*|overvalu\w*|cheap|expensive|buy|investment case|wycen\w*|valuation)\b", text):
@@ -189,6 +221,14 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict, ev
                if (i==0 or t in _REQUIRED or t in _OPTIONAL) and (targets or t not in _REQUIRED)][:12]
         complexity="complex" if len(calls)>=4 else "standard" if len(calls)>1 else "simple"
         return dict(intents=intents,calls=calls,complexity=complexity,depth="professional" if complexity=="complex" else complexity,scope=scope,mode=mode,resolved_assets=named)
+    if mode=="ASSET_INVESTMENT_ANALYSIS" and named and re.search(r"sklad|holdings|look.through|ekspozycj",text) and re.search(r"etf|fundusz|fund",text):
+        return explicit(["sector","asset"],["asset_lookthrough"],named,"asset")
+    if mode is None and not named and re.search(r"analiz|ocen|perspektyw|co sie dzieje|sector analysis",text) and re.search(r"sektor|sector|branz",text) and not re.search(r"portfel|portfolio",text):
+        mode="CURRENT_MARKET_ANALYSIS"
+        return explicit(["sector","macro","news"],["macro","news"],scope="sector")
+    if mode is None and not named and re.search(r"co jesli|what if|scenariusz warunkowy",text) and not re.search(r"portfel|portfolio",text):
+        mode="GENERAL_ECONOMICS"
+        return explicit(["scenario","education"],[],scope="conditional_scenario")
     if mode=="ASSET_INVESTMENT_ANALYSIS" and re.search(r"\b(?:warto|kup\w*|zakup\w*|tani\w*|tanio|okazj\w*|drog\w*|drogo|atrakcyjn\w*|cheap|expensive|buy|undervalu\w*|overvalu\w*)\b",text):
         return explicit(["asset","valuation","thesis"],["quotes","fundamentals","history","asset_intelligence","relationships","news","macro","research"],named,"asset")
     if mode=="FUTURE_EVENT_ANALYSIS":

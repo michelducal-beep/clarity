@@ -1,0 +1,60 @@
+{
+  "version": "clarity-expert-1.0",
+  "review_status": "author_compiled_independent_review_pending",
+  "card_count": 102,
+  "example_count": 60,
+  "historical_observation_count": 30,
+  "historical_causal_study_count": 0,
+  "domains": {
+    "macro": 13,
+    "corporate": 24,
+    "valuation": 20,
+    "market": 18,
+    "assets": 12,
+    "sectors": 15
+  },
+  "sourced_card_count": 102,
+  "source_urls": [
+    "https://content.naic.org/glossary-insurance-terms",
+    "https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/pbvdata.html",
+    "https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/psdata.html",
+    "https://pages.stern.nyu.edu/adamodar/New_Home_Page/lectures/approach.html",
+    "https://pages.stern.nyu.edu/adamodar/New_Home_Page/littlebook/terminalvalue.htm",
+    "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/eqlect.htm",
+    "https://www.bea.gov/data/gdp/gross-domestic-product",
+    "https://www.bls.gov/cps/lfcharacteristics.htm",
+    "https://www.bls.gov/opub/hom/cpi/concepts.htm",
+    "https://www.eia.gov/finance/markets/crudeoil/balance.php",
+    "https://www.federalreserve.gov/monetarypolicy/monetary-policy-what-are-its-goals-how-does-it-work.htm",
+    "https://www.imf.org/en/publications/fandd/issues/series/back-to-basics/fiscal-policy",
+    "https://www.investor.gov/introduction-investing/investing-basics/investment-products",
+    "https://www.investor.gov/introduction-investing/investing-basics/investment-products/bonds-or-fixed-income-products/bonds",
+    "https://www.sec.gov/about/reports-publications/beginners-guide-financial-statements",
+    "https://www.sec.gov/search-filings/edgar-application-programming-interfaces"
+  ],
+  "artifacts_sha256": {
+    "expert_cards.tsv": "23c5f01827f590a4f5bcbaa2ac61a284fe5864cbc8e5d853c0733d462bb1366b",
+    "expert_examples.tsv": "11ffb1b89198ef45f1996cefcdaec7651b17e4025559af02c2377851120cd38c",
+    "expert_history.json": "390a820c66b43f0e73d9799208523080ed7e5b5aefac8160fd17c249d7e604fb"
+  },
+  "actual_llm_delivery": "pending",
+  "independent_review_count": 0,
+  "historical_source_verification": "HTTP 200 actual official Fed table; 30 dated action rows prior to 2026; no market return or causal effect imputed",
+  "retrieval_dev": {
+    "dataset_sha256": "024e95712366b59eeb4cbd54a4fcd2921760627e45294b327ecca135583ecdb7",
+    "scope": "compiled card/example/historical delivery; not LLM ablation or independently verified review",
+    "cases": 44,
+    "recall_at_3": 0.9523809523809523,
+    "recall_at_5": 1.0,
+    "delivered_knowledge_recall": 0.9523809523809523,
+    "delivered_example_recall": null,
+    "delivered_historical_recall": 1.0,
+    "relevant_card_precision_at_5": 0.35,
+    "source_precision": null
+  },
+  "initial_dev_rank": {
+    "recall_at_3": 0.8928571428571429,
+    "recall_at_5": 0.9047619047619048,
+    "delivered_recall": 0.8928571428571429
+  }
+}

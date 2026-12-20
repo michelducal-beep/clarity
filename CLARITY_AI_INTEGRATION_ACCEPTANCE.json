@@ -1,0 +1,66 @@
+{
+  "scope": "Controlled local integration and actual accessible public-source replay; not model or production acceptance",
+  "python": {
+    "passed": 749,
+    "warnings": 3
+  },
+  "controlled_replay": {
+    "passed": 150,
+    "total": 150
+  },
+  "node": {
+    "passed": 28,
+    "total": 28
+  },
+  "typescript": "PASS",
+  "build": "PASS",
+  "ruff_critical": "PASS",
+  "browser_pwa": {
+    "passed": 16,
+    "cases": [
+      "chromium 320 online PASS",
+      "chromium 390 online PASS",
+      "chromium 430 online PASS",
+      "chromium 1440 online PASS",
+      "chromium 320 offline PASS",
+      "chromium 390 offline PASS",
+      "chromium 430 offline PASS",
+      "chromium 1440 offline PASS",
+      "webkit 320 online PASS",
+      "webkit 390 online PASS",
+      "webkit 430 online PASS",
+      "webkit 1440 online PASS",
+      "webkit 320 offline PASS",
+      "webkit 390 offline PASS",
+      "webkit 430 offline PASS",
+      "webkit 1440 offline PASS"
+    ]
+  },
+  "browser_chat": {
+    "viewport_cases_passed": 8,
+    "cases": [
+      "chromium 320 unverified_interpretation",
+      "chromium 390 V7 three-question UI route PASS",
+      "chromium 390 V8.1 calendar UI route PASS",
+      "chromium 390 unverified_interpretation",
+      "chromium 430 unverified_interpretation",
+      "chromium 1440 unverified_interpretation",
+      "webkit 320 unverified_interpretation",
+      "webkit 390 V7 three-question UI route PASS",
+      "webkit 390 V8.1 calendar UI route PASS",
+      "webkit 390 unverified_interpretation",
+      "webkit 430 unverified_interpretation",
+      "webkit 1440 unverified_interpretation"
+    ]
+  },
+  "actual_public_report": "CLARITY_AI_ACTUAL_PUBLIC.json",
+  "regressions_repaired": [
+    "staged simulation/risk deterministic result retained",
+    "per-public-asset scope list contract retained",
+    "historical Fed query routed to historical scope",
+    "knowledge catalog container packaging",
+    "date serialization"
+  ],
+  "remote_ci": "pending_observation",
+  "release_ready": false
+}

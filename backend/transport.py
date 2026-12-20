@@ -67,7 +67,8 @@ def charge(name):
     events[name]["calls"] = events[name].get("calls", 0) + 1
 
 
-async def fetch(url, params, headers=None, raw=False):
+async def fetch(url, params, headers=None, raw=False, *, cost_units=1):
+    if type(cost_units) is not int or not 1<=cost_units<=100:raise IntegrationUnavailable("Invalid provider units")
     parsed = urlsplit(url)
     name = HOSTS.get(parsed.netloc)
     if parsed.scheme != "https" or not name:
@@ -89,7 +90,7 @@ async def fetch(url, params, headers=None, raw=False):
                 if factory_charge.get():
                     factory_charge.get()()
                 try:
-                    await asyncio.to_thread(usage.charge, name)
+                    await asyncio.to_thread(usage.charge, name, units=cost_units)
                 except usage.BudgetExceeded:
                     record(name, "Limit UTC")
                     raise IntegrationUnavailable("Limit 429") from None

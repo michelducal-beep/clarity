@@ -1,7 +1,7 @@
 """Small evidence packets and code-generated findings. No LLM or network I/O."""
 import math
 import re
-from datetime import date
+from datetime import date, datetime
 from itertools import combinations
 
 UNTRUSTED = re.compile(
@@ -27,6 +27,8 @@ def clean(value, level=0):
         return [clean(x, level+1) for x in value]
     if isinstance(value, str):
         return "[treść odrzucona]" if UNTRUSTED.search(value) else value
+    if isinstance(value,(date,datetime)):
+        return value.isoformat()
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
@@ -226,6 +228,12 @@ def findings(facts):
     per_share=result.get("equity_value_per_share",result.get("implied_price"))
     if finite(per_share):
         lines.append(f"Scenariusz {scenario['method'].upper()} według założeń użytkownika daje {per_share:.4f} na akcję w walucie wejściowej (FinRobot V2). Wynik zależy od stopy dyskontowej i wzrostu rezydualnego.")
+    if scenario.get("method")=="reverse_dcf":
+        if finite(result.get("implied_fcff_growth")):
+            lines.append(f"Scenariusz odwróconego DCF przy jawnych założeniach użytkownika wymaga stałego wzrostu FCFF {result['implied_fcff_growth']:.2%} w okresie prognozy. To rozwiązanie warunkowe, nie prognoza lub oczekiwanie rynku.")
+        elif scenario.get("reason")=="target_outside_growth_bracket":
+            lines.append("Odwrócony DCF: podana wartość przedsiębiorstwa nie mieści się w zadanym przedziale wzrostu. Zmień jawne założenia; nie wyznaczono rozwiązania.")
+
     if book.get("missing"):
         lines.append("Brak bieżącej ceny dla "+", ".join(book["missing"])+". Nie można wyznaczyć pełnych wag.")
     if weights:

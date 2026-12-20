@@ -11,7 +11,10 @@ import os
 import chat_guard
 from transport import IntegrationUnavailable
 
-VERSION = "v8.1-context-1"
+VERSION = "expert-context-2"
+# Process-local conservative calibration keyed by the configured model.
+# It contains only aggregate byte/token ratios, no prompt content.
+_CALIBRATION = {}
 SAFETY = 256
 
 
@@ -28,9 +31,21 @@ def encoded(data):
 
 
 def estimate(prompt, text):
-    # No tokenizer is available here. Include chat-template and bounded retry
-    # instruction allowance; reconcile against prompt_eval_count after inference.
-    return 256 + (len(prompt.encode()) + len(text.encode()) + 2) // 3
+    # Start with the legacy bilingual heuristic and only increase it when
+    # actual runtime receipts show the model needs a larger budget.
+    import math
+    n=len(prompt.encode())+len(text.encode())
+    ratio=max(1/3,_CALIBRATION.get(os.getenv("OLLAMA_MODEL",""),1/3))
+    return 256+math.ceil(n*ratio)
+
+
+def observe_tokens(model,prompt,text,count):
+    """Model-reported input count; monotone conservative calibration with margin.
+    A token count alone cannot prove Ollama did not truncate the input."""
+    n=len(prompt.encode())+len(text.encode())
+    if not isinstance(model,str) or not model or type(count) is not int or count<=0 or n<64:return
+    ratio=min(2.0,1.15*count/n)
+    _CALIBRATION[model]=max(_CALIBRATION.get(model,1/3),ratio)
 
 
 def evidence_ids(facts):
@@ -40,6 +55,9 @@ def evidence_ids(facts):
 def knowledge_ids(data):
     library = data.get("library") or {}
     notes={str(n["source"]) for n in library.get("notes", []) if isinstance(n,dict) and n.get("source")} if isinstance(library,dict) else set()
+    for group in ("expert_cards","expert_examples","historical_cases"):
+        if isinstance(library,dict):
+            notes.update(str(r["id"]) for r in library.get(group,[]) if isinstance(r,dict) and r.get("id"))
     analytical=data.get("analytical_context") or {}
     mechanisms=analytical.get("sector_mechanisms",[]) if isinstance(analytical,dict) else []
     notes.update("sector:"+str(n["id"]) for n in mechanisms if isinstance(n,dict) and n.get("id"))
@@ -62,7 +80,7 @@ class Packet(dict):
                             omitted_fact_keys=sorted(original_records-set(data.get("facts", {}))) if isinstance(data.get("facts"), dict) else [],
                             delivered_knowledge_ids=knowledge_ids(data),
                             omitted_knowledge_ids=sorted(set(original_knowledge)-set(knowledge_ids(data))),
-                            omitted_components=list(omitted), estimate_method="utf8_bytes_div3_plus_template_allowance")
+                            omitted_components=list(omitted), estimate_method="utf8_bytes_calibrated_monotone_plus_template_allowance")
 
 
 # Optional raw paths already summarized by the server's deterministic engines.
@@ -117,9 +135,10 @@ def compile_context(prompt, payload, *, context=None, min_answer=768, reasoning_
     if fits(): return finish()
     library = data.get("library")
     if isinstance(library, dict):
-        examples = library.get("examples")
-        while isinstance(examples, list) and examples and not fits():
-            examples.pop(); omitted.append("library.examples[-1]")
+        for group in ("examples","expert_examples"):
+            examples=library.get(group)
+            while isinstance(examples,list) and examples and not fits():
+                examples.pop(); omitted.append(f"library.{group}[-1]")
     if fits(): return finish()
     previous=data.get("previous")
     while isinstance(previous, list) and len(previous)>1 and not fits():
@@ -139,5 +158,68 @@ def compile_context(prompt, payload, *, context=None, min_answer=768, reasoning_
         while isinstance(notes, list) and len(notes)>1 and not fits():
             notes.pop(); omitted.append("library.notes[-1]")
     if fits(): return finish()
+    if isinstance(library,dict):
+        cards=library.get("expert_cards")
+        while isinstance(cards,list) and len(cards)>1 and not fits():
+            cards.pop(); omitted.append("library.expert_cards[-1]")
+    if fits(): return finish()
     # Explicit abstention instead of sending a misleading incomplete dossier.
     raise IntegrationUnavailable("Ollama: mandatory context exceeds configured capacity")
+
+
+def staged_contexts(prompt,payload,*,context=None,min_answer=768,max_stages=3):
+    """Bounded partition of whole evidence records after normal compilation fails.
+
+    A source record stays intact, except explicitly keyed multi-asset tool
+    records can be partitioned by asset without changing receipt paths.
+    Never substitute a model-written summary for original evidence. Stage
+    results are partial views, not a joined/cross-stage valuation.
+    """
+    context=capacity() if context is None else context
+    facts=payload.get("facts")
+    if not isinstance(facts,dict) or not facts:
+        raise IntegrationUnavailable("Ollama: no partitionable evidence")
+    groups=[];unsent=[]
+    def build(group):
+        data={k:deepcopy(v) for k,v in payload.items() if k not in {"facts","evidence_receipts"}}
+        data["facts"]=group
+        receipts=chat_guard.manifest(group,limit=8)
+        if receipts:data["evidence_receipts"]=receipts
+        return compile_context(prompt,data,context=context,min_answer=min_answer)
+    def merge(a,b):
+        result=deepcopy(a)
+        for k,v in b.items():
+            if k in result:
+                result[k].update(v)
+            else:result[k]=v
+        return result
+    current={}
+    for key,row in facts.items():
+        try:
+            build({key:row})
+            atomic=[{key:row}]
+        except IntegrationUnavailable:
+            if key.startswith(("tool_fundamentals_","tool_history_")) and isinstance(row,dict) and len(row)>1 and all(isinstance(v,dict) for v in row.values()):
+                atomic=[{key:{asset:value}} for asset,value in row.items()]
+            else:
+                unsent.append(key);continue
+        for atom in atomic:
+            try:build(atom)
+            except IntegrationUnavailable:
+                sub=list(atom[key]) if isinstance(atom[key],dict) and len(atom[key])==1 else []
+                unsent.append(key+("." +sub[0] if sub else ""));continue
+            candidate=merge(current,atom)
+            try:build(candidate)
+            except IntegrationUnavailable:
+                if current:groups.append(current)
+                current=atom
+            else:current=candidate
+    if current:groups.append(current)
+    for group in groups[max_stages:]:
+        unsent.extend(group)
+    packets=[build(group) for group in groups[:max_stages]]
+    actual=set().union(*(evidence_ids(p["facts"]) for p in packets))
+    manifest=dict(stage_count=len(packets),unsent_records=sorted(set(unsent)),
+                  omitted_evidence_ids=sorted(evidence_ids(facts)-actual),
+                  included_evidence_ids=sorted(actual),status="staged_partial")
+    return packets,manifest

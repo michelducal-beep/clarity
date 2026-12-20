@@ -1,0 +1,310 @@
+{
+  "version": "1",
+  "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+  "retrieved_date": "2026-12-20",
+  "cutoff_exclusive": "2026-01-01",
+  "raw_sha256": "486f7ae68e915a0f9fe5c5ee1e3dded4088421aa8cc6d7dda176289c6cdbf016",
+  "record_type": "official dated monetary policy observations, not causal studies or market-return observations",
+  "records": [
+    {
+      "id": "fed-rate-2015-12-17",
+      "date": "2015-12-17",
+      "change_bp": 25,
+      "target_low_pct": 0.25,
+      "target_high_pct": 0.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2016-12-15",
+      "date": "2016-12-15",
+      "change_bp": 25,
+      "target_low_pct": 0.5,
+      "target_high_pct": 0.75,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2017-03-16",
+      "date": "2017-03-16",
+      "change_bp": 25,
+      "target_low_pct": 0.75,
+      "target_high_pct": 1.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2017-06-15",
+      "date": "2017-06-15",
+      "change_bp": 25,
+      "target_low_pct": 1.0,
+      "target_high_pct": 1.25,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2017-12-14",
+      "date": "2017-12-14",
+      "change_bp": 25,
+      "target_low_pct": 1.25,
+      "target_high_pct": 1.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2018-03-22",
+      "date": "2018-03-22",
+      "change_bp": 25,
+      "target_low_pct": 1.5,
+      "target_high_pct": 1.75,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2018-06-14",
+      "date": "2018-06-14",
+      "change_bp": 25,
+      "target_low_pct": 1.75,
+      "target_high_pct": 2.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2018-09-27",
+      "date": "2018-09-27",
+      "change_bp": 25,
+      "target_low_pct": 2.0,
+      "target_high_pct": 2.25,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2018-12-20",
+      "date": "2018-12-20",
+      "change_bp": 25,
+      "target_low_pct": 2.25,
+      "target_high_pct": 2.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2019-08-01",
+      "date": "2019-08-01",
+      "change_bp": -25,
+      "target_low_pct": 2.0,
+      "target_high_pct": 2.25,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2019-09-19",
+      "date": "2019-09-19",
+      "change_bp": -25,
+      "target_low_pct": 1.75,
+      "target_high_pct": 2.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2019-10-31",
+      "date": "2019-10-31",
+      "change_bp": -25,
+      "target_low_pct": 1.5,
+      "target_high_pct": 1.75,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2020-03-16",
+      "date": "2020-03-16",
+      "change_bp": -100,
+      "target_low_pct": 0.0,
+      "target_high_pct": 0.25,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2022-03-17",
+      "date": "2022-03-17",
+      "change_bp": 25,
+      "target_low_pct": 0.25,
+      "target_high_pct": 0.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2022-05-05",
+      "date": "2022-05-05",
+      "change_bp": 50,
+      "target_low_pct": 0.75,
+      "target_high_pct": 1.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2022-06-16",
+      "date": "2022-06-16",
+      "change_bp": 75,
+      "target_low_pct": 1.5,
+      "target_high_pct": 1.75,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2022-07-28",
+      "date": "2022-07-28",
+      "change_bp": 75,
+      "target_low_pct": 2.25,
+      "target_high_pct": 2.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2022-09-22",
+      "date": "2022-09-22",
+      "change_bp": 75,
+      "target_low_pct": 3.0,
+      "target_high_pct": 3.25,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2022-11-03",
+      "date": "2022-11-03",
+      "change_bp": 75,
+      "target_low_pct": 3.75,
+      "target_high_pct": 4.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2022-12-15",
+      "date": "2022-12-15",
+      "change_bp": 50,
+      "target_low_pct": 4.25,
+      "target_high_pct": 4.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2023-02-02",
+      "date": "2023-02-02",
+      "change_bp": 25,
+      "target_low_pct": 4.5,
+      "target_high_pct": 4.75,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2023-03-23",
+      "date": "2023-03-23",
+      "change_bp": 25,
+      "target_low_pct": 4.75,
+      "target_high_pct": 5.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2023-05-04",
+      "date": "2023-05-04",
+      "change_bp": 25,
+      "target_low_pct": 5.0,
+      "target_high_pct": 5.25,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2023-07-27",
+      "date": "2023-07-27",
+      "change_bp": 25,
+      "target_low_pct": 5.25,
+      "target_high_pct": 5.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2024-09-19",
+      "date": "2024-09-19",
+      "change_bp": -50,
+      "target_low_pct": 4.75,
+      "target_high_pct": 5.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2024-11-08",
+      "date": "2024-11-08",
+      "change_bp": -25,
+      "target_low_pct": 4.5,
+      "target_high_pct": 4.75,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2024-12-19",
+      "date": "2024-12-19",
+      "change_bp": -25,
+      "target_low_pct": 4.25,
+      "target_high_pct": 4.5,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2025-09-18",
+      "date": "2025-09-18",
+      "change_bp": -25,
+      "target_low_pct": 4.0,
+      "target_high_pct": 4.25,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2025-10-30",
+      "date": "2025-10-30",
+      "change_bp": -25,
+      "target_low_pct": 3.75,
+      "target_high_pct": 4.0,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    },
+    {
+      "id": "fed-rate-2025-12-11",
+      "date": "2025-12-11",
+      "change_bp": -25,
+      "target_low_pct": 3.5,
+      "target_high_pct": 3.75,
+      "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+      "status": "official_table_observation",
+      "date_semantics": "date as listed by Fed; not assumed announcement timestamp"
+    }
+  ]
+}
