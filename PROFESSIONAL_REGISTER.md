@@ -28,3 +28,7 @@ newsroom zapisuje kolejne niepowodzenia i termin wznowienia per źródło (15 mi
 market_sensitivity.context dołącza do prywatnego szczegółu zdarzenia opisowy model SPY i wyniki dla wspólnej macierzy aktywów. Portfel wykorzystuje pełne bieżące wagi. Miary nie przewidują kierunku ceny po informacji. Testy profilu i quant* 188/188, w tym odwrócenie zależności w końcowych 30 obserwacjach, ekstremum, waluta, brak historii i odcięcie dnia publikacji. Kontrolne, bez kalibracji rynkowej. Brak wiarygodnej historii prognoz konsensusu. Bez niej zaskoczenie pozostaje nieznane.
 
 Próba online news_v2_acceptance z publicznymi źródłami na 6145505 przetworzyła Fed 20 i EBC 15 wpisów (4 i 7 w oknie 168 h), FRED zgłosił sukces dla DFF. Odtworzenie historyczne 59 materiałów, bez pomiaru reakcji rynku. Preflight nie wykrył skonfigurowanego modelu (ConnectError). Brak kluczy SEC/Marketaux i indywidualnych usług cenowych.
+
+## 6. Noty i transmisja · częściowe
+
+13 warunkowych kanałów z kontrargumentami i wskaźnikami do obserwacji w feedzie i szczególe. Zgodność kategorii nie tworzy pozycji. Poziom B dotyczy jakościowego powiązania przy udokumentowanej relacji, poziom C oznacza brak podstaw do wyceny wpływu. Sprzeczne hipotezy nie wybierają pierwszego kierunku ani terminu. Testy profilu i news_v2 przeszły 26/26. Nie przeprowadzono niezależnej recenzji treści ani weryfikacji trafności scenariuszy.

@@ -135,3 +135,17 @@ def test_market_panel_and_holdout(clock):
     for moves in (x[:89], np.zeros_like(x), np.r_[x[1:], .6]):
         put("SPY", moves)
         assert model()["portfolio"] is None
+
+
+def test_conflicting_directions_do_not_choose_first_claim(clock):
+    import economic_intelligence as econ
+    row = lc._article(article(clock))
+    event = lc._exposure(row, {"NVDA": 1}, REG, lc._index(REG), [], [])
+    event["semantic"] = dict(claims=[dict(kind="hypothesis", subject="NVDA", article_id="test",
+                                          direction=d, horizon=h, statement="unilateral")
+                                     for d, h in [("positive", "days"), ("negative", "months")]])
+    result = econ.enrich(event, {"NVDA": 1}, REG)
+    asset, = result["affected_assets"]
+    assert asset["direction"] == "mixed" and asset["horizon"] == "unknown"
+    assert asset["reason"] != "unilateral" and result["surprise"]["standardized"] is None
+    assert result["transmission"]["id"] == "earnings" and result["return_evidence"] == "C"

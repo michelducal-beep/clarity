@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import re
 import store
+import transmission
 
 VERSION="economic-impact-v2"
 LIBRARY_VERSION="sector-mechanisms-1"
@@ -127,6 +128,11 @@ def assessment(event):
 def enrich(event,weights,registry,held=None):
     a=assessment(event)
     candidates=[]
+    channel = transmission.note(event)
+    conflict = bool(event.get("possible_conflicting_events"))
+    a.update(transmission=channel, conflicting_reports=conflict,
+             surprise={"status": "no_verified_consensus", "standardized": None},
+             return_evidence="C", expected_return=None)
     held=set(weights) if held is None else set(held)
     claims=(event.get("semantic") or {}).get("claims",[])
     for key,link in event.get("evidence",{}).items():
@@ -136,15 +142,24 @@ def enrich(event,weights,registry,held=None):
         matching=[c for c in claims if c.get("kind")=="hypothesis" and c.get("subject") and str(c["subject"]).casefold() in {key.casefold(),str(r.get("ticker","")).casefold(),str(r.get("name","")).casefold()}]
         directions={c.get("direction","uncertain") for c in matching}
         direction=next(iter(directions)) if len(directions)==1 else "mixed" if directions else "unknown"
+        if conflict or len(directions) > 1:
+            direction = "mixed" if directions else "unknown"
+        horizons = {c.get("horizon", "unknown") for c in matching}
+        documented = link.get("evidence") not in (None, "headline_match", "article mention")
         grade=a["event_grade"] if link["kind"]=="direct" else min(a["event_grade"],2)
         candidates.append(dict(asset_id=key,ticker=r.get("ticker",key),name=r.get("name",key),sector=r.get("sector"),
             weight=weights.get(key),level=LEVELS[grade],grade=grade,direction=direction,
             direction_status="unverified_hypothesis" if matching else "unknown",
             relationship=link["kind"],evidence=link.get("evidence"),path=link.get("path"),
             link_fraction=link.get("fraction"),confidence_status="documented_link_not_event_effect",
-            horizon=matching[0].get("horizon","unknown") if matching else "unknown",
-            reason=matching[0]["statement"] if matching else
-            ("Źródło wymienia instrument." if link["kind"]=="direct" else "Istnieje udokumentowane powiązanie pośrednie. Skala zmiany ceny nie jest znana."),
+            horizon=next(iter(horizons)) if len(horizons)==1 and not conflict else "unknown",
+            qualitative_level="B" if documented and channel and not conflict else "C",
+            transmission_id=channel["id"] if channel else None,
+            reason="Rozbieżne przesłanki. Kierunek wymaga weryfikacji." if conflict or len(directions)>1 else
+            matching[0]["statement"] if matching else
+            ("Dopasowanie nazwy lub symbolu w nagłówku." if link.get("evidence")=="headline_match" else
+             "Instrument oznaczony przez dostawcę." if link["kind"]=="direct" else
+             "Udział w składzie ETF znanym w dniu publikacji." if link.get("relationship")=="holdings" else "Istnieje udokumentowane powiązanie pośrednie. Skala zmiany ceny nie jest znana."),
             evidence_ids=sorted({c["article_id"] for c in matching}),))
     candidates.sort(key=lambda r:(-r["grade"],-(r["weight"] or 0),r["asset_id"]))
     # Severity and verified relevance are primary; weights only break ties.
@@ -177,7 +192,7 @@ def presentation(event,history,scenario_context,mechanisms):
     return dict(version="news-detail-v2",revision=event.get("revision"),
         sections={
             "what_happened":{"headline":event["title"],"source_reports":facts,"status":"reported_not_independently_verified"},
-            "why_it_matters":{"note":note or None,"note_status":"unverified_ai_hypothesis" if note else "awaiting_or_missing_ai",
+            "why_it_matters":{"transmission":a.get("transmission"),"note":note or None,"note_status":"unverified_ai_hypothesis" if note else "awaiting_or_missing_ai",
                               "words":words,"target_words":[60,100],"portfolio_exposure":a["portfolio_exposure"],
                               "impact":a["portfolio_level"],"mechanisms":mechanisms},
             "affected_assets":a["affected_assets"],

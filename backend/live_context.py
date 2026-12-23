@@ -377,6 +377,9 @@ def attach_impact(items, weights, registry=None):
         # No model-derived importance/direction; only deterministic exposure.
         item["ai_impact"] = None
         item["impact_v2"]=econ.enrich(item,weights,registry or {})
+        channel = item["impact_v2"]["transmission"]
+        if channel:
+            item["scenarios"] = [channel["condition"], channel["countercase"]]
     return items
 
 
