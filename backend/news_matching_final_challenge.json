@@ -1,0 +1,30 @@
+{
+  "pairs": [
+    [true,"Fed lifts benchmark rate by 25 basis points at policy meeting","Federal Reserve raises benchmark rate by 25 bps at policy meeting"],
+    [true,"Apple lowers annual revenue guidance on weaker demand","AAPL cuts full-year sales forecast because demand has softened"],
+    [true,"US payrolls revised downward for April","April US payrolls revised lower"],
+    [true,"ECB issues account of March monetary policy meeting","European Central Bank publishes minutes from March policy meeting"],
+    [true,"Bitcoin exchange temporarily halts customer withdrawals","BTC trading platform suspends customer withdrawals"],
+    [true,"NVIDIA reports Q2 earnings above analyst expectations","NVDA Q2 earnings beat estimates"],
+    [true,"UK inflation reaches 3.2% in January","January UK CPI reaches 3.2%"],
+    [true,"OPEC agrees to extend crude output cuts until October","OPEC agrees to prolong oil production cuts through October"],
+    [false,"ECB announces liquidity facility for domestic banks","Bank of England announces liquidity facility for domestic banks"],
+    [false,"Apple reports $10 billion in operating profit","Apple reports $10 million in operating profit"],
+    [false,"US CPI falls to 2.5% in August","US CPI rises to 2.5% in August"],
+    [false,"NVIDIA revenue guidance increases for Q2","NVIDIA revenue guidance increases for Q3"],
+    [false,"EU approves policy on digital asset custody","EU proposes policy on digital asset custody"],
+    [false,"Central bank cuts policy rate by 50 bps","Central bank cuts policy rate by 50%"],
+    [false,"Oil production cuts extend through September","Gas production cuts extend through September"],
+    [false,"Fed confirms liquidity measures for US banks","Fed denies liquidity measures for US banks"]
+  ],
+  "entities": [
+    ["NVDA and GLD see opposite movements",["NVDA","GLD"]],
+    ["Apple sauce producer announces price increases",[]],
+    ["NVIDIA Corporation lowers revenue guidance",["NVDA"]],
+    ["Gold futures jump as rates fall",[]],
+    ["Vanguard All-World ETF updates annual report",["VWCE"]],
+    ["AAPL and BTC feature in market analysis",["AAPL","BTC"]],
+    ["US Treasury issues new securities",[]],
+    ["Apple Watch sales expand",["AAPL"]]
+  ]
+}

@@ -1,0 +1,351 @@
+{
+  "scope": "actual accessible public inputs, no model or holdings, deterministic fallback not expert model acceptance",
+  "source_refresh": {
+    "ecb": {
+      "checked": "2026-12-20T17:13:00.252550+00:00",
+      "last_success": "2026-12-20T17:13:00.252550+00:00",
+      "status": "success",
+      "fetched": 15,
+      "items": 15,
+      "changed": 15,
+      "response_oldest": "2026-12-02T09:00:00.000000+00:00",
+      "response_newest": "2026-12-18T14:00:00.000000+00:00",
+      "query_complete": false,
+      "coverage_kind": "rss_snapshot"
+    },
+    "fed": {
+      "checked": "2026-12-20T17:13:05.219410+00:00",
+      "last_success": "2026-12-20T17:13:05.219410+00:00",
+      "status": "success",
+      "fetched": 20,
+      "items": 20,
+      "changed": 20,
+      "response_oldest": "2026-11-12T16:00:00.000000+00:00",
+      "response_newest": "2026-12-17T20:30:00.000000+00:00",
+      "query_complete": false,
+      "coverage_kind": "rss_snapshot"
+    }
+  },
+  "rows": [
+    {
+      "question": "Omów wiadomość: Christine Lagarde, Boris Vujčić: Monetary policy statement",
+      "answer": "Nie udało się wygenerować pełnej interpretacji AI. Poniżej dostępne dane z silników Clarity, bez prognoz i rekomendacji.\n\nDoniesienie źródłowe: Christine Lagarde, Boris Vujčić: Monetary policy statement (with Q&A).\nFragment publikacji: Good afternoon, the Vice-President and I welcome you to our press conference. The Governing Council today decided to raise the three key ECB interest rates by 25 basis points. The energy shock that started in March has proved more persistent over recent months. This is expected to generate stronger inflationary pressures, especially in the near term. While the impact on underlying inflation and wages has been limited so far, the full effects of the shock are still unfolding. Supported by the glo\nOgólny mechanizm (nie prognoza): decyzje banków centralnych zmieniają koszt finansowania i stopę dyskontową. Niższe stopy mogą wspierać wyceny spółek wzrostowych; reakcja banków, obligacji i walut zależy także od oczekiwań i perspektyw gospodarki. Bez treści komunikatu nie można ustalić kierunku zaskoczenia.",
+      "source_keys": [
+        "zdarzenie"
+      ],
+      "status": "partial_data",
+      "mode": "EVENT_ANALYSIS",
+      "task_mode": "ECONOMIC_EVENT_ANALYSIS",
+      "outcome": "fallback",
+      "resolved_assets": [],
+      "tools": [
+        {
+          "tool": "news",
+          "status": "returned",
+          "elapsed_ms": 4064
+        },
+        {
+          "tool": "macro",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 19070
+        },
+        {
+          "tool": "event_research",
+          "status": "returned",
+          "elapsed_ms": 7
+        }
+      ],
+      "actual_model": false
+    },
+    {
+      "question": "czy warto kupic aktualnie nvidie",
+      "answer": "Nie udało się wygenerować pełnej interpretacji AI. Poniżej dostępne dane z silników Clarity, bez prognoz i rekomendacji.\n\nKontekst analityczny (reguły Clarity, nie odpowiedź modelu): sama cena akcji ani jej spadek nie rozstrzygają, czy wycena jest atrakcyjna. Należy zestawić cenę z zyskami i przepływami pieniężnymi, dynamiką wzrostu, marżami, zadłużeniem oraz wycenami konkurentów. Silniejszy wzrost i trwałe marże mogą uzasadniać premię; spowolnienie popytu, konkurencja i wysokie oczekiwania mogą ją podważyć. Bez wystarczających aktualnych fundamentów i porównywalnych mnożników nie można potwierdzić tezy o okazji.",
+      "source_keys": [],
+      "status": "provider_unavailable",
+      "mode": "ASSET_INVESTMENT_ANALYSIS",
+      "task_mode": "ASSET_VALUATION",
+      "outcome": "fallback",
+      "resolved_assets": [
+        "NVDA"
+      ],
+      "tools": [
+        {
+          "tool": "quotes",
+          "status": "returned",
+          "elapsed_ms": 0
+        },
+        {
+          "tool": "fundamentals",
+          "status": "returned",
+          "elapsed_ms": 4
+        },
+        {
+          "tool": "history",
+          "status": "unavailable",
+          "reason": "IntegrationUnavailable",
+          "elapsed_ms": 2
+        },
+        {
+          "tool": "asset_intelligence",
+          "status": "missing",
+          "elapsed_ms": 3
+        },
+        {
+          "tool": "relationships",
+          "status": "returned",
+          "elapsed_ms": 6
+        },
+        {
+          "tool": "news",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 14
+        },
+        {
+          "tool": "macro",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 19026
+        },
+        {
+          "tool": "research",
+          "status": "missing",
+          "elapsed_ms": 6
+        }
+      ],
+      "actual_model": false
+    },
+    {
+      "question": "ale ogolnie czy teraz jest dobra okazja do zakupu nvidia bo jest tanio",
+      "answer": "Nie udało się wygenerować pełnej interpretacji AI. Poniżej dostępne dane z silników Clarity, bez prognoz i rekomendacji.\n\nKontekst analityczny (reguły Clarity, nie odpowiedź modelu): sama cena akcji ani jej spadek nie rozstrzygają, czy wycena jest atrakcyjna. Należy zestawić cenę z zyskami i przepływami pieniężnymi, dynamiką wzrostu, marżami, zadłużeniem oraz wycenami konkurentów. Silniejszy wzrost i trwałe marże mogą uzasadniać premię; spowolnienie popytu, konkurencja i wysokie oczekiwania mogą ją podważyć. Bez wystarczających aktualnych fundamentów i porównywalnych mnożników nie można potwierdzić tezy o okazji.",
+      "source_keys": [],
+      "status": "provider_unavailable",
+      "mode": "ASSET_INVESTMENT_ANALYSIS",
+      "task_mode": "ASSET_VALUATION",
+      "outcome": "fallback",
+      "resolved_assets": [
+        "NVDA"
+      ],
+      "tools": [
+        {
+          "tool": "quotes",
+          "status": "returned",
+          "elapsed_ms": 0
+        },
+        {
+          "tool": "fundamentals",
+          "status": "returned",
+          "elapsed_ms": 1
+        },
+        {
+          "tool": "history",
+          "status": "unavailable",
+          "reason": "IntegrationUnavailable",
+          "elapsed_ms": 1
+        },
+        {
+          "tool": "asset_intelligence",
+          "status": "missing",
+          "elapsed_ms": 4
+        },
+        {
+          "tool": "relationships",
+          "status": "returned",
+          "elapsed_ms": 3
+        },
+        {
+          "tool": "news",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 10
+        },
+        {
+          "tool": "macro",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 19056
+        },
+        {
+          "tool": "research",
+          "status": "missing",
+          "elapsed_ms": 4
+        }
+      ],
+      "actual_model": false
+    },
+    {
+      "question": "Jak inflacja wpływa na siłę nabywczą?",
+      "answer": "Model lokalny jest niedostępny; poniżej wiedza metodologiczna Clarity, nie analiza bieżących danych.\n\nDefluj skumulowany zysk. Inflacja obniża liczbę dóbr możliwych do nabycia.\n\nWyjątek: Dodatni zwrot nominalny przy wyższej inflacji oznacza stratę realną. Ograniczenie: Podatków i kosztów nie uwzględnia bez danych.",
+      "source_keys": [
+        "methodology_card"
+      ],
+      "status": "partial_data",
+      "mode": "GENERAL_ECONOMICS",
+      "task_mode": "GENERAL_ECONOMICS",
+      "outcome": "fallback",
+      "resolved_assets": [],
+      "tools": [],
+      "actual_model": false
+    },
+    {
+      "question": "Co zrobił Fed w 2022?",
+      "answer": "Nie udało się wygenerować pełnej interpretacji AI. Poniżej dostępne dane z silników Clarity, bez prognoz i rekomendacji.\n\nWybrane historyczne obserwacje z oficjalnej tabeli Fed (maksymalnie trzy, daty według tabeli; nie zwroty rynkowe):\n• 2022-09-22: zmiana +75 pb, przedział docelowy 3.00–3.25%.\n• 2022-11-03: zmiana +75 pb, przedział docelowy 3.75–4.00%.\n• 2022-12-15: zmiana +50 pb, przedział docelowy 4.25–4.50%.",
+      "source_keys": [
+        "historical_policy_records"
+      ],
+      "status": "provider_unavailable",
+      "mode": "CURRENT_MARKET_ANALYSIS",
+      "task_mode": "CURRENT_MARKET_ANALYSIS",
+      "outcome": "fallback",
+      "resolved_assets": [],
+      "tools": [
+        {
+          "tool": "macro",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 19025
+        }
+      ],
+      "actual_model": false
+    },
+    {
+      "question": "Kiedy wyniki NVIDIA?",
+      "answer": "Nie udało się wygenerować pełnej interpretacji AI. Poniżej dostępne dane z silników Clarity, bez prognoz i rekomendacji.\n\nBrak świeżego, potwierdzonego kalendarza dla tego pytania. Nie można ustalić daty publikacji.\nWynik publikacji i oczekiwania pozostają nieznane, dopóki nie ma zweryfikowanych danych.",
+      "source_keys": [
+        "tool_calendar_1"
+      ],
+      "status": "partial_data",
+      "mode": "FUTURE_EVENT_ANALYSIS",
+      "task_mode": "UPCOMING_EVENT_ANALYSIS",
+      "outcome": "fallback",
+      "resolved_assets": [
+        "NVDA"
+      ],
+      "tools": [
+        {
+          "tool": "calendar",
+          "status": "provider_unavailable",
+          "elapsed_ms": 0
+        }
+      ],
+      "actual_model": false
+    }
+  ],
+  "post_correction_replay": [
+    {
+      "question": "Co zrobił Fed w 2022?",
+      "answer": "Model lokalny jest niedostępny; poniżej wiedza metodologiczna Clarity, nie analiza bieżących danych.\n\nOddziel poziom stopy, zaskoczenie i przyszłą ścieżkę. Stopy wpływają na koszt kredytu, popyt, dyskonto i kurs.\n\nWyjątek: Obniżka wskazująca recesję może obniżyć kurs akcji. Ograniczenie: Rozkład skutków i opóźnienie są niepewne.\n\nWybrane historyczne obserwacje z oficjalnej tabeli Fed (maksymalnie trzy, daty według tabeli; nie zwroty rynkowe):\n• 2022-09-22: zmiana +75 pb, przedział docelowy 3.00–3.25%.\n• 2022-11-03: zmiana +75 pb, przedział docelowy 3.75–4.00%.\n• 2022-12-15: zmiana +50 pb, przedział docelowy 4.25–4.50%.",
+      "status": "partial_data",
+      "mode": "GENERAL_ECONOMICS",
+      "task_mode": "GENERAL_ECONOMICS",
+      "outcome": "fallback",
+      "source_keys": [
+        "methodology_card",
+        "historical_policy_records"
+      ],
+      "tools": [],
+      "actual_model": false
+    },
+    {
+      "question": "czy warto kupic aktualnie nvidie",
+      "answer": "Nie udało się wygenerować pełnej interpretacji AI. Poniżej dostępne dane z silników Clarity, bez prognoz i rekomendacji.\n\nKontekst analityczny (reguły Clarity, nie odpowiedź modelu): sama cena akcji ani jej spadek nie rozstrzygają, czy wycena jest atrakcyjna. Należy zestawić cenę z zyskami i przepływami pieniężnymi, dynamiką wzrostu, marżami, zadłużeniem oraz wycenami konkurentów. Silniejszy wzrost i trwałe marże mogą uzasadniać premię; spowolnienie popytu, konkurencja i wysokie oczekiwania mogą ją podważyć. Bez wystarczających aktualnych fundamentów i porównywalnych mnożników nie można potwierdzić tezy o okazji.",
+      "status": "partial_data",
+      "mode": "ASSET_INVESTMENT_ANALYSIS",
+      "task_mode": "ASSET_VALUATION",
+      "outcome": "fallback",
+      "source_keys": [],
+      "tools": [
+        {
+          "tool": "quotes",
+          "status": "returned",
+          "elapsed_ms": 0
+        },
+        {
+          "tool": "fundamentals",
+          "status": "returned",
+          "elapsed_ms": 3
+        },
+        {
+          "tool": "history",
+          "status": "unavailable",
+          "reason": "IntegrationUnavailable",
+          "elapsed_ms": 2
+        },
+        {
+          "tool": "asset_intelligence",
+          "status": "missing",
+          "elapsed_ms": 2
+        },
+        {
+          "tool": "relationships",
+          "status": "returned",
+          "elapsed_ms": 7
+        },
+        {
+          "tool": "news",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 171
+        },
+        {
+          "tool": "macro",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 19054
+        },
+        {
+          "tool": "research",
+          "status": "missing",
+          "elapsed_ms": 4
+        }
+      ],
+      "actual_model": false
+    },
+    {
+      "question": "ale ogolnie czy teraz jest dobra okazja do zakupu nvidia bo jest tanio",
+      "answer": "Nie udało się wygenerować pełnej interpretacji AI. Poniżej dostępne dane z silników Clarity, bez prognoz i rekomendacji.\n\nKontekst analityczny (reguły Clarity, nie odpowiedź modelu): sama cena akcji ani jej spadek nie rozstrzygają, czy wycena jest atrakcyjna. Należy zestawić cenę z zyskami i przepływami pieniężnymi, dynamiką wzrostu, marżami, zadłużeniem oraz wycenami konkurentów. Silniejszy wzrost i trwałe marże mogą uzasadniać premię; spowolnienie popytu, konkurencja i wysokie oczekiwania mogą ją podważyć. Bez wystarczających aktualnych fundamentów i porównywalnych mnożników nie można potwierdzić tezy o okazji.",
+      "status": "partial_data",
+      "mode": "ASSET_INVESTMENT_ANALYSIS",
+      "task_mode": "ASSET_VALUATION",
+      "outcome": "fallback",
+      "source_keys": [],
+      "tools": [
+        {
+          "tool": "quotes",
+          "status": "returned",
+          "elapsed_ms": 0
+        },
+        {
+          "tool": "fundamentals",
+          "status": "returned",
+          "elapsed_ms": 2
+        },
+        {
+          "tool": "history",
+          "status": "unavailable",
+          "reason": "IntegrationUnavailable",
+          "elapsed_ms": 1
+        },
+        {
+          "tool": "asset_intelligence",
+          "status": "missing",
+          "elapsed_ms": 2
+        },
+        {
+          "tool": "relationships",
+          "status": "returned",
+          "elapsed_ms": 5
+        },
+        {
+          "tool": "news",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 11
+        },
+        {
+          "tool": "macro",
+          "status": "insufficient_evidence",
+          "elapsed_ms": 19029
+        },
+        {
+          "tool": "research",
+          "status": "missing",
+          "elapsed_ms": 5
+        }
+      ],
+      "actual_model": false
+    }
+  ]
+}

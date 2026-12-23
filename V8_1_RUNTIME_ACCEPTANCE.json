@@ -1,0 +1,38 @@
+{
+  "mode": "Preflight",
+  "preflight": {
+    "application_commit": null,
+    "application_fingerprint": "8bb7b584dd8f1062ddbf320f541949d25696583d1d913c2f56fad095d3a39155",
+    "ram": {
+      "status": "measured",
+      "total_bytes": 10451402752,
+      "available_bytes": 9324068864
+    },
+    "model_configured": false,
+    "model_tag": null,
+    "provider_configuration": {
+      "EODHD_API_KEY": false,
+      "TWELVE_DATA_API_KEY": false,
+      "SEC_USER_AGENT": false,
+      "COINGECKO_API_KEY": false,
+      "MARKETAUX_API_KEY": false,
+      "FRED_API_KEY": false
+    },
+    "gpu": {
+      "status": "not_available"
+    },
+    "requested_context": 8192,
+    "requested_thinking": false,
+    "status": "BLOCKED_EXTERNAL",
+    "reason": "ConnectError"
+  },
+  "status": "BLOCKED_EXTERNAL",
+  "release_ready": false,
+  "gpu_samples": {
+    "status": "not_available",
+    "samples": 0,
+    "interval_seconds": 2,
+    "peak_observed": [],
+    "scope": "device-wide, observed samples not true peak"
+  }
+}

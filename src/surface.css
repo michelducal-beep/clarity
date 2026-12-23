@@ -1,0 +1,608 @@
+main:has(.surface) {
+  max-width: 510px;
+  margin: auto;
+  padding: calc(6px + env(safe-area-inset-top)) 16px 110px;
+  background: #020e19;
+  min-height: 100dvh;
+}
+main:has(.surface) header {
+  min-height: 44px;
+  margin: 0 6px;
+  font-size: 23px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+main:has(.surface) .demo {
+  background: none;
+  border: none;
+  padding: 0 5px;
+  margin: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #a8bed3;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+main:has(.surface) .demo button {
+  font-size: 12px;
+  color: #75caff;
+  min-height: 32px;
+  padding: 0;
+}
+main:has(.surface) .demo:before {
+  display: none;
+}
+main .surface .horizon {
+  min-height: 105px;
+  margin-bottom: 4px;
+  padding-top: 13px;
+}
+main .surface .horizon strong {
+  font-size: clamp(20px, 5.9vw, 28px);
+  line-height: 1.13;
+  max-width: 79%;
+  letter-spacing: -0.7px;
+}
+.surface :is(.focus article, .rating, .shortcut, .three button, .tabs) {
+  border: 1px solid #20354a;
+  background: linear-gradient(155deg, #102338, #041422 82%);
+  border-radius: 14px;
+  padding: 12px;
+  margin: 10px 0;
+}
+.surface .compact {
+  display: grid;
+  grid-template-columns: 63% 37%;
+  align-items: center;
+  min-height: 98px;
+}
+.surface .compact button {
+  text-align: left;
+  padding: 0;
+  font-size: 13px;
+}
+.surface :is(.compact, .total) strong {
+  display: block;
+  font-size: clamp(22px, 6.9vw, 32px);
+  line-height: 1.4;
+  letter-spacing: -0.8px;
+}
+.surface .compact button > span {
+  font-size: clamp(10px, 3vw, 14px);
+  white-space: nowrap;
+  font-weight: 650;
+}
+.surface .compact small {
+  font-size: 10px;
+  color: #dae7f6;
+}
+.surface .compact .curve svg {
+  width: 100%;
+  height: 64px;
+}
+.surface .curve input[type="range"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.surface .curve input:focus-visible {
+  position: static;
+  width: 100%;
+  height: 30px;
+  clip-path: none;
+}
+.surface .three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+main .surface .three button {
+  margin: 0;
+  padding: 9px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: column;
+  text-align: center;
+  min-height: 117px;
+  font-size: clamp(11px, 3vw, 14px);
+  line-height: 1.22;
+}
+.three meter {
+  width: 76%;
+  accent-color: #00eaba;
+}
+.three strong {
+  font-size: clamp(17px, 5vw, 24px);
+}
+.three small,
+.arc small {
+  font-size: 11px;
+  font-weight: 400;
+  color: #d9e8f9;
+}
+.arc {
+  position: relative;
+  width: 86%;
+  max-width: 138px;
+  text-align: center;
+}
+.arc svg {
+  width: 100%;
+  display: block;
+}
+.arc b {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  font-size: 17px;
+}
+main .surface h2,
+main .surface h2 button {
+  font-size: clamp(15px, 4.2vw, 20px);
+  font-weight: 680;
+  letter-spacing: -0.45px;
+  text-align: left;
+  margin: 16px 0 6px;
+  line-height: 1.25;
+}
+main .surface h2 button {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 32px;
+}
+.surface h2 button span {
+  float: right;
+  color: #44bfff;
+}
+.surface .story.row {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  gap: 10px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #142539;
+  border-radius: 0;
+  padding: 9px 2px;
+  margin: 0;
+  text-align: left;
+  align-items: center;
+}
+.surface .story b {
+  font-size: 13px;
+  color: white;
+}
+.surface .story small {
+  display: block;
+  color: #cad9e8;
+  font-size: 12px;
+}
+.surface .story em {
+  font-size: 11px;
+  color: #8cdcff;
+  background: #092233;
+  border: 1px solid #174566;
+  padding: 4px;
+  border-radius: 16px;
+  font-style: normal;
+}
+.surface .visual {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.surface .visual > * {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.surface .visual .fedArt {
+  background-size: 1400% auto;
+  background-position: 85% 13.7%;
+}
+.surface .visual.wide {
+  width: 100%;
+  height: 150px;
+  mask-image: linear-gradient(black 52%, transparent);
+  margin-bottom: -40px;
+}
+.surface .visual.wide .fedArt {
+  background-size: 322% auto;
+  background-position: 97.8% 12.9%;
+}
+.surface .visual.wide .insignia {
+  width: 88px;
+  height: 88px;
+}
+.eventCover small,
+.eventCover h1 {
+  position: relative;
+  margin: 4px 5px;
+  font-size: 23px;
+  line-height: 1.1;
+}
+.eventCover small {
+  font-size: 13px;
+}
+main .surface .shortcut {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  align-items: center;
+  padding: 9px 12px;
+  margin: 5px 0;
+  font-size: 14px;
+}
+.surface .shortcut svg {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  color: #29ceff;
+  background: #092742;
+  border-radius: 8px;
+  flex: none;
+}
+.surface .shortcut span {
+  flex: 1;
+}
+.surface .shortcut small {
+  display: block;
+  font-size: 12px;
+}
+main .surface .tabs {
+  display: flex;
+  padding: 2px;
+  border-radius: 18px;
+}
+.surface .tabs button {
+  flex: auto;
+  font-size: clamp(11px, 3.2vw, 15px);
+  padding: 4px 2px;
+  min-height: 34px;
+  border-radius: 16px;
+}
+.surface .tabs button[aria-pressed="true"] {
+  background: linear-gradient(#189aff, #0054b5);
+  color: white;
+}
+.total {
+  padding: 10px;
+  font-size: 14px;
+}
+.total small {
+  float: right;
+  border: 1px solid #28435e;
+  padding: 5px;
+  border-radius: 12px;
+}
+.surface .rating > div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 13px;
+}
+.surface .rating h2 {
+  margin-top: 0;
+}
+.surface .rating .arc {
+  width: 42%;
+  flex: none;
+}
+.surface .rating .arc b {
+  font-size: 23px;
+}
+.surface .focus .mix {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 6px;
+  align-items: center;
+}
+.surface .mixToggle {
+  grid-column: 1/-1;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 650;
+}
+.surface .mix svg {
+  width: 100%;
+}
+.surface .curve svg {
+  width: 100%;
+}
+.surface .curve output[hidden] {
+  display: none;
+}
+.surface .curve {
+  position: relative;
+}
+.surface .rangeChoice {
+  width: auto;
+  font-size: 12px;
+  padding: 3px;
+  min-height: 28px;
+}
+main .surface .focus .mix {
+  display: block;
+}
+.surface .structure {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: 8%;
+  align-items: center;
+}
+.surface .structure .row {
+  font-size: 14px;
+  white-space: nowrap;
+  word-break: normal;
+}
+main .wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+main .wordmark i.brandmark {
+  display: inline-block;
+  width: 25px;
+  height: 25px;
+  flex: none;
+  margin: 0;
+}
+main .surface h2 button {
+  color: white;
+}
+main .surface .visual.wide .fedArt {
+  background-position: 97.8% 12.4%;
+  mask-image: linear-gradient(black 50%, transparent 78%);
+}
+.surface .visual.wide {
+  margin-bottom: -49px;
+}
+.surface .pick,
+.conversation form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.surface .pick select {
+  flex: 1;
+  min-width: 0;
+}
+.surface .allocation,
+.surface .conversation article,
+.surface .conversation form {
+  background: linear-gradient(145deg, #102337, #041422);
+  padding: 13px;
+  border: 1px solid #20354a;
+  border-radius: 14px;
+}
+.surface .allocation h2 {
+  margin: 0 0 3px;
+}
+.allocation > div {
+  height: 110px;
+  margin: 17px 0 23px;
+  display: flex;
+  gap: 10px;
+}
+.allocation > div > div {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  position: relative;
+}
+.allocation > div > div > div {
+  background: linear-gradient(#148df9, #005fad);
+  width: 45%;
+  max-width: 43px;
+  position: relative;
+  border-radius: 5px 5px 0 0;
+}
+.allocation > div > div > div + div {
+  background: linear-gradient(#81caff, #2592d8);
+}
+.allocation span {
+  color: #75caff;
+}
+.allocation b,
+.allocation div small {
+  position: absolute;
+  font-size: 11px;
+  bottom: -21px;
+}
+.allocation div small {
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.conversation {
+  padding: 24px 2px;
+}
+.conversation h1 {
+  margin: 60px 0 30px;
+  font-size: 29px;
+  letter-spacing: -1px;
+  max-width: 310px;
+}
+.surface .conversation p {
+  margin: 16px 0 12px auto;
+  width: fit-content;
+  background: #075eb8;
+  padding: 10px 16px;
+  border-radius: 18px 18px 3px;
+  color: white;
+}
+.conversation article {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.prompts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.prompts button {
+  padding: 9px 13px;
+  border: 1px solid #254661;
+  color: #a6d9ff;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.surface .conversation form input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+}
+.conversation form button {
+  background: #087de7;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+}
+.conversation details {
+  margin-top: 24px;
+}
+@media (max-width: 360px) {
+  .surface .structure {
+    gap: 4%;
+  }
+  .surface .story.row {
+    gap: 6px;
+  }
+  .surface .story b {
+    font-size: 12px;
+  }
+  .surface .three button {
+    overflow-wrap: anywhere;
+  }
+  .surface .compact button > span {
+    white-space: normal;
+  }
+}
+.surface .eventStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #071625;
+  border: 1px solid #20354a;
+  border-radius: 12px;
+  padding: 10px 0;
+}
+.eventStats span {
+  padding-left: 10px;
+  font-size: 12px;
+}
+.eventStats span + span {
+  border-left: 1px solid #22354c;
+}
+.eventStats b {
+  display: block;
+  font-size: 17px;
+  margin-top: 3px;
+}
+.surface .storyFork > svg {
+  display: none;
+}
+.surface .storyFork > small {
+  display: none;
+}
+.surface .storyFork button {
+  background: linear-gradient(130deg, #102338, #041422);
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.surface .structure .row {
+  white-space: normal;
+  overflow-wrap: normal;
+  gap: 5px;
+  font-size: 13px;
+}
+.surface .structure .row b {
+  white-space: nowrap;
+}
+.allocation div small {
+  white-space: nowrap;
+  width: max-content;
+}
+.surface[data-page="sim"] label {
+  margin: 8px 0;
+}
+.surface[data-page="sim"] input,
+.surface[data-page="sim"] select {
+  margin: 4px 0;
+}
+@media (min-width: 700px) {
+  body:has(.surface) {
+    background: radial-gradient(ellipse at top, #102b47, #010912 72%) fixed;
+  }
+  main:has(.surface) {
+    box-shadow: 0 0 70px #0005;
+  }
+}
+main .surface .primary {
+  background: linear-gradient(#1b9cff, #0053b4);
+  color: white;
+  border-radius: 14px;
+  min-height: 47px;
+  font-weight: 650;
+}
+.surface .storyFork {
+  margin: 5px 0;
+}
+.surface .storyFork button {
+  min-height: 54px;
+}
+.surface .focus .shortcut:first-of-type {
+  margin-top: 13px;
+}
+.surface .tabs button {
+  min-height: 39px;
+}
+main:has(.surface) .cdock button[aria-current="page"] svg {
+  filter: drop-shadow(0 0 7px #0087ff70);
+  stroke-width: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+main .surface .focus article.mix{padding:10px 13px}
+main .surface .mixToggle{padding:0;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;color:#f5f8ff}
+.surface .mix .structure{margin:2px 0}
+.surface .mix .structure svg{max-width:116px;height:auto}
+.surface .focus .rankbars meter{height:20px;width:100%;appearance:none;background:transparent}
+.surface .rankbars meter::-webkit-meter-bar,.surface .three meter::-webkit-meter-bar{background:#172d42;border:0}
+.surface .three meter::-webkit-meter-optimum-value{background:#0ae4bc}
+.surface .three meter{height:18px}
+.surface .total{padding:6px 9px}
+.surface .curve.detailed .rangeChoice{position:absolute;right:0;top:-37px;max-width:100px}
+.surface .total small{margin-top:0}
+.surface .curve.detailed{margin-top:12px}
+main .surface[data-page=sim] label{font-size:14px;color:#eef6ff;font-weight:600}
+main .surface[data-page=sim] input[type=range]{accent-color:#078dfe}
+main .surface .allocation{padding:11px 14px}
+main .surface .allocation>div{height:90px}
+main .surface .rating h2{margin-top:0}
+main .surface .three button{min-height:118px}
+main .surface .storyFork{margin:4px 0 8px}
+main .surface .storyFork button{padding:7px 10px;min-height:48px}
+main .surface .eventCover+p{margin:6px 0;font-size:14px}
+main .surface .eventStats+details{margin:4px 0}
+main .surface .storyFork+.primary{margin:5px 0 14px}

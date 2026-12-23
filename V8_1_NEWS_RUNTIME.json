@@ -1,0 +1,138 @@
+{
+  "mode": "News",
+  "preflight": {
+    "application_commit": null,
+    "model_configured": false,
+    "model_tag": null,
+    "provider_configuration": {
+      "EODHD_API_KEY": false,
+      "TWELVE_DATA_API_KEY": false,
+      "SEC_USER_AGENT": false,
+      "COINGECKO_API_KEY": false,
+      "MARKETAUX_API_KEY": false,
+      "FRED_API_KEY": false
+    },
+    "gpu": {
+      "status": "not_available"
+    },
+    "requested_context": 8192,
+    "requested_thinking": false,
+    "status": "BLOCKED_EXTERNAL",
+    "reason": "ConnectError"
+  },
+  "status": "BLOCKED_EXTERNAL",
+  "release_ready": false,
+  "news_coverage": {
+    "window_hours": 168,
+    "start": "2026-12-13T04:05:16.922796+00:00",
+    "end": "2026-12-20T04:05:16.922796+00:00",
+    "sources": {
+      "fed": {
+        "changed": 20,
+        "checked": "2026-12-20T04:05:08.461791+00:00",
+        "coverage_kind": "rss_snapshot",
+        "fetched": 20,
+        "items": 20,
+        "last_success": "2026-12-20T04:05:08.461791+00:00",
+        "query_complete": false,
+        "response_newest": "2026-12-17T20:30:00.000000+00:00",
+        "response_oldest": "2026-11-12T16:00:00.000000+00:00",
+        "source": "fed",
+        "status": "success",
+        "configured": true,
+        "archive_count": 3,
+        "oldest": "2026-12-17T16:00:00+00:00",
+        "newest": "2026-12-17T20:30:00+00:00",
+        "completeness": "unknown"
+      },
+      "ecb": {
+        "changed": 15,
+        "checked": "2026-12-20T04:05:13.634355+00:00",
+        "coverage_kind": "rss_snapshot",
+        "fetched": 15,
+        "items": 15,
+        "last_success": "2026-12-20T04:05:13.634355+00:00",
+        "query_complete": false,
+        "response_newest": "2026-12-18T14:00:00.000000+00:00",
+        "response_oldest": "2026-12-02T09:00:00.000000+00:00",
+        "source": "ecb",
+        "status": "success",
+        "configured": true,
+        "archive_count": 6,
+        "oldest": "2026-12-14T15:00:00+00:00",
+        "newest": "2026-12-18T14:00:00+00:00",
+        "completeness": "unknown"
+      },
+      "sec": {
+        "source": "sec",
+        "configured": false,
+        "status": "not_configured",
+        "archive_count": 0,
+        "oldest": null,
+        "newest": null,
+        "completeness": "unknown"
+      },
+      "marketaux": {
+        "source": "marketaux",
+        "configured": false,
+        "status": "not_configured",
+        "archive_count": 0,
+        "oldest": null,
+        "newest": null,
+        "completeness": "unknown"
+      },
+      "fred": {
+        "source": "fred",
+        "configured": true,
+        "status": "not_polled",
+        "archive_count": 0,
+        "oldest": null,
+        "newest": null,
+        "completeness": "not_applicable"
+      }
+    },
+    "status": "coverage_unconfirmed",
+    "source_scope": "configured sources only; RSS snapshots are not exhaustive archives"
+  },
+  "calendar_fetch": {
+    "status": "success",
+    "parsed": 313,
+    "invalid": 0
+  },
+  "calendar": {
+    "status": "success",
+    "source": "BLS",
+    "source_url": "https://www.bls.gov/schedule/news_release/bls.ics",
+    "last_success": "2026-12-20T04:05:16.923891+00:00",
+    "coverage": "BLS official release calendar only; not a personalized impact ranking",
+    "days": 14,
+    "items": [
+      {
+        "event_state": "scheduled",
+        "id": "1f186c8b098b68d53722b655ab7307e6f850cba6a0afed638d3e6df4db804cc9",
+        "kind": "economic_release",
+        "original_time": "20261230T100000",
+        "retrieved_at": "2026-12-20T04:05:16.923891+00:00",
+        "revision": "87f770117c3c0d61346dd4dfdecfd668b64c84cb94c6dee1c076aef15b710917",
+        "schedule_status": "confirmed",
+        "scheduled_at": "2026-12-30T15:00:00+00:00",
+        "sequence": 1,
+        "source": "BLS",
+        "source_url": "https://www.bls.gov/schedule/news_release/bls.ics",
+        "timezone": "America/New_York",
+        "title": "Metropolitan Area Employment and Unemployment (Monthly)"
+      }
+    ]
+  },
+  "semantic": {
+    "status": "BLOCKED_EXTERNAL",
+    "evaluated": 0
+  },
+  "gpu_samples": {
+    "status": "not_available",
+    "samples": 0,
+    "interval_seconds": 2,
+    "peak_observed": [],
+    "scope": "device-wide, observed samples not true peak"
+  }
+}

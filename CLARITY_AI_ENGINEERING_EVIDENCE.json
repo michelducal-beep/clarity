@@ -1,0 +1,71 @@
+{
+  "baseline": {
+    "develop": "fd801191b662bd03d78d45e2207917958f88f8c1",
+    "main": "c6f0c145dc41bd55945c1f1032d11646f2db5c25",
+    "ci_run": 50579594207,
+    "ci_conclusion": "success"
+  },
+  "scope": "Clarity AI only",
+  "register": "CLARITY_AI_COMPLETION_REGISTER.md",
+  "engineering": {
+    "requirements": {
+      "AI-001": "COMPLETE",
+      "AI-002": "COMPLETE",
+      "AI-003": "INCOMPLETE",
+      "AI-004": "INCOMPLETE",
+      "AI-005": "INCOMPLETE",
+      "AI-006": "INCOMPLETE",
+      "AI-007": "INCOMPLETE",
+      "AI-008": "INCOMPLETE",
+      "AI-009": "INCOMPLETE",
+      "AI-010": "INCOMPLETE",
+      "AI-011": "COMPLETE",
+      "AI-012": "COMPLETE",
+      "AI-013": "INCOMPLETE",
+      "AI-014": "INCOMPLETE",
+      "AI-015": "INCOMPLETE",
+      "AI-016": "COMPLETE",
+      "AI-017": "COMPLETE",
+      "AI-018": "COMPLETE",
+      "AI-019": "COMPLETE"
+    },
+    "complete": 8,
+    "total": 19,
+    "percent": 42.11,
+    "remaining": 11
+  },
+  "external_acceptance": {
+    "pending": 3,
+    "counted_as_engineering": false
+  },
+  "previous_module_rubric_percent": 80,
+  "independent_quality_score": null,
+  "reports": [
+    "CLARITY_AI_KNOWLEDGE_COVERAGE.json",
+    "CLARITY_AI_RAG_EVIDENCE.json",
+    "CLARITY_AI_ACTUAL_PUBLIC.json",
+    "CLARITY_AI_RUNTIME_ACCEPTANCE.json",
+    "CLARITY_AI_INTEGRATION_ACCEPTANCE.json"
+  ],
+  "programming_status": "PROGRAMMING_INCOMPLETE",
+  "production_status": "PRODUCTION_ACCEPTANCE_PENDING",
+  "release_ready": false,
+  "verified_remote_ci": {
+    "code_commit": "b95469764bdd076c1ea174457f237408a901e99d",
+    "runs": [
+      {
+        "commit": "63e7a40b9f4a1210abcf35aad65c1e6a5bbeccf4",
+        "id": 50655925034,
+        "conclusion": "success"
+      },
+      {
+        "commit": "b95469764bdd076c1ea174457f237408a901e99d",
+        "id": 50656305126,
+        "conclusion": "success"
+      }
+    ],
+    "vercel_frontend_ready": true,
+    "main_unchanged": "c6f0c145dc41bd55945c1f1032d11646f2db5c25",
+    "scope": "verified source-code commits; subsequent documentation-only receipt does not change application sources"
+  }
+}

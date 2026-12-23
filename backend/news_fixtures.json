@@ -1,0 +1,12 @@
+[
+{"title":"NVDA quarterly results beat estimates","category":"earnings","assets":["NVDA"]},
+{"title":"Apple guidance update","category":"guidance","assets":["AAPL"]},
+{"title":"Inflation and CPI surprise","category":"inflation","assets":[]},
+{"title":"SPY reacts to interest rates","category":"rates","assets":["SPY"]},
+{"title":"BTC liquidity report","category":"liquidity","assets":["BTC"]},
+{"title":"NVDA and AAPL supply chain disruption","category":"supply","assets":["NVDA","AAPL"]},
+{"title":"AAPL and NVDA merger rumor","category":"mergers","assets":["AAPL","NVDA"]},
+{"title":"Fed announces meeting agenda","category":"monetary","assets":[]},
+{"title":"New regulation for BTC","category":"regulation","assets":["BTC"]},
+{"title":"No new developments","category":"other","assets":[]}
+]

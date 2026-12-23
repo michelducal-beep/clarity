@@ -1,0 +1,607 @@
+{
+  "source": "https://www.sec.gov/files/company_tickers_exchange.json",
+  "retrieved": "2026-12-14",
+  "sha256": "d32a0bdcf3627b78ad54445932ff5a2c8b680877a2414e3cf34dae57a2f357f1",
+  "profiles": [
+    {
+      "cik": 320193,
+      "name": "Apple Inc.",
+      "ticker": "AAPL",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1652044,
+      "name": "Alphabet Inc.",
+      "ticker": "GOOGL",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 789019,
+      "name": "MICROSOFT CORP",
+      "ticker": "MSFT",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1045810,
+      "name": "NVIDIA CORP",
+      "ticker": "NVDA",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1018724,
+      "name": "AMAZON COM INC",
+      "ticker": "AMZN",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1326801,
+      "name": "Meta Platforms, Inc.",
+      "ticker": "META",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1730168,
+      "name": "Broadcom Inc.",
+      "ticker": "AVGO",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1318605,
+      "name": "Tesla, Inc.",
+      "ticker": "TSLA",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 59478,
+      "name": "ELI LILLY & Co",
+      "ticker": "LLY",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1067983,
+      "name": "BERKSHIRE HATHAWAY INC",
+      "ticker": "BRK-B",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 104169,
+      "name": "Walmart Inc.",
+      "ticker": "WMT",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 2120882,
+      "name": "SK hynix Inc.",
+      "ticker": "SKHY",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 19617,
+      "name": "JPMORGAN CHASE & CO",
+      "ticker": "JPM",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1403161,
+      "name": "VISA INC.",
+      "ticker": "V",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 723125,
+      "name": "MICRON TECHNOLOGY INC",
+      "ticker": "MU",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 2488,
+      "name": "ADVANCED MICRO DEVICES INC",
+      "ticker": "AMD",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 2115436,
+      "name": "ExxonMobil Holdings Corp",
+      "ticker": "XOM",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 200406,
+      "name": "JOHNSON & JOHNSON",
+      "ticker": "JNJ",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1141391,
+      "name": "Mastercard Inc",
+      "ticker": "MA",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 937966,
+      "name": "ASML HOLDING NV",
+      "ticker": "ASML",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1551152,
+      "name": "AbbVie Inc.",
+      "ticker": "ABBV",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 909832,
+      "name": "COSTCO WHOLESALE CORP /NEW",
+      "ticker": "COST",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 858877,
+      "name": "CISCO SYSTEMS, INC.",
+      "ticker": "CSCO",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1321655,
+      "name": "Palantir Technologies Inc.",
+      "ticker": "PLTR",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 21344,
+      "name": "COCA COLA CO",
+      "ticker": "KO",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 93410,
+      "name": "CHEVRON CORP",
+      "ticker": "CVX",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 80424,
+      "name": "PROCTER & GAMBLE Co",
+      "ticker": "PG",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1327567,
+      "name": "Palo Alto Networks Inc",
+      "ticker": "PANW",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 354950,
+      "name": "HOME DEPOT, INC.",
+      "ticker": "HD",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 310158,
+      "name": "Merck & Co., Inc.",
+      "ticker": "MRK",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 40545,
+      "name": "GENERAL ELECTRIC CO",
+      "ticker": "GE",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 731766,
+      "name": "UNITEDHEALTH GROUP INC",
+      "ticker": "UNH",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 70858,
+      "name": "BANK OF AMERICA CORP /DE/",
+      "ticker": "BAC",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1114448,
+      "name": "NOVARTIS AG",
+      "ticker": "NVS",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1108329,
+      "name": "PETROCHINA CO LTD",
+      "ticker": "PCCYF",
+      "exchange": "OTC"
+    },
+    {
+      "cik": 50863,
+      "name": "INTEL CORP",
+      "ticker": "INTC",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1413329,
+      "name": "Philip Morris International Inc.",
+      "ticker": "PM",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 901832,
+      "name": "ASTRAZENECA PLC",
+      "ticker": "AZN",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1341439,
+      "name": "ORACLE CORP",
+      "ticker": "ORCL",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1089113,
+      "name": "HSBC HOLDINGS PLC",
+      "ticker": "HSBC",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1306965,
+      "name": "Shell plc",
+      "ticker": "SHEL",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 101829,
+      "name": "RTX Corp",
+      "ticker": "RTX",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 97745,
+      "name": "THERMO FISHER SCIENTIFIC INC.",
+      "ticker": "TMO",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 895421,
+      "name": "MORGAN STANLEY",
+      "ticker": "MS",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 318154,
+      "name": "AMGEN INC",
+      "ticker": "AMGN",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1000275,
+      "name": "ROYAL BANK OF CANADA",
+      "ticker": "RY",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 18230,
+      "name": "CATERPILLAR INC",
+      "ticker": "CAT",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1094517,
+      "name": "TOYOTA MOTOR CORP/",
+      "ticker": "TM",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 51143,
+      "name": "INTERNATIONAL BUSINESS MACHINES CORP",
+      "ticker": "IBM",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1535527,
+      "name": "CrowdStrike Holdings, Inc.",
+      "ticker": "CRWD",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 97476,
+      "name": "TEXAS INSTRUMENTS INC",
+      "ticker": "TXN",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 6951,
+      "name": "APPLIED MATERIALS INC /DE",
+      "ticker": "AMAT",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1065280,
+      "name": "NETFLIX INC",
+      "ticker": "NFLX",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1596532,
+      "name": "Arista Networks, Inc.",
+      "ticker": "ANET",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1707925,
+      "name": "LINDE PLC",
+      "ticker": "LIN",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 72971,
+      "name": "WELLS FARGO & COMPANY/MN",
+      "ticker": "WFC",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 707549,
+      "name": "LAM RESEARCH CORP",
+      "ticker": "LRCX",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1000184,
+      "name": "SAP SE",
+      "ticker": "SAP",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 886982,
+      "name": "GOLDMAN SACHS GROUP INC",
+      "ticker": "GS",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1744489,
+      "name": "Walt Disney Co",
+      "ticker": "DIS",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 67088,
+      "name": "MITSUBISHI UFJ FINANCIAL GROUP INC",
+      "ticker": "MUFG",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1577552,
+      "name": "Alibaba Group Holding Ltd",
+      "ticker": "BABA",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 882095,
+      "name": "GILEAD SCIENCES, INC.",
+      "ticker": "GILD",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1571996,
+      "name": "Dell Technologies Inc.",
+      "ticker": "DELL",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 4962,
+      "name": "AMERICAN EXPRESS CO",
+      "ticker": "AXP",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 732712,
+      "name": "VERIZON COMMUNICATIONS INC",
+      "ticker": "VZ",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 63908,
+      "name": "MCDONALDS CORP",
+      "ticker": "MCD",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 811809,
+      "name": "BHP Group Ltd",
+      "ticker": "BHP",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 879764,
+      "name": "TotalEnergies SE",
+      "ticker": "TTE",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1996810,
+      "name": "GE Vernova Inc.",
+      "ticker": "GEV",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 831001,
+      "name": "CITIGROUP INC",
+      "ticker": "C",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1594805,
+      "name": "SHOPIFY INC.",
+      "ticker": "SHOP",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 77476,
+      "name": "PEPSICO INC",
+      "ticker": "PEP",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 766704,
+      "name": "WELLTOWER INC.",
+      "ticker": "WELL",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 820313,
+      "name": "AMPHENOL CORP /DE/",
+      "ticker": "APH",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1800,
+      "name": "ABBOTT LABORATORIES",
+      "ticker": "ABT",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 319201,
+      "name": "KLA CORP",
+      "ticker": "KLAC",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 753308,
+      "name": "NEXTERA ENERGY INC",
+      "ticker": "NEE",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 2070829,
+      "name": "Contemporary Amperex Technology Co., Limited/ADR",
+      "ticker": "CYATY",
+      "exchange": "OTC"
+    },
+    {
+      "cik": 947263,
+      "name": "TORONTO DOMINION BANK",
+      "ticker": "TD",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 353278,
+      "name": "NOVO NORDISK A S",
+      "ticker": "NVO",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1283699,
+      "name": "T-Mobile US, Inc.",
+      "ticker": "TMUS",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 315189,
+      "name": "DEERE & CO",
+      "ticker": "DE",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 100885,
+      "name": "UNION PACIFIC CORP",
+      "ticker": "UNP",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 2012383,
+      "name": "BlackRock, Inc.",
+      "ticker": "BLK",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 891478,
+      "name": "Banco Santander, S.A.",
+      "ticker": "SAN",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 804328,
+      "name": "QUALCOMM INC/DE",
+      "ticker": "QCOM",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 313616,
+      "name": "DANAHER CORP /DE/",
+      "ticker": "DHR",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 78003,
+      "name": "PFIZER INC",
+      "ticker": "PFE",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 6281,
+      "name": "ANALOG DEVICES INC",
+      "ticker": "ADI",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1973239,
+      "name": "ARM HOLDINGS PLC /UK",
+      "ticker": "ARM",
+      "exchange": "Nasdaq"
+    },
+    {
+      "cik": 1163165,
+      "name": "CONOCOPHILLIPS",
+      "ticker": "COP",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 887028,
+      "name": "RIO TINTO LTD",
+      "ticker": "RTNTF",
+      "exchange": "OTC"
+    },
+    {
+      "cik": 316709,
+      "name": "SCHWAB CHARLES CORP",
+      "ticker": "SCHW",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1668717,
+      "name": "Anheuser-Busch InBev SA/NV",
+      "ticker": "BUD",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 732717,
+      "name": "AT&T INC.",
+      "ticker": "T",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 47710,
+      "name": "HITACHI LTD",
+      "ticker": "HTHIY",
+      "exchange": "OTC"
+    },
+    {
+      "cik": 313838,
+      "name": "Sony Group Corp",
+      "ticker": "SONY",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 109198,
+      "name": "TJX COMPANIES INC /DE/",
+      "ticker": "TJX",
+      "exchange": "NYSE"
+    },
+    {
+      "cik": 1467373,
+      "name": "Accenture plc",
+      "ticker": "ACN",
+      "exchange": "NYSE"
+    }
+  ]
+}

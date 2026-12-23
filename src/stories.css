@@ -1,0 +1,26 @@
+svg.editorial{width:62px;height:62px;flex:none;border-radius:14px;background:#101b28}
+svg.editorial.wide{width:100%;height:auto;max-height:215px;margin-bottom:16px}
+.storyFork,.storyImpact,.storyBand,.storyBack{margin:18px 0;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;white-space:normal}
+.storyFork>svg,.storyBack>svg{max-width:480px;margin:auto}
+.storyFork>button,.storyImpact>button{display:grid;align-items:center;gap:12px;width:100%;padding:12px 8px;min-height:48px;text-align:left;border-bottom:1px solid #203043;line-height:1.45}
+.storyFork>button{grid-template-columns:24px 1fr}
+.storyFork>button[aria-pressed=true],.storyImpact>button[aria-pressed=true]{background:linear-gradient(90deg,#559cff1c,transparent)}
+.storyFork>button b{font-size:18px;text-align:center}
+.storyFork>small,.storyImpact>small,.storyBand>small,.storyBack>small{display:block;color:#a6b8ce;font-size:12px;margin:12px 0}
+.storyHead{display:flex;align-items:center;gap:16px;font-size:13px;margin:16px 0 22px}
+.storyHead svg{width:clamp(74px,23vw,110px);flex:none}
+.storyHead strong{display:block;font-size:clamp(23px,6vw,32px);letter-spacing:-.03em}
+.storyImpact>button{grid-template-columns:54px 1fr auto;font-size:14px}
+.storyImpact>button i{display:block;height:4px;background:#213043;border-radius:8px;margin-top:6px}
+.storyImpact>button small{font-size:12px}
+.storyImpact p{font-size:14px}
+.storyBand>div{height:6px;background:#28374c;position:relative;margin:20px 0;border-radius:10px}
+.storyBand i,.storyBand b,.storyBand>div:before{display:block;position:absolute;top:0;bottom:0;background:#559cff;border-radius:6px}
+.storyBand>div:before{content:"";left:50%;width:1px;top:-8px;bottom:-8px;background:#9fb3d0}
+.storyBand b{margin:-4px -7px;width:14px;background:#fff;border-radius:50%;box-shadow:0 0 0 3px #559cff59}
+.storyBand>span{display:flex;justify-content:space-between;font-size:13px}
+.storyBack b{color:#70b5ff}
+.storyBack strong{color:#62dfbd}
+.storyBack svg{touch-action:pan-y;margin-top:14px}
+@media (prefers-reduced-motion:no-preference){.storyFork g{transition:opacity .22s}}
+@media(max-width:360px){svg.editorial:not(.wide){width:44px;height:44px}.storyImpact>button{gap:6px;font-size:13px}.storyImpact>button small{font-size:11px}}

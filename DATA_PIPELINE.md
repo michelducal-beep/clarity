@@ -1,0 +1,7 @@
+# Cykl przetwarzania
+
+POST /live/factory/plan buduje plan bez pobierania danych. Szacuje próby przed użyciem pamięci, ponowieniami i pełnym odświeżeniem po rewizji. POST /live/factory/start wymaga zgody, tych samych parametrów i aktualnego skrótu. Konflikt zwraca 409. GET /live/factory/status zwraca liczebności i postęp. POST /live/factory/control/{pause,resume,cancel} steruje przebiegiem.
+
+Dla każdego instrumentu zadanie rozwiązuje tożsamość, sprawdza siedmiodniowy próg profilu, pobiera historię jeśli jest potrzebna i opcjonalnie zdarzenia. Wybór makro i wiadomości dodaje osobne zadania. Ostatnie zadanie uruchamia walidację i zamyka obserwacje. Niepowodzenie wyjątkiem pozwala na trzy próby. Status partial oznacza wykonaną pracę z brakami. Przebieg done może zawierać błędy.
+
+Po restarcie kursor wskazuje pierwsze niedokończone zadanie. Zapis karty i wersji następuje w jednej transakcji. Powtórzenie niezmienionego wpisu nie powiela wersji. Próba HTTP jest obciążana przed wysłaniem. Mechanizm nie cofa obciążenia po awarii. Harmonogram Live obsługuje regularne odświeżanie aktywnego portfela. Plan obejmuje 1–90 cykli. Od zakończenia jednego cyklu do następnego mija 24–720 godzin. Termin UTC przeżywa restart. Pauza blokuje kolejny krok, Cancel kończy plan. Wszystkie cykle dzielą jeden limit prób. Po wyczerpaniu dodatniego limitu nie rozpoczyna się następny cykl. Zwiększenie zakresu lub budżetu wymaga nowego zatwierdzenia.

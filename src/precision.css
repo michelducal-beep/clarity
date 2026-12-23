@@ -1,0 +1,937 @@
+body:has(.live),
+body:has(.demo) {
+  --ink: #f6f9ff;
+  --muted: #c5d5e5;
+  --rim: #203549;
+  --glass: linear-gradient(155deg, #102338, #041422 82%);
+  background: #050910 linear-gradient(150deg, #041221, #010b14 62%) fixed;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  scroll-padding-bottom: 100px;
+}
+main .live {
+  padding-top: 2px;
+  padding-bottom: calc(126px + env(safe-area-inset-bottom));
+}
+main .live header {
+  margin: 0 6px 8px;
+  min-height: 48px;
+}
+.live header button {
+  font-size: 20px;
+}
+.live header span button {
+  font-size: 32px;
+  min-width: 28px;
+  padding: 0;
+}
+main .live header > span {
+  font-size: clamp(18px, 5.7vw, 24px);
+  letter-spacing: -0.03em;
+}
+main .live header .future {
+  background: #0b2940;
+  border-radius: 20px;
+  font-size: 14px;
+  color: #62cfff;
+  padding-inline: 14px;
+}
+main .live :is(article, details, form),
+main .live .shortcut,
+.live .condition,
+.live .eventFacts {
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+main .live h2,
+.impactTop h3 {
+  margin: 15px 0 9px;
+  font-size: clamp(16px, 4.4vw, 19px);
+  letter-spacing: -0.03em;
+}
+main .live .segments {
+  margin: 6px 0 16px;
+}
+main .live .segments button {
+  min-height: 36px;
+  font-size: clamp(11px, 3.35vw, 15px);
+  padding: 0 3px;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+}
+main .live .segments button[aria-pressed="true"],
+main .live .primary {
+  background: linear-gradient(#189aff, #0054bd);
+  box-shadow: inset 0 1px #58c0ff;
+}
+main nav.cdock {
+  padding: 10px 0 calc(15px + env(safe-area-inset-bottom));
+  background: linear-gradient(#071727, #020d18);
+}
+main nav.cdock button {
+  font-size: 12px;
+}
+main nav.cdock [aria-current] svg {
+  filter: none;
+  fill: #0a76cf;
+}
+main .horizon:before {
+  display: none;
+}
+main .live .horizon,
+main .overview .horizon {
+  background: radial-gradient(ellipse at 93% 35%, #082b54, transparent 58%);
+  padding: 10px 12px;
+  min-height: 110px;
+  margin: 0 -16px 10px 0;
+}
+main .horizon:after,
+.fedArt {
+  content: "";
+  display: block;
+  background-image: url("../docs/design/comparisons/A.webp");
+  background-repeat: no-repeat;
+}
+main .horizon:after {
+  width: 128px;
+  height: 110px;
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  top: 0;
+  background-size: 1230px auto;
+  background-position: -276px -87px;
+  mask-image: radial-gradient(ellipse at 88% 48%, black 38%, transparent 73%);
+}
+main .horizon strong {
+  font-size: clamp(21px, 6.35vw, 29px);
+  max-width: 76%;
+}
+main .live .snapshot {
+  margin-top: 0;
+  min-height: 106px;
+  grid-template-columns: 58% 42%;
+}
+main .live .snapshot:has(.curve) .wealth {
+  font-size: clamp(20px, 6.65vw, 32px);
+  line-height: 1.45;
+}
+.live .snapshot .curve svg {
+  transform: scaleY(1.33);
+}
+.live .returns {
+  display: flex;
+  gap: 6px;
+  font-size: clamp(10px, 2.95vw, 14px);
+  white-space: nowrap;
+}
+.live .favorable {
+  color: #04edb1;
+}
+main .live .tiles button {
+  min-height: 121px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(11px, 3.21vw, 15px);
+  color: white;
+  line-height: 1.18;
+  background: var(--glass);
+  padding: 11px 6px;
+  font-weight: 600;
+}
+.live .tiles svg {
+  width: 85%;
+  max-width: 104px;
+}
+main .live .tiles strong {
+  font-size: 23px;
+}
+.live meter {
+  width: 94%;
+  height: 20px;
+  background: none;
+  border: none;
+}
+.live meter::-webkit-meter-bar {
+  background: #1b344c;
+  border: none;
+}
+.live meter::-webkit-meter-optimum-value {
+  background: linear-gradient(130deg, #06f6bd, #03afb1);
+}
+.live .tiles meter {
+  margin-bottom: 13px;
+  mask: repeating-linear-gradient(90deg, black 0 22%, transparent 22% 25%);
+}
+main .live .tension {
+  font-size: 11px;
+  text-align: right;
+  margin: 5px 0 0;
+}
+main .live .tension + h2 {
+  margin-top: 6px;
+}
+.insignia,
+.topic,
+.fedArt {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  vertical-align: middle;
+  background-color: #020810;
+  border-radius: 9px;
+  width: 33px;
+  height: 33px;
+  margin-right: 8px;
+  color: #70c6ff;
+  font-size: 12px;
+  overflow: hidden;
+}
+.insignia svg {
+  width: 80%;
+  height: 80%;
+}
+main .live .story {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 9px 0;
+  width: 100%;
+  text-align: left;
+  color: white;
+  gap: 9px;
+  border-bottom: 1px solid #142539;
+  line-height: 1.2;
+}
+.live .story b {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+main .live .story small,
+.live .shortcut small,
+.live .condition small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 3px 0 0;
+}
+main .story > :first-child {
+  width: 54px;
+  height: 54px;
+  margin: 0;
+}
+.fedArt {
+  background-size: 1210% auto;
+  background-position: 76% 14%;
+}
+.live :is(.story, .badges) em {
+  font-size: 11px;
+  border: 1px solid #385366;
+  border-radius: 14px;
+  padding: 4px 6px;
+  background: #082335;
+  color: #74deff;
+  font-style: normal;
+  align-self: start;
+}
+main .live .shortcut {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 6px 0;
+  padding: 7px 12px;
+  color: white;
+  text-align: left;
+  font-size: 22px;
+}
+.live .shortcut span {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.live .shortcut svg {
+  background: #0b263e;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 6px;
+  border-radius: 8px;
+  color: #30adff;
+}
+.live .shortcut + .shortcut svg {
+  color: #00e2bc;
+}
+main .live[data-view="5"] .shortcut {
+  min-height: 62px;
+  margin-top: 12px;
+}
+main .live .period {
+  margin-bottom: 3px;
+}
+main .live .detailed {
+  position: relative;
+}
+main .live .detailed svg {
+  max-height: 168px;
+}
+.live .rangeChoice {
+  position: absolute;
+  right: 0;
+  top: -47px;
+  width: 95px;
+  min-height: 36px;
+  padding: 3px 6px;
+  font-size: 13px;
+}
+main .live .detailed input[type="range"] {
+  opacity: 0;
+  position: absolute;
+  pointer-events: none;
+  bottom: 0;
+}
+.live .detailed output:not([hidden]) {
+  position: absolute;
+  background: #092238ee;
+  padding: 5px;
+  left: 2px;
+  top: 0;
+}
+main .live article.mix {
+  padding: 9px 13px;
+}
+.live .mixToggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  font-size: 16px;
+  font-weight: 650;
+  min-height: 28px;
+  padding: 0;
+  text-align: left;
+}
+.live .structure {
+  margin: 3px 0 0;
+  grid-template-columns: 36% minmax(0, 1fr);
+}
+.live .structure svg {
+  max-height: 134px;
+}
+.live .structure .row {
+  padding-block: 4px;
+  gap: 5px;
+}
+main .live[data-view="0"] .mix + h2 + .shortcut {
+  border-color: #0aabff;
+  box-shadow: inset 0 0 0 1px #0785f9;
+}
+main .live .analysis {
+  grid-template-columns: 1fr 1.36fr 0.85fr 1fr;
+}
+.live .factorGauge {
+  min-height: 100px;
+}
+.rankbars > div {
+  display: grid;
+  grid-template-columns: 30% 1fr 16%;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  margin-top: 7px;
+}
+.rankbars strong {
+  text-align: right;
+}
+.rankbars meter::-webkit-meter-optimum-value {
+  background: linear-gradient(90deg, #087fec, #5fc4ff);
+}
+.live .panorama {
+  height: 142px;
+  margin: 0 -16px -35px;
+  mask-image: linear-gradient(black 52%, transparent);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #114775, transparent);
+}
+.live .panorama > * {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  min-height: 0;
+}
+.live .panorama .fedArt {
+  background-size: 322% auto;
+  background-position: 97.8% 13.6%;
+  border-radius: 16px;
+}
+.live .panorama :is(.topic, .insignia) {
+  width: 100px;
+  height: 100px;
+  font-size: 24px;
+}
+.live .badges {
+  position: relative;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 6px;
+}
+.live .badges em {
+  margin-left: auto;
+  color: #ffaba6;
+  background: #2c1e28;
+}
+.live .badges span {
+  background: #133754;
+  border-radius: 16px;
+  padding: 4px 9px;
+}
+main .live .impactTop h2 {
+  font-size: 22px;
+  line-height: 1.12;
+  margin: 6px 0;
+}
+.live .impactTop p {
+  font-size: 14px;
+  margin: 4px 0;
+}
+main .live .eventFacts {
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+.live .eventFacts b {
+  font-size: 18px;
+}
+.live .band {
+  min-height: 103px;
+}
+.live .band svg {
+  display: block;
+  width: 100%;
+  max-height: 120px;
+}
+.live .band.empty {
+  display: grid;
+  place-items: center;
+  background: #091723;
+  color: #bed3e5;
+  padding: 12px;
+  border-radius: 12px;
+}
+.live .condition {
+  display: flex;
+  gap: 11px;
+  padding: 7px 10px;
+  margin: 6px 0;
+  align-items: center;
+  line-height: 1.18;
+  font-size: 14px;
+}
+.live .condition span {
+  color: #31c3ff;
+  font-size: 23px;
+}
+.live .impactTop .primary {
+  margin: 8px 0;
+}
+main .live[data-view="6"] .segments {
+  grid-template-columns: 1.25fr 1.2fr 1fr;
+}
+main .live[data-view="6"] .actionRow small {
+  display: inline;
+  margin-left: 8px;
+}
+main .live form.sim-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(104px, 1fr) auto;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  align-items: center;
+}
+.live .sim-input b {
+  grid-column: 1/-1;
+}
+main .live form.sim-input :is(input, select, button) {
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  font-size: 13px;
+  height: 44px;
+}
+main .live form.sim-input input {
+  font-size: 16px;
+}
+.live .simResult {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+main .live .simResult article {
+  margin: 0;
+  padding: 10px 12px;
+}
+.live .compare > small,
+.live .groups > small {
+  float: right;
+  font-size: 11px;
+}
+.live .compare .difference {
+  padding: 5px 0;
+  font-size: 12px;
+}
+.live .takeaway {
+  order: 3;
+  font-size: 13px;
+}
+.live .takeaway p {
+  margin: 3px 0;
+}
+.live .groups section {
+  height: 114px;
+  display: flex;
+  gap: 2%;
+  align-items: end;
+  padding-bottom: 22px;
+}
+.live .groups section div {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  position: relative;
+  min-width: 0;
+}
+.live .groups section span {
+  width: 46%;
+  max-width: 50px;
+  position: relative;
+  background: linear-gradient(#158ffa, #0054c9);
+  border-radius: 5px 5px 0 0;
+}
+.live .groups section span + span {
+  background: linear-gradient(#67ceff, #298bda);
+}
+.live .groups section strong,
+.live .groups section label {
+  position: absolute;
+  font-size: 11px;
+  width: 100%;
+  text-align: center;
+  left: 0;
+  top: -18px;
+}
+.live .groups section label {
+  top: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 355px) {
+  main .live {
+    padding-inline: 10px;
+  }
+  .live .story em {
+    display: none;
+  }
+  .live .panorama {
+    margin-inline: -10px;
+  }
+  .live .shortcut small {
+    font-size: 11px;
+  }
+  .live .groups > small,
+  .live .compare > small {
+    float: none;
+  }
+}
+
+main .live header {
+  margin-bottom: 2px;
+}
+main .live .snapshot:has(.curve) button {
+  min-height: 0;
+  padding: 0;
+}
+main .live .snapshot {
+  margin-top: 5px;
+}
+main .live .snapshot .returns {
+  margin: 4px 0;
+}
+main .live button.story b {
+  color: white;
+}
+main .live .panorama {
+  height: auto;
+  aspect-ratio: 3.15;
+  margin-bottom: -29px;
+}
+main .live .panorama .fedArt {
+  background-position: 97.8% 13.45%;
+}
+main .live .story .fedArt {
+  background-size: 680% auto;
+  background-position: 80% 14.5%;
+}
+main .live .impactTop h3 {
+  margin: 9px 0 4px;
+}
+main .live .impactTop .band small {
+  margin: 0;
+}
+main .live .impactTop .condition {
+  margin-block: 4px;
+}
+main .live .impactTop .eventFacts {
+  margin: 8px 0;
+}
+main .live .compare > small,
+main .live .groups > small {
+  float: none;
+  display: block;
+  margin: 0;
+  font-size: 11px;
+}
+main .live .groups > small {
+  color: #82c9ff;
+  display: inline;
+  margin-left: 12px;
+}
+main .live .compare .impactCompare {
+  clear: both;
+  gap: 8px;
+}
+main .live .compare .difference {
+  padding: 4px 0;
+}
+main .live[data-view="6"] button.actionRow {
+  padding: 6px 12px;
+  min-height: 44px;
+  margin: 6px 0;
+}
+main .live[data-view="6"] .segments {
+  margin: 6px 0 8px;
+}
+main .live form.sim-input {
+  margin: 7px 0 12px;
+}
+main .live form.sim-input :is(input, select, button) {
+  position: static;
+  transform: none;
+}
+main .live .groups section strong {
+  white-space: nowrap;
+  line-height: 1.2;
+}
+main .live .groups section {
+  clear: both;
+}
+main .live .groups section label {
+  margin: 0;
+  display: block;
+  padding: 3px 0;
+}
+main .live .rankbars {
+  padding-block: 15px;
+}
+main .live[data-view="2"] .shortcut {
+  min-height: 70px;
+}
+.live header > span > svg {
+  color: #159cff;
+}
+main .live .simResult .takeaway small {
+  margin: 0;
+}
+main .live .mixToggle {
+  font-weight: 700;
+}
+main .live .story small {
+  margin: 2px 0;
+}
+main .live .tiles button {
+  min-height: 127px;
+}
+main .live .period {
+  margin-top: -6px;
+}
+main .live .detailed {
+  margin-bottom: 18px;
+}
+main .live .rankbars meter {
+  appearance: none;
+  display: block;
+  height: 11px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #142b41;
+}
+main .live header button[aria-label="Aktywa"] {
+  color: #49baff;
+}
+main .live .tiles button:first-child svg {
+  display: block;
+}
+main .live .tiles button meter {
+  appearance: none;
+  height: 10px;
+  background: #193046;
+}
+main .live .horizon:after {
+  width: 127px;
+  height: 101px;
+  background-position: -277px -87px;
+  mask-image: radial-gradient(ellipse at 86% 54%, black 29%, transparent 69%);
+}
+main .live .story .fedArt {
+  background-size: 1400% auto;
+  background-position: 85% 13.7%;
+}
+main .live .panorama {
+  mask-image: linear-gradient(black 52%, transparent 84%);
+  margin-bottom: -18px;
+}
+main .live .badges {
+  margin-top: -7px;
+}
+main .live .impactTop .band {
+  margin-block: 8px;
+}
+main .live .impactTop .primary {
+  min-height: 48px;
+}
+main .live .impactTop + article {
+  margin-top: 42px;
+}
+
+main .live button.story b {
+  font-size: 14px;
+}
+main .live .simResult .takeaway {
+  padding: 9px 13px;
+}
+main .live .simResult .takeaway p {
+  font-size: 13px;
+}
+main .live .compare .difference {
+  padding: 3px 0;
+}
+main .live .simResult .groups section {
+  height: 110px;
+}
+.live .threads {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+main .live .threads details {
+  margin: 0;
+  padding: 0 12px;
+  max-width: 57%;
+}
+main .live .threads summary {
+  min-height: 40px;
+  font-size: 14px;
+}
+main .live .conversation .today {
+  background:
+    radial-gradient(circle at 100% -30%, #115d98, transparent 58%), var(--glass);
+}
+main .live .conversation .today small {
+  margin: 0;
+}
+main .live .conversation .today button {
+  padding: 0;
+  font-size: 14px;
+  color: #dcf2ff;
+}
+main .live .composer {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  gap: 4px;
+  padding: 8px 12px;
+  position: sticky;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 4;
+  align-items: center;
+  box-shadow: 0 -8px 22px #020e19;
+}
+main .live .composer :is(select, input, textarea, button, small) {
+  margin: 0;
+  padding: 5px;
+  min-width: 0;
+}
+main .live .composer :is(select, input) {
+  min-height: 37px;
+  font-size: 14px;
+}
+.live .composer > select,
+.live .composer small,
+.order {
+  grid-column: 1/-1;
+}
+.live .order {
+  display: flex;
+}
+main .live .composer button {
+  font-size: 24px;
+  border-radius: 50%;
+}
+main .live .composer textarea {
+  background: transparent;
+  border: none;
+}
+main .live .composer small {
+  font-size: 11px;
+}
+main .live .answers {
+  scroll-margin: 20px;
+}
+.live .lab input[type="range"] {
+  accent-color: #008bff;
+}
+.live .lab [aria-live] {
+  padding: 10px 0;
+  border-top: 1px solid var(--rim);
+}
+@media (max-height: 550px) {
+  body:has(.live textarea:focus) nav.cdock {
+    display: none;
+  }
+  main .live .composer {
+    bottom: 0;
+    position: relative;
+  }
+}
+
+.demo .visual {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.demo .visual > * {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.demo .visual .fedArt {
+  background-size: 1400% auto;
+  background-position: 85% 13.7%;
+}
+.demo .visual.wide {
+  width: 100%;
+  aspect-ratio: 4;
+  height: auto;
+  max-height: 215px;
+  background: #030d18;
+  mask-image: linear-gradient(black 74%, transparent);
+}
+.demo .visual.wide .fedArt {
+  background-size: 322% auto;
+  background-position: 97.8% 12.9%;
+}
+.demo .visual.wide .insignia {
+  width: 84px;
+  height: 84px;
+}
+main .live .composer textarea {
+  min-height: 54px;
+  height: 54px;
+}
+main .live .composer small[role="status"] {
+  position: static;
+  display: block;
+}
+main .live .composer {
+  margin-bottom: 20px;
+}
+main .live .simResult .takeaway {
+  margin-bottom: 10px;
+}
+main .live .compare .impactCompare svg {
+  max-height: 82px;
+}
+main .live[data-view="6"] .sim-input {
+  gap: 2px;
+}
+main .live[data-view="6"] .compare small {
+  margin: 0;
+}
+main .live .simResult .takeaway p {
+  line-height: 1.22;
+}
+main .live .simResult .takeaway small {
+  font-size: 11px;
+}
+@media (min-width: 520px) {
+  main .live .panorama {
+    max-height: 200px;
+  }
+  main .live .panorama .fedArt {
+    background-position-y: 13.6%;
+  }
+}
+@media (max-width: 355px) {
+  main .horizon:after {
+    right: -16px;
+  }
+  main .live .horizon {
+    margin-right: -10px;
+  }
+  main .live .compare .difference {
+    font-size: 11px;
+  }
+}
+
+main .live .answers .takeaway {
+  order: 4;
+}
+main .live .answers .simResult {
+  margin: 8px 0;
+}
+main .live .answers .simResult article {
+  padding: 7px 10px;
+}
+main .live .answers .groups > small {
+  float: none;
+  display: inline;
+}
+main .live .answers .compare .difference {
+  padding: 3px 0;
+}
+main .live .answers .groups section {
+  height: 104px;
+}
+main .live .answers .groups section strong {
+  font-size: 11px;
+}
+main .live[data-view="-1"] header button {
+  font-size: 14px;
+}
+main .live article .card.full {
+  background: linear-gradient(120deg, #102a42, #061727);
+}
+main .live .composer small {
+  transform: none;
+  color: #b5cbe4;
+}
+main .live .segments button:focus-visible,
+main .live button:focus-visible {
+  outline: 2px solid #6cc9ff;
+}
+main .live .detailed:focus-within svg {
+  outline: 1px solid #4dbdff;
+}

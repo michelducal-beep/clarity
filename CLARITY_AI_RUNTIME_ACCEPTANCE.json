@@ -1,0 +1,162 @@
+{
+  "mode": "Preflight",
+  "preflight": {
+    "application_commit": null,
+    "application_fingerprint": "0c38894cf2fc35afa98d8ac90d27509ff8db086baead0810c306cf43bf2f55dc",
+    "ram": {
+      "status": "measured",
+      "total_bytes": 10451402752,
+      "available_bytes": 9511989248
+    },
+    "model_configured": false,
+    "model_tag": null,
+    "provider_configuration": {
+      "EODHD_API_KEY": false,
+      "TWELVE_DATA_API_KEY": false,
+      "SEC_USER_AGENT": false,
+      "COINGECKO_API_KEY": false,
+      "MARKETAUX_API_KEY": false,
+      "FRED_API_KEY": false
+    },
+    "market_cap_opt_in": false,
+    "gpu": {
+      "status": "not_available"
+    },
+    "requested_context": 8192,
+    "requested_thinking": false,
+    "status": "BLOCKED_EXTERNAL",
+    "reason": "ConnectError"
+  },
+  "status": "BLOCKED_EXTERNAL",
+  "release_ready": false,
+  "gpu_samples": {
+    "status": "not_available",
+    "samples": 0,
+    "interval_seconds": 2,
+    "peak_observed": [],
+    "scope": "device-wide, observed samples not true peak"
+  },
+  "full_execution": {
+    "mode": "Full",
+    "preflight": {
+      "application_commit": null,
+      "application_fingerprint": "0c38894cf2fc35afa98d8ac90d27509ff8db086baead0810c306cf43bf2f55dc",
+      "ram": {
+        "status": "measured",
+        "total_bytes": 10451402752,
+        "available_bytes": 9468747776
+      },
+      "model_configured": false,
+      "model_tag": null,
+      "provider_configuration": {
+        "EODHD_API_KEY": false,
+        "TWELVE_DATA_API_KEY": false,
+        "SEC_USER_AGENT": false,
+        "COINGECKO_API_KEY": false,
+        "MARKETAUX_API_KEY": false,
+        "FRED_API_KEY": false
+      },
+      "market_cap_opt_in": false,
+      "gpu": {
+        "status": "not_available"
+      },
+      "requested_context": 8192,
+      "requested_thinking": false,
+      "status": "BLOCKED_EXTERNAL",
+      "reason": "ConnectError"
+    },
+    "status": "BLOCKED_EXTERNAL",
+    "release_ready": false,
+    "dataset_sha256": "2b5c46edf6cde8ac52ab2b09ce5688f5aad9751f9aa93b6e534bc0a75e61ca76",
+    "dataset_type": "authored development/replay corpus; not independently frozen holdout",
+    "metrics": {
+      "planned": 107,
+      "attempted": 0,
+      "remaining": 107,
+      "actual_generation_attempts": 0,
+      "completed_generations": 0,
+      "intent_labeled_count": 0,
+      "intent_accuracy": null,
+      "tool_labeled_count": 0,
+      "essential_tool_recall": null,
+      "tool_precision": null,
+      "fallback_rate": null,
+      "truncation_rate": null,
+      "truncation_denominator": 0,
+      "outcomes": {},
+      "independent_review_count": 0,
+      "independent_mean_quality": null
+    },
+    "rubric": {
+      "factual_numerical_accuracy": 25,
+      "economic_reasoning": 20,
+      "evidence_coverage": 15,
+      "direct_usefulness": 15,
+      "balanced_analysis": 10,
+      "uncertainty": 5,
+      "communication": 10
+    },
+    "rows": [],
+    "reason": "Actual local model and explicit provider authorization required",
+    "gpu_samples": {
+      "status": "not_available",
+      "samples": 0,
+      "interval_seconds": 2,
+      "peak_observed": [],
+      "scope": "device-wide, observed samples not true peak"
+    }
+  },
+  "comparison_execution": {
+    "mode": "Compare",
+    "preflight": {
+      "application_commit": null,
+      "application_fingerprint": "0c38894cf2fc35afa98d8ac90d27509ff8db086baead0810c306cf43bf2f55dc",
+      "ram": {
+        "status": "measured",
+        "total_bytes": 10451402752,
+        "available_bytes": 9433493504
+      },
+      "model_configured": false,
+      "model_tag": null,
+      "provider_configuration": {
+        "EODHD_API_KEY": false,
+        "TWELVE_DATA_API_KEY": false,
+        "SEC_USER_AGENT": false,
+        "COINGECKO_API_KEY": false,
+        "MARKETAUX_API_KEY": false,
+        "FRED_API_KEY": false
+      },
+      "market_cap_opt_in": false,
+      "gpu": {
+        "status": "not_available"
+      },
+      "requested_context": 8192,
+      "requested_thinking": false,
+      "status": "BLOCKED_EXTERNAL",
+      "reason": "ConnectError"
+    },
+    "status": "BLOCKED_EXTERNAL",
+    "release_ready": false,
+    "dataset_sha256": "2b5c46edf6cde8ac52ab2b09ce5688f5aad9751f9aa93b6e534bc0a75e61ca76",
+    "comparison_set": "Smoke",
+    "rows": [],
+    "rubric": {
+      "factual_numerical_accuracy": 25,
+      "economic_reasoning": 20,
+      "evidence_coverage": 15,
+      "direct_usefulness": 15,
+      "balanced_analysis": 10,
+      "uncertainty": 5,
+      "communication": 10
+    },
+    "review_status": "independent_review_pending",
+    "reason": "Actual local model and explicit provider authorization required",
+    "gpu_samples": {
+      "status": "not_available",
+      "samples": 0,
+      "interval_seconds": 2,
+      "peak_observed": [],
+      "scope": "device-wide, observed samples not true peak"
+    }
+  }
+}
