@@ -55,6 +55,10 @@ Po przeglądzie błędów odczytu kart sektorowych rozszerzono słownik dla wysz
 
 **Potwierdzone na rzeczywistych usługach**. Jednorazowe pobrania RSS, kalendarzy i serii DFF. Brak dowodu stałej dostępności. **Walidacja empiryczna prognoz finansowych pozostaje otwarta**. Zestawy kontrolne służą do wykrywania regresji.
 
+### Kontrola dystrybucji
+
+Po spakowaniu źródeł wykryto błąd testu Windows zakładającego obecność indeksu Git. Poprawiono sprawdzanie rzeczywistych ścieżek w archiwum bez zmiany aplikacji. Powtórki Node w repozytorium i w katalogu bez Git dały 30/30. Osobna próba z kolizją nazw została odrzucona.
+
 ### Rejestr kontynuacji
 
 P0 oznacza warunki konieczne do oceny produkcyjnej lub do pokazania wpływu liczbowego. P1 obejmuje rozszerzenia jakości analiz. P2 obejmuje szerszy odbiór i eksploatację. Numery w nawiasach odpowiadają wymaganiom. Kolejne kroki nie są uruchamiane automatycznie.

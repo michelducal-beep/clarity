@@ -81,6 +81,8 @@ Linux, Python 3.12.14 z ograniczeniami wersji linux-py312.lock, Node 24.22.3. Ko
 
 **Koszt czasowy czatu.** Pierwsze mediany z atrapami wyniosły 47,74 ms w bazie i 68,62 ms po zmianach przy zmiennym obciążeniu. Powtórzenie kolejno dla bazy, gałęzi, gałęzi i bazy dało 37,05 / 40,22 / 41,23 / 35,59 ms. Każda próba zaliczyła 150 przypadków. W powtórkach gałąź była wolniejsza o około 4–5 ms. Potrzeba więcej prób i profilowania. Node zgłaszał też ostrzeżenia o ponownym parsowaniu modułów JavaScript.
 
+**Kontrola pakietu źródłowego.** Pierwsze uruchomienie npm test bez katalogu .git dało 29/30. Test tests/module-names.test.cjs korzystał z git ls-files. W repozytorium zachowano ten mechanizm. Po rozpakowaniu ZIP test sprawdza dostarczone pliki z pominięciem katalogów generowanych i bez podążania za dowiązaniami. Po poprawce uzyskano 30/30 w obu trybach, a próba z kolizją src/App.js i src/app.tsx została prawidłowo odrzucona. To zmiana wyłącznie w teście i dokumentacji po pomiarach kodu aplikacji.
+
 ## 5. Ocena przed i po
 
 Skala porządkowa 0–10 dotyczy gotowości technicznej w opisanym zakresie. 0–2 oznacza brak działającej funkcji, 3–4 prototyp z istotną luką, 5 działającą ścieżkę z ograniczonymi kontrolami, 6 integrację z powtarzalnymi testami i brakami walidacji, 7 solidne pokrycie także sytuacji błędnych na ścieżce użytkownika, 8 dodatkową niezależną weryfikację w kilku środowiskach. 9 wymaga szerokiego odbioru na rzeczywistych danych i urządzeniach, 10 spełnienia wszystkich ustalonych kryteriów w zakresie działania. To osąd inżynierski. Brak pomiaru poprawy pozostawia ocenę bez zmiany. Nie sumuję ocen.
@@ -116,6 +118,8 @@ cd clarity-intelligence
 git log -1 --oneline
 git merge-base --is-ancestor 033f45e96511137a6f09c61ea15d71644312e503 HEAD
 ```
+
+Jeśli korzystasz z dołączonej paczki źródłowej ZIP, rozpakuj ją do nowego katalogu i przejdź do folderu zawierającego live.ps1. Pomiń polecenia Git. Kompilacja z archiwum bez metadanych Git domyślnie oznacza wersję jako lokalną.
 
 3. Na Windows z Pythonem 3.12 i Node 22.13+ uruchom w PowerShell `./live.ps1 -Mode Check`, potem `./live.ps1`. Szczegóły w [instrukcji Windows](../live-setup.md). Dla instalacji z Docker Compose v2 z obsługą --wait i Pythonem 3.12 użyj `sh setup.sh`, następnie `sh doctor.sh`. Wybierz jeden sposób i wolny port 8000. Otwórz http://127.0.0.1:8000/ bez wystawiania API do internetu.
 4. Sprawdź widok News z przykładem, następnie z pustym portfelem. Porównaj wagę pozycji z udziałem przez ETF, brak ceny, czas aktualizacji i dane źródłowe. Otwórz szczegół i zadaj pytanie publiczne oraz pytanie o własny portfel. Sprawdź rozdział zakresów i informację o braku modelu. Po zmianie wersji odśwież PWA i sprawdź wersję zasobów.
