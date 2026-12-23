@@ -304,6 +304,12 @@ def public_event_items(registry, *, assets=(), question="", limit=8):
         rows = [r for r in rows if r.get("source","").casefold()=="ecb" and
                 re.search(r"monetary policy (?:decision|statement)|interest rate decision",r["title"],re.I)]
         rows = sorted(rows,key=lambda r:r["published"],reverse=True)[:1]
+    elif not assets and re.search(r"\b(cpi|pce|gdp|payrolls?)\b", query):
+        release = re.search(r"\b(cpi|pce|gdp|payrolls?)\b", query)[1]
+        pattern = {"cpi": r"cpi|consumer price index", "pce": r"pce|personal consumption expenditures",
+                   "gdp": r"gdp|gross domestic product"}.get(release, "payrolls?")
+        rows = [r for r in rows if re.search(r"\b(?:" + pattern + r")\b", r["title"], re.I)]
+        rows.sort(key=lambda r:r["effective_publication"], reverse=True)
     elif assets:
         rows = [r for r in rows if set(assets).intersection(r.get("symbols",[]))]
     elif re.search(r"omow (?:wydarze|.*decyzj)|event impact",query):
@@ -636,6 +642,8 @@ def _validated(raw, evidence):
         [evidence["event"], evidence.get("history"), evidence.get("current_macro")],
         ensure_ascii=False,
     )
+    if set(news_events.numeric_quantities(prose)) - set(news_events.numeric_quantities(supplied)):
+        raise ValueError("Unsupported numeric magnitude or unit")
     if set(re.findall(numbers, prose)) - set(re.findall(numbers, supplied)):
         raise ValueError("Unsupported numeric claim")
     if re.search(

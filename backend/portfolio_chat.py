@@ -557,6 +557,10 @@ def synthesis_prompt(question, plan):
         parts.append("Omów przyszłe publikacje wyłącznie w zakresie potwierdzonego kalendarza. Nie zakładaj wyników ani oczekiwań. Wyjaśnij warunkowe znaczenie dla gospodarki i czynniki do obserwacji. Daty i godziny podaje osobno serwer; nie powtarzaj ich w narracji.")
     elif mode=="EVENT_ANALYSIS":
         parts.append("Omów tylko wskazane zdarzenie. Zacznij od udokumentowanych doniesień, a potem wyjaśnij transmisję przez stopy dyskontowe, kredyt, waluty i sektory, jeśli właściwe. Nagłówek nie jest treścią decyzji. Jeśli brak cytatu lub fragmentu, nie zgaduj decyzji; wyjaśnij mechanizm warunkowo. Nie wymagaj portfela.")
+    if "scenario" in plan["intents"]:
+        parts.append("Porównaj wariant bazowy, korzystny i niekorzystny. Dla każdego wskaż założenie, mechanizm i obserwację podważającą scenariusz. Nie przypisuj prawdopodobieństw.")
+    if "earnings" in plan["intents"] or "macro" in plan["intents"] or mode=="EVENT_ANALYSIS":
+        parts.append("Bez konsensusu sprzed publikacji nie stwierdzaj zaskoczenia. Odróżnij hipotezę conditional_channel od relacji źródła. Wagi całych ETF i historyczna beta nie mierzą wpływu wiadomości.")
     if "comparison" in plan["intents"]:
         parts.append("Porównaj wyłącznie wskazane spółki i zgodne okresy; peer_comparison pokazuje warunkową zgodność branży i wspólnych miar. Nie używaj nieporównywalnego EV/EBITDA dla banków i ubezpieczycieli. Brak mnożników nie zastępuj oceną na podstawie samego kursu.")
     if "risk" in plan["intents"]:
@@ -944,7 +948,12 @@ def safe_summary(facts, message, plan=None):
                 reply["answer"] += "\nDostępny nagłówek nie potwierdza treści decyzji."
             reply["sources"]["zdarzenie"]=event
             reply["status"]="partial_data"
-        if event and re.search(r"monetary|interest rate|ecb|fed",event.get("title",""),re.I):
+        channel = (event or {}).get("conditional_channel")
+        if channel:
+            reply["answer"] += ("\n\n### Mechanizm warunkowy · reguły Clarity\n" + channel["condition"] +
+                                "\n" + channel["countercase"] + "\n**Co obserwować** · " + channel["watch"] +
+                                "\nBez zweryfikowanego konsensusu nie można określić zaskoczenia.")
+        elif event and re.search(r"monetary|interest rate|ecb|fed",event.get("title",""),re.I):
             reply["answer"] += ("\nOgólny mechanizm (nie prognoza): decyzje banków centralnych zmieniają koszt finansowania i stopę dyskontową. "
                 "Niższe stopy mogą wspierać wyceny spółek wzrostowych; reakcja banków, obligacji i walut zależy także od oczekiwań i perspektyw gospodarki. "
                 "Bez treści komunikatu nie można ustalić kierunku zaskoczenia.")

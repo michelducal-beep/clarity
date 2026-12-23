@@ -32,3 +32,7 @@ Próba online news_v2_acceptance z publicznymi źródłami na 6145505 przetworzy
 ## 6. Noty i transmisja · częściowe
 
 13 warunkowych kanałów z kontrargumentami i wskaźnikami do obserwacji w feedzie i szczególe. Zgodność kategorii nie tworzy pozycji. Poziom B dotyczy jakościowego powiązania przy udokumentowanej relacji, poziom C oznacza brak podstaw do wyceny wpływu. Sprzeczne hipotezy nie wybierają pierwszego kierunku ani terminu. Testy profilu i news_v2 przeszły 26/26. Nie przeprowadzono niezależnej recenzji treści ani weryfikacji trafności scenariuszy.
+
+## 7. AI i analiza spółek · częściowe
+
+34/34 planów wobec 26/34 w kopii bazowej. Testy profilu, chat, ai i live 288/288. Router kieruje m.in. pytania o płynność, makro portfela, niespodzianki wynikowe, łańcuchy dostaw i scenariusze publiczne do właściwszych źródeł. Dodano filtr archiwum CPI/PCE/GDP/payrolls, kontekst do lokalnej syntezy, warunkową notę bez modelu, kontrolę jednostek i skali liczb w ścieżce Claude, wzorce niedozwolonych twierdzeń o konsensusie, filtr sektora i zgodności okresów oraz capex/przychody. Ograniczenia obejmują reguły leksykalne, brak dowodu poprawności semantycznej, brak testu działającego Sonnet/Qwen i brak automatycznego wysyłania zapytań do chmury. Scenariusze DCF wymagają jawnych danych użytkownika.

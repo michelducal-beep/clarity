@@ -1061,8 +1061,12 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             raise HTTPException(409,"Event revision changed; reopen article")
         event=await live_context.news_events.official_event_excerpt(event)
         facts["zdarzenie"] = {
-            k: event.get(k) for k in ("id","revision","title", "source", "published","article_evidence","content_status", "excerpt","official_excerpt_receipt", "scenarios", "analysis_status") + (("exposure","lookthrough_exposure","impact_v2") if personal else ())
+            k: event.get(k) for k in ("id","revision","title", "source", "published","article_evidence","content_status", "excerpt","official_excerpt_receipt", "scenarios", "analysis_status") + (("exposure","lookthrough_exposure","impact_v2","capital") if personal else ())
         }
+        facts["zdarzenie"]["conditional_channel"] = (event.get("impact_v2") or {}).get("transmission")
+        if personal and ctx.get("market_sensitivity", {}).get("status") == "estimated":
+            facts["historyczna_beta"] = {k: ctx["market_sensitivity"][k] for k in
+                ("version", "benchmark", "observations", "through", "portfolio", "limitations", "source")}
         if event.get("semantic"):
             facts["hipotezy_zdarzenia"] = dict(status="unverified_semantics", claims=event["semantic"]["claims"][:3],
                                                warning="Unverified public-source hypotheses, not facts, signals or predictions")

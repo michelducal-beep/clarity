@@ -149,3 +149,50 @@ def test_conflicting_directions_do_not_choose_first_claim(clock):
     assert asset["direction"] == "mixed" and asset["horizon"] == "unknown"
     assert asset["reason"] != "unilateral" and result["surprise"]["standardized"] is None
     assert result["transmission"]["id"] == "earnings" and result["return_evidence"] == "C"
+
+
+def test_plans():
+    import professional_benchmark as cases
+    rows = list(cases.routing())
+    assert len({q for q, *_ in rows}) >= 30
+    assert not [r for r in rows if not r[1]]
+
+
+def test_public_cpi_does_not_substitute_other_news(clock):
+    lc.archive_articles([article(clock)])
+    assert not lc.public_event_items(REG, question="Interpret the latest US CPI release")
+    lc.archive_articles([article(clock, "Consumer Price Index report", "Synthetic")])
+    result, = lc.public_event_items(REG, question="Interpret the latest US CPI release")
+    assert result["source"] == "Synthetic"
+
+
+def test_guarded_claims_and_fallback():
+    import chat_guard
+    import portfolio_chat
+    import transmission
+    assert "unsupported_surprise" in chat_guard.validate("Earnings beat expectations.", {})
+    evidence = dict(event={"title": "USD 5 million"}, evidence_ids=["a"])
+    bad = dict(summary="USD 5 billion", mechanisms=[], missing_data=["Brak danych"], evidence_ids=["a"],
+               scenarios=[dict(title=t, conditions="Jeśli zmieni się koszt długu") for t in ("Test", "Drugi")])
+    with pytest.raises(ValueError, match="magnitude"):
+        lc._validated(bad, evidence)
+    event = dict(title="NVIDIA earnings", category="earnings")
+    event["conditional_channel"] = transmission.note(event)
+    result = portfolio_chat.safe_summary({"zdarzenie": event}, "offline", {"mode": "EVENT_ANALYSIS"})
+    assert event["conditional_channel"]["watch"] in result["answer"]
+    assert result["status"] == "partial_data"
+
+
+def test_accounting_filter_and_period():
+    import financial_analysis as fa
+    def metric(value):
+        return dict(start="2024-01-01", value=value, quality="reported", unit="USD")
+    p = dict(status="partial", method="us_gaap_annual_usd_v2", observed_at="2024-12-31",
+             registry=dict(kind="equity", sector="Industrials"),
+             metrics=dict(capex=metric(12), revenue=metric(120)))
+    assert fa.valuation(p, {})["ratios"]["capex_to_revenue"]["value"] == pytest.approx(.1)
+    p["metrics"]["capex"]["start"] = "2024-02-01"
+    assert not fa.valuation(p, {})["ratios"]
+    for sector in ("Banks", "Insurance", None, "REIT"):
+        p["registry"]["sector"] = sector
+        assert fa.valuation(p, {})["status"] == "insufficient_evidence"
