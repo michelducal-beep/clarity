@@ -1,0 +1,14 @@
+# Clarity · rejestr prac nad analizą portfela
+
+## 1. Stan bazowy i sposób pomiaru
+
+GitHub develop i upgrade/intelligence-professional wskazywały przy pobraniu na b07e75e1e98e1d8b81acd641ba405f338480bf3b. Czysta kopia zdalna. Brak wglądu w niezapisane zmiany i konfigurację właściciela. Linux, Python 3.12.14 z backend/linux-py312.lock i Node 24.22.3. Kopia bazowa do powtórzeń przechowuje ten sam commit.
+
+Przegląd objął PWA DemoApp (src/app.tsx), FastAPI (main, live), księgę i wycenę USD, SQLite/Postgres, archiwum i procesy newsroom/news_events, graf knowledge, historię i ryzyko live_features/quant, scenariusze quant_lab, SEC i EODHD, routing, lokalny kontekst i kontrolę odpowiedzi oraz konfigurację CI. Dokumenty README, FUNCTIONALITY_MATRIX, QUANTITATIVE_MODEL_REGISTRY, NEWS_INTELLIGENCE_ARCHITECTURE, FINANCIAL_METHODOLOGY, CLARITY_AI_COMPLETION_REGISTER, trzy raporty V8.1 i SECURITY_AUDIT traktowano jako opis historyczny.
+
+* Frontend bazowy przeszedł npm ci, check, 30/30 testów Node, build i npm audit (0 zgłoszeń).
+* Nowy zestaw autorski 34 pytań dał 26 zgodnych planów w bazie. Kryterium obejmuje tryb, minimalne narzędzia, brak narzędzi portfelowych w planie publicznym, unikalność i budżet. Nie ocenia odpowiedzi modelu.
+* Qwen3 przez Ollamę jest obecny w providers.py. claude_analysis.py korzysta z ANTHROPIC_MODEL. Sam kod nie identyfikuje modelu zainstalowanego u właściciela. Oddzielny kanał Claude wymaga włączenia i zgody. Zachować rozdział publicznego artykułu i prywatnego portfela.
+* Istnieją trwałe zadania, rewizje, deduplikacja, stronicowanie, limity, walidacja źródeł i harmonogram. Brakuje odstępu po powtarzanych błędach źródła. last_published pozwala odświeżyć stary temat bez nowej treści. Ranking skali zdarzeń wyprzedza świeżość także na stronie głównej.
+* Wskaźnik /100 opiera się na heurystyce powiązań. exposure obejmuje całą wagę ETF. Skład częściowy nie uprawnia do przypisania tej wagi emitentowi. Brakuje jednego profilu, odrębnej miary rozpoznanego udziału i czytelnego rozdziału niepewności. Ryzyko Eulera już istnieje i nie mierzy skutku wiadomości.
+* Publiczny plan scenariusza może wskazać prywatny bootstrap, odrzucany później przez wykonawcę. Analiza pojedynczej spółki stosuje wskaźniki przemysłowe także w sektorze finansowym, choć porównanie spółek już stosuje filtr. Otwarta walidacja rzeczywistych danych, sprzętu, modeli i języka.
