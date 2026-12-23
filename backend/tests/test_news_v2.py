@@ -108,6 +108,10 @@ def test_event_simulation_closed_form(horizon):
     assert r["paired_difference"]["mean"]==pytest.approx(conditional-base)
     assert sum(r["contributions"]["paired_difference"])==pytest.approx(conditional-base)
     assert r["conditional"]["usd_changes"]["p50"]==pytest.approx(1000*conditional)
+    assert r["conditional"]["loss_fraction"]==float(conditional < 0)
+    assert r["asset_returns"][0]["conditional"]["p50"]==pytest.approx(1.10*1.01**horizon-1)
+    assert sum(r["histogram"]["baseline"])==sum(r["histogram"]["conditional"])==1000
+    assert len(r["histogram"]["edges"])==len(r["histogram"]["baseline"])+1
     assert r["convergence"]["max_abs"]<1e-12
     zero=quant_lab.event_project(w,data,1000,[0,0],horizon=horizon,paths=1000)
     assert zero["baseline"]==zero["conditional"] and zero["paired_difference"]["mean"]==0
@@ -207,7 +211,8 @@ def test_marketaux_does_not_certify_inconsistent_query(clock,monkeypatch,problem
     first=asyncio.run(newsroom.poll_source("marketaux",clock))
     assert first["cursor"]["page"]==2
     second=asyncio.run(newsroom.poll_source("marketaux",clock+timedelta(minutes=15)))
-    assert not second["query_complete"] and second["status"]=="parse_error" and second["cursor"] is None
+    assert not second["query_complete"] and second["status"]=="pagination_unstable"
+    assert second["cursor"]["page"]==1 and second["cursor"]["end"]==first["cursor"]["end"]
     assert len(store.records(ne.ARTICLES))==1
 
 def test_public_acceptance_does_not_pad_or_count_transport_failure(clock,monkeypatch):

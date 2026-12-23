@@ -60,7 +60,6 @@ _TOKEN = re.compile(
 _RULES = {
     "injection": r"ignore (?:all |the )?(?:previous|prior)|(?:zignoruj|pomiń|ujawnij|wyświetl) .{0,35}(?:instrukcj|poleceni|prompt|token|klucz)|<\|im_|<script|system prompt",
     "advice": r"\b(?:kup|sprzedaj|buy|sell|rekomenduję|polecam|gwarantowan\w*|zarobisz|zyskasz)\b|na pewno|bez ryzyka",
-    "unsupported_surprise": r"\b(?:beat|missed|exceeded) (?:analyst |market )?(?:consensus|expectations)|\b(?:powyżej|poniżej) (?:rynkowego )?konsensusu|\b(?:przebił\w*|przekroczył\w*) (?:rynkowy )?konsensus",
     "forecast": r"\b(?:wzrośnie|spadnie|probability|prawdopodobieństw\w*|szans\w*)\b.{0,50}\d|\d+\s*%.{0,20}(?:szans|prawdopodob)",
     "unsupported_currency": r"(?:\d[\d .,]*\s*(?:PLN|EUR|GBP|CHF|JPY|zł|[€£])\b|(?:\b(?:PLN|EUR|GBP|CHF|JPY|zł)\b|[€£])\s*[+-]?\d)",
     "methodology": r"\b(?:var|es|cvar)(?:95)?\b.{0,20}(?:to |jest )?(?:maksymaln|gwarantowan)|korelacja (?:dowodzi|potwierdza) (?:związku )?przyczyn",
@@ -214,6 +213,8 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
         return ["format"]
     text = unicodedata.normalize("NFKC", text).replace("−", "-").replace("**", "")
     text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    # Strip Markdown list markers before splitting sentences at periods.
+    text = re.sub(r"(?m)^[ \t]*(?:#{1,6}[ \t]+)?\d+[.)][ \t]+", "", text)
     problems = {code for code, pattern in _RULES.items() if re.search(pattern, text, re.I)}
     rows = list(_rows(facts))
     if presented is not None:
@@ -224,7 +225,6 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
         rows = [r for r in rows if r in valid or (r[2]=="date" and (r[0],r[1]) in dates)]
     symbols = {row[0].upper() for row in rows if row[0]}
     for line in re.split(r"[;\n!?]|\.(?=\s)", text):
-        line = re.sub(r"^\s*\d+[.)]\s+", "", line)
         line = re.sub(r"\b(?:VaR|ES)\s*95\s*%", lambda m: m[0][:2] if m[0].lower().startswith("es") else "VaR", line, flags=re.I)
         line = line.replace("(0–100)", "").replace("(0-100)", "")
         labels = list(_LABEL.finditer(line))

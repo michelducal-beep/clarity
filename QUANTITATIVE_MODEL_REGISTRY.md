@@ -71,16 +71,3 @@ Model governance: review date 19.12.2026, owner Clarity engineering; source vers
 
 ## V5 intelligence integration
 Existing mathematical engines and methods unchanged. Chat now compares same-scope historical panel receipts/data hashes, binds quant scalar claims to visible typed rows, and uses one request-local historical panel for optimization/projection/quantitative validation. V4 final CI 50523112132 success. No additional empirical market calibration or Qwen certification. Validated annual trend flags are accounting comparisons, not valuation models.
-
-## Przyrost Professional Intelligence
-
-| Wersja | Moduł i odbiorca | Wynik i ograniczenie |
-|---|---|---|
-| portfolio-profile-v1 | portfolio_profile.build → live.browser_news | wagi USD poza gotówką, HHI, metadane, pokrycie ETF i skrót wejść, każdorazowe przeliczenie |
-| capital-attribution-v1 | live_context._exposure → portfolio_profile.attribution | udział bezpośredni i pośredni przez jeden poziom ETF, osobno pełne wagi powiązanych pozycji |
-| economic-impact-v2.1 | economic_intelligence.enrich → impact_v2 | skala porządkowa, poziom jakościowy B/C, brak prognozy, brak wyliczenia zaskoczenia |
-| conditional-channels-v1 | transmission.note → feed, szczegół, kalendarz i lokalny czat | 13 scenariuszy redakcyjnych, wersja sektorowa sector-mechanisms-2 niezależna od kanałów |
-| pre-event-spy-v1 | market_sensitivity.context → szczegół, prywatny kontekst i UI | OLS USD 150–252 obserwacji, HC1, beta 60, MAE poza próbą 30, bez przyczynowości |
-| annual_accounting_ratios_v1 | financial_analysis.valuation → tool_fundamentals | dodatkowe bramki sektorowe i okresowe, capex_to_revenue jako ułamek |
-
-[Wzory i ograniczenia](FINANCIAL_METHODOLOGY.md) · [Dowody i braki](PROFESSIONAL_REGISTER.md). Status modeli jest kontrolny. Brak niezależnej kalibracji rynkowej.

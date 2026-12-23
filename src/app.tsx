@@ -1,5 +1,5 @@
-import {ResearchFeed, ResearchNote, Sensitivity, timeline, type BrowserHeadline, type NewsProfile, type MarketFit} from "./NewsResearch";
 import {MacroIntel} from "./MacroIntel";
+import {ImpactForward,type ForwardResult} from "./ImpactForward";
 import {LedgerHistory} from "./LedgerHistory";
 import {useLiveRisk,LiveRisk,RiskStatus,riskScore} from "./LiveRisk";
 import { Scenario, PairChart, type Trial } from "./Scenario";
@@ -28,7 +28,7 @@ import { Center } from "./Center";
 import { Quant, Future } from "./Quant";
 import { Research } from "./Research";
 import sec from "../backend/sec.json";
-import { useRef, useState, useEffect, useLayoutEffect, useMemo, ReactNode } from "react";
+import { Fragment, useRef, useState, useEffect, useLayoutEffect, useMemo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   beta,
@@ -167,7 +167,32 @@ window.addEventListener("clarity-analyze-asset", (e) => { pendingQuestion = Stri
 type EventReceipt = {id:string;revision?:string};
 type TurnView = { question: string; body: ReactNode; recall?: string; pending?: boolean; eventReceipt?:EventReceipt };
 type Threads = { active: TurnView[]; past: TurnView[][] };
-function ChatAnswer({result}: {result: {answer?: string; status?: string; sources?: Record<string, unknown>;diagnostics?:{outcome?:string;tools?:{tool:string;status:string}[];elapsed_ms?:number}}}) {
+type ChatQuote = {price_usd?:number;source?:string;observed_at?:string;status?:string};
+const chatUsd=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+
+function ChatSources({sources}:{sources:Record<string,unknown>}) {
+  const quotes=new Map<string,ChatQuote>();
+  const fundamentals=new Map<string,{source?:string;observed_at?:string;metrics?:Record<string,{value?:number;unit?:string}>}>();
+  for(const [ticker,row] of Object.entries((sources.notowania as Record<string,ChatQuote>|undefined)??{})) {
+    if(row.status==="success"&&typeof row.price_usd==="number"&&Number.isFinite(row.price_usd))quotes.set(ticker,row);
+  }
+  for(const [key,value] of Object.entries(sources)) {
+    if(key.startsWith("tool_quotes_")&&value&&typeof value==="object") {
+      for(const [ticker,row] of Object.entries((value as {quotes?:Record<string,ChatQuote>}).quotes??{})) {
+        if(row.status==="success"&&typeof row.price_usd==="number"&&Number.isFinite(row.price_usd))quotes.set(ticker,row);
+      }
+    }
+    if(key.startsWith("tool_fundamentals_")&&value&&typeof value==="object") {
+      for(const [ticker,row] of Object.entries(value)) {
+        if(["success","partial"].includes(row?.status)&&row.metrics&&row.observed_at)fundamentals.set(ticker,row);
+      }
+    }
+  }
+  if(!quotes.size&&!fundamentals.size)return null;
+  return <details><summary>Dane źródłowe</summary>{[...quotes].map(([ticker,row])=><p key={ticker}>{ticker} · {chatUsd.format(row.price_usd!)} · {row.source} · {row.observed_at ? new Date(row.observed_at).toLocaleString("pl-PL") : "Czas niedostępny"}</p>)}{[...fundamentals].map(([ticker,row])=><div key={ticker}><p><strong>{ticker}</strong> · {row.source} · koniec okresu {row.observed_at}</p>{Object.entries({revenue:"Przychody",net_income:"Zysk netto",operating_margin:"Marża operacyjna",operating_cash_flow:"Przepływy operacyjne",free_cash_flow:"Wolne przepływy",cash_flow_after_productive_assets:"Przepływy operacyjne po zakupie aktywów produkcyjnych"}).map(([key,label])=>{const metric=row.metrics?.[key];return typeof metric?.value==="number"&&Number.isFinite(metric.value)&&(metric.unit==="USD"||metric.unit==="fraction")?<p key={key}>{label} · {metric.unit==="USD"?chatUsd.format(metric.value):pct(metric.value)}</p>:null})}</div>)}</details>;
+}
+
+function ChatAnswer({result}: {result: {answer?: string; status?: string; sources?: Record<string, unknown>;diagnostics?:{outcome?:string}}}) {
   const quotes = result.sources?.notowania as Record<string,{price_usd?:number;source?:string;observed_at?:string;status?:string}> | undefined;
   const quote = result.status === "verified_data" && quotes ? Object.entries(quotes)[0] : undefined;
   if (quote && typeof quote[1].price_usd === "number") {
@@ -176,15 +201,9 @@ function ChatAnswer({result}: {result: {answer?: string; status?: string; source
     return <section className="clarityQuoteReply"><div className="clarityQuoteTop"><span>{ticker} · USD</span><span className="clarityQuoteState">{data.status==="success"?"Notowanie rynkowe":"Ostatnie notowanie"}</span></div><strong>{new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(data.price_usd!)}</strong><div className="clarityQuoteMeta"><span>{data.source??"Źródło nieznane"}</span><span>{at&&!isNaN(at.getTime())?at.toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Czas niedostępny"}</span></div></section>;
   }
   const outcome=result.diagnostics?.outcome;
-  const calls=result.diagnostics?.tools??[];
-  const event=result.sources?.zdarzenie as {source?:string;published?:string}|undefined;
-  const names:Record<string,string>={history:"Historia",fundamentals:"Fundamenty",portfolio_risk:"Ryzyko",macro:"Makroekonomia",news:"Wiadomości",lookthrough:"Skład ETF",quotes:"Notowania",relationships:"Powiązania",asset_intelligence:"Profil instrumentu",event_research:"Analiza zdarzeń",calendar:"Kalendarz"};
-  const caption=outcome==="fallback"?"Dane i reguły Clarity · bez interpretacji modelu":outcome==="safety_abstention"?"Interpretacja wstrzymana":outcome==="partial_synthesis"?"Niepełna odpowiedź AI · wymaga weryfikacji":result.status==="missing"||result.status==="provider_unavailable"?"Brak danych lub połączenia z modelem":result.status==="unverified_interpretation"?"Interpretacja AI · wymaga weryfikacji":"Wynik narzędzi Clarity";
+  const caption=outcome==="fallback"?"Dane i reguły Clarity · bez interpretacji modelu":outcome==="safety_abstention"?"Interpretacja wstrzymana":outcome==="partial_synthesis"?"Niepełna odpowiedź AI · wymaga weryfikacji":result.status==="missing"||result.status==="provider_unavailable"?"Brak danych lub połączenia z modelem":"Interpretacja AI · wymaga weryfikacji";
   const inline = (line:string) => line.split(/(\*\*[^*]+\*\*)/g).map((part,i)=>part.startsWith("**")&&part.endsWith("**")?<strong key={i}>{part.slice(2,-2)}</strong>:part);
-  return <div className="clarityAnswerText">{(result.answer||"Model nie zwrócił poprawnej odpowiedzi.").split(/\n+/).filter(line=>line.trim()).map((line,i)=>{const heading=line.match(/^#{1,4}\s+(.+)$/);const bullet=line.match(/^\s*[-*•]\s+(.+)$/);return heading?<h3 key={i}>{inline(heading[1])}</h3>:bullet?<div className="clarityAnswerBullet" key={i}><span aria-hidden="true">•</span><span>{inline(bullet[1])}</span></div>:<p key={i}>{inline(line)}</p>})}<small>{caption}</small>
-    {event?.source&&<small>Źródło wiadomości · {event.source} {event.published&&new Date(event.published).toLocaleDateString("pl-PL")}</small>}
-    {!!calls.length&&<details><summary>Przebieg analizy · {calls.length}</summary>{calls.map((call,i)=><p key={i}>{names[call.tool]??call.tool} · {({success:"dane dostępne",returned:"zwrócono wynik",partial:"dane częściowe",blocked_dependency:"brak wymaganych danych",unavailable:"niedostępne",insufficient_evidence:"brak podstaw",stale:"dane nieaktualne"} as Record<string,string>)[call.status]??call.status}</p>)}</details>}
-  </div>;
+  return <div className="clarityAnswerText">{(result.answer||"Model nie zwrócił poprawnej odpowiedzi.").split(/\n+/).filter(line=>line.trim()).map((line,i)=>{const heading=line.match(/^#{1,4}\s+(.+)$/);const bullet=line.match(/^\s*[-*•]\s+(.+)$/);return heading?<h3 key={i}>{inline(heading[1])}</h3>:bullet?<div className="clarityAnswerBullet" key={i}><span aria-hidden="true">•</span><span>{inline(bullet[1])}</span></div>:<p key={i}>{inline(line)}</p>})}{(outcome==="completed_synthesis"||outcome==="partial_synthesis")&&result.sources&&<ChatSources sources={result.sources}/>}<small>{caption}</small></div>;
 }
 function Conversation({
   p,
@@ -1157,15 +1176,22 @@ function exposure(p: Position, e: (typeof events)[number]) {
     share: sum(p.w.filter((_: number, i: number) => links[i])),
   };
 }
-const semanticStatus=(item:BrowserHeadline)=>item.semantic?"Hipotezy AI · niezweryfikowane":item.analysis_status==="failed"||item.analysis_status==="waiting_model"?"Analiza AI niedostępna":item.analysis_status?"Oczekuje na analizę AI":"Brak analizy AI";
-const newsLevel = (item:BrowserHeadline)=>({very_high:"Bardzo wysoki",high:"Wysoki",moderate:"Średni",low:"Niski",unknown:"Nieustalona"}[item.impact_v2?.portfolio_level??"unknown"]??"Nieustalona");
-const newsScore = (item:BrowserHeadline) => item.relevance_status==="no_documented_link"||item.relevance_status==="documented_link_unvalued" ? null : typeof item.importance==="number" ? Math.round(100*item.importance) : null;
+type BrowserHeadline = import("./Live").Item & {revision?:string;held_symbols?:string[];impact_v2?:{portfolio_level:string;event_level:string;significance_score?:number|null;portfolio_score?:number|null;portfolio_score_reason?:string;rationale?:string;affected_assets?:{asset_id:string;ticker:string;level:string;reason:string;weight:number|null}[]};image_url?:string;ai_impact?:{title:string;summary:string;importance:number;direction:string;rationale?:string};analysis_status?:string;relevance_status?:string;last_published?:string;possible_conflicting_events?:string[];article_count?:number;sources?:string[];lookthrough_exposure?:number|null;article_evidence?:{article_id:string;title:string;source:string;url?:string;content_status:string}[];semantic?:{claims:{article_id:string;quote:string;statement:string;kind:string;mechanism:string;direction:string}[];status:string}|null};
+const semanticStatus=(item:BrowserHeadline)=>item.semantic?"Hipotezy AI · wymagają weryfikacji":({failed:"Analiza AI nie powiodła się",waiting_model:"Model niedostępny · zaplanowano ponowienie",retry:"Zaplanowano ponowienie",pending:"W kolejce do analizy",running:"Analiza w toku",legacy_unprocessed:"Wpis archiwalny bez analizy",superseded:"Zastąpiono nowszą wersją",stale:"Upłynął czas na analizę"}[item.analysis_status??""]??"Brak analizy AI");
+const newsScore = (score?:number|null) => score == null ? "Nieustalona" : `${score}/100`;
+const newsPortfolioReason = (reason?:string) => ({
+  no_portfolio:"Ocena portfelowa wymaga pozycji.", valuation_unavailable:"Ocena portfelowa wymaga pełnej wyceny pozycji.",
+  no_documented_link:"Brak udokumentowanego powiązania z pozycjami.",
+  headline_only:"Źródło udostępnia tylko nagłówek.", insufficient_scale_evidence:"Brak podstaw do oceny znaczenia."
+}[reason??""]??"");
 let pendingNewsId = "";
 
-type UpcomingCalendar={status:string;source:string;items:{id:string;title:string;scheduled_at:string;source:string}[];tentative_items?:{id:string;title:string;scheduled_date:string;scheduled_end_date:string}[]};
-function useBrowserNews(p:Position, enabled=true) {
-  const snapshot = JSON.stringify({visible_positions:visiblePositions(p),demo:p.mode==="demo"});
-  const [state,setState]=useState<{scope:string;items:BrowserHeadline[];error:string;profile?:NewsProfile;upcoming?:UpcomingCalendar;fomc?:UpcomingCalendar}>({scope:"",items:[],error:""});
+type CalendarRelease={id:string;title:string;scheduled_at?:string;scheduled_date?:string;source:string};
+type UpcomingCalendar={status:string;source:string;items:CalendarRelease[];last_success?:string;last_verified_items?:CalendarRelease[];tentative_items?:{id:string;title:string;scheduled_date:string;scheduled_end_date:string;scheduled_at?:string}[]};
+const calendarDate=(event:CalendarRelease)=>event.scheduled_at?new Date(event.scheduled_at).toLocaleString("pl-PL"):`${event.scheduled_date} · Godzina nieustalona`;
+function useBrowserNews(p:Position, enabled=true, includeForward=false) {
+  const snapshot = JSON.stringify({visible_positions:visiblePositions(p),demo:p.mode==="demo",...(includeForward?{include_forward:true}:{})});
+  const [state,setState]=useState<{scope:string;items:BrowserHeadline[];error:string;upcoming?:UpcomingCalendar;bea?:UpcomingCalendar;ecb?:UpcomingCalendar;fomc?:UpcomingCalendar;forward?:ForwardResult}>({scope:"",items:[],error:""});
   useEffect(()=>{
     if(!enabled)return;
     let alive=true, timer:ReturnType<typeof setTimeout>;
@@ -1174,36 +1200,45 @@ function useBrowserNews(p:Position, enabled=true) {
         const r=await api("live/dashboard-news",JSON.parse(snapshot));
         const now=Date.now();
         const items:BrowserHeadline[]=Array.isArray(r.items)?r.items
-          .filter((x:BrowserHeadline)=>Number.isFinite(Date.parse(x.effective_publication??x.published))&&Date.parse(x.effective_publication??x.published)<=now&&now-Date.parse(x.effective_publication??x.published)<=7*86400000)
+          .filter((x:BrowserHeadline)=>Number.isFinite(Date.parse(x.last_published??x.published))&&Date.parse(x.last_published??x.published)<=now&&now-Date.parse(x.last_published??x.published)<=7*86400000)
           .map((x:BrowserHeadline)=>({...x,symbols:x.symbols??[],scenarios:x.scenarios??[]}))
 : [];
-        if(alive)setState({scope:snapshot,items,profile:r.portfolio_profile,upcoming:r.upcoming,fomc:r.upcoming_fomc,error:r.status==="no_portfolio"?"Dodaj rzeczywiste pozycje, aby otrzymać wiadomości dopasowane do portfela.":""});
+        const notices=[];
+        if(r.coverage_limited)notices.push("Pokrycie źródeł jest częściowe.");
+        if(r.feed_status==="unresolved"){
+          const unresolved=r.unresolved_analysis??{};
+          if(unresolved.pending||unresolved.running||unresolved.retry)notices.push("Trwa analiza kolejnych wydarzeń.");
+          if(unresolved.failed||unresolved.waiting_model)notices.push("Część analiz jest niedostępna.");
+          if(!notices.length)notices.push("Dostępne doniesienia wymagają potwierdzenia.");
+        }
+        if(r.status==="no_portfolio"&&items.length)notices.push("Wydarzenia ogólnorynkowe. Dodaj pozycje, aby otrzymać ocenę portfelową.");
+        if(alive)setState({scope:snapshot,items,upcoming:r.upcoming,bea:r.upcoming_bea,ecb:r.upcoming_ecb,fomc:r.upcoming_fomc,forward:r.forward,error:notices.join(" ")});
       }catch{if(alive)setState({scope:snapshot,items:[],error:"Oczekiwanie na połączenie z serwerem wiadomości."})}
       finally{if(alive)timer=setTimeout(load,60000)}
     }
     void load();
     return()=>{alive=false;clearTimeout(timer)};
   },[snapshot,enabled]);
-  return state.scope===snapshot?{...state,loading:false}:{items:[],error:"",loading:true,profile:undefined,upcoming:undefined,fomc:undefined};
+  return state.scope===snapshot?state:{items:[],error:"",upcoming:undefined,bea:undefined,ecb:undefined,fomc:undefined,forward:undefined};
 }
 function Feed({ p, limit = 3 }: Props & { limit?: number }) {
-  const {items:archive,error,loading}=useBrowserNews(p);
-  const items=archive.filter(x=>timeline(x)!=="historical");
+  const {items,error}=useBrowserNews(p);
   return (
     <>
       {p.mode==="demo"&&<small>Przykładowy portfel · analiza ilustracyjna</small>}{error&&<small role="status">{error}</small>}
-      {loading?<small role="status">Pobieranie wiadomości…</small>:!items.length&&!error&&<button className="card full" onClick={()=>go("impact")}>Brak nowych doniesień z ostatniej doby · Otwórz archiwum</button>}
+      {!items.length&&!error&&<small>Brak zakwalifikowanych wiadomości w archiwum.</small>}
       {items.slice(0, limit).map((e) => (
         <button key={e.id} className="story row full"
           onClick={() => {pendingNewsId=e.id;go("impact")}}>
           <NewsCover url={e.image_url} category={e.category} wide={false}/>
           <span>
             <b>{e.ai_impact?.title??e.title}</b>
-            <small>Powiązane pozycje · {pct(e.exposure??NaN)}</small>
-            <small>{timeline(e)==="developing"?"Aktualizacja · ":""}{e.source} · {new Date(e.effective_publication??e.published).toLocaleString("pl-PL")}</small>
+            <small>Ekspozycja · {pct(e.exposure??NaN)}</small>
+            <small>{e.source} · {new Date(e.published).toLocaleString("pl-PL")}</small>
           </span>
-          <em data-high={["high","very_high"].includes(e.impact_v2?.portfolio_level??"")} aria-label={"Priorytet "+newsLevel(e)}>
-            {newsLevel(e)}
+          <em data-high={(e.impact_v2?.portfolio_score??e.impact_v2?.significance_score??0)>=75}
+              aria-label={(e.impact_v2?.portfolio_score!=null?"Istotność dla portfela: ":"Znaczenie zdarzenia: ")+newsScore(e.impact_v2?.portfolio_score??e.impact_v2?.significance_score)}>
+            {newsScore(e.impact_v2?.portfolio_score??e.impact_v2?.significance_score)}
           </em>
         </button>
       ))}
@@ -1332,13 +1367,37 @@ function NewsCover({url,category,wide=true}:{url?:string;category:string;wide?:b
   let safe=false;
   try {
     const parsed=new URL(url??"");
-    const approved=["ecb.europa.eu","federalreserve.gov","sec.gov","reuters.com","bloomberg.com","wsj.net","cnbc.com","yimg.com","marketwatch.com","marketaux.com"];
+    const approved=["ecb.europa.eu","federalreserve.gov","sec.gov","reuters.com","bloomberg.com","wsj.net","cnbc.com","yimg.com","marketwatch.com","marketaux.com","i.insider.com","ichef.bbci.co.uk"];
     safe=parsed.protocol==="https:"&&!parsed.username&&!parsed.password&&!parsed.port&&approved.some(host=>parsed.hostname===host||parsed.hostname.endsWith("."+host));
   }catch{/* unknown URL uses local illustration */}
-  return safe&&!failed?<span className={wide?"visual wide":"visual"}><img src={url} alt="Zdjęcie ze źródła wiadomości" referrerPolicy="no-referrer" onError={()=>fail(true)} style={{width:"100%",height:"100%",objectFit:"cover"}}/></span>:<span role="img" aria-label="Ilustracja kategorii, nie zdjęcie wydarzenia"><Artwork index={/crypto/i.test(category)?5:/earn|result/i.test(category)?4:3} wide={wide}/></span>;
+  const [index,label] = /crypto/i.test(category)?[5,"Kryptowaluty"]:/earn|result|guidance/i.test(category)?[4,"Wyniki spółek"]:/rate|macro|inflation|monetary|fiscal/i.test(category)?[3,"Gospodarka"]:/regulat|policy/i.test(category)?[null,"Regulacje"]:[null,"Rynek"];
+  return safe&&!failed?<span className={wide?"visual wide":"visual"}><img src={url} alt="Zdjęcie ze źródła wiadomości" referrerPolicy="no-referrer" loading="lazy" onError={()=>fail(true)} style={{width:"100%",height:"100%",objectFit:"cover"}}/></span>:<span role="img" aria-label={"Ilustracja: "+label} style={{position:"relative",display:"block"}}>{index==null?<span className={wide?"visual wide":"visual"} style={{background:"linear-gradient(145deg,#244c64,#10202f)"}}/>:<Artwork index={index} wide={wide}/>}<small style={{position:"absolute",left:4,bottom:4,padding:"2px 4px",borderRadius:4,background:"#091925",fontSize:wide?11:9}}>{wide?"Ilustracja · ":""}{label}</small></span>;
 }
-function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
-  const {items,error,loading,profile,upcoming,fomc}=useBrowserNews(p,!ai);
+function EventStress({event,p}:Props & {event:BrowserHeadline}) {
+  const [change, setChange] = useState("");
+  const [note, setNote] = useState("");
+  const [asset, setAsset] = useState("");
+  const holdings = visiblePositions(p);
+  const linked = (event.impact_v2?.affected_assets ?? []).filter(row => row.asset_id in holdings);
+  if (!event.revision || !linked.length) return <p>Scenariusz liczbowy wymaga powiązanej pozycji i dostępnych danych o portfelu.</p>;
+  const selected = linked.some(row => row.asset_id === asset) ? asset : linked[0].asset_id;
+  return <details><summary>Test warunkowy · Monte Carlo</summary>
+    <p>Po jednorazowej zmianie kursu symulacja wykorzystuje wspólne historyczne ścieżki zwrotu portfela. Horyzont wynosi pięć sesji.</p>
+    <label>Powiązane aktywo <select value={selected} onChange={e=>setAsset(e.target.value)}>{linked.map(row=><option key={row.asset_id} value={row.asset_id}>{row.ticker}</option>)}</select></label>
+    <label>Założona zmiana kursu (%) <input type="number" min="-99.99" max="100" step="0.01" value={change} onChange={e=>setChange(e.target.value)}/></label>
+    <label>Uzasadnienie założenia <input maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
+    <Action name="Oblicz scenariusz" run={async()=>{
+      const shock = Number(change) / 100;
+      if (change.trim()==="" || !Number.isFinite(shock) || shock<=-1 || shock>1 || note.trim().length<15) return "Wpisz zmianę większą niż −100% i nie większą niż 100% oraz co najmniej 15 znaków uzasadnienia.";
+      const data = await api("live/dashboard-news-scenario", {event_id:event.id,revision:event.revision,visible_positions:holdings,shocks:{[selected]:shock},assumption_note:note.trim(),horizon:5});
+      if (data.status!=="hypothetical_conditional") return "Do obliczenia brakuje aktualnej wyceny lub zgodnej historii cen w USD.";
+      return <table><thead><tr><th>Percentyl</th><th>Bazowy</th><th>Warunkowy</th></tr></thead><tbody>{["p10","p50","p90"].map(key=><tr key={key}><th>{key.toUpperCase()}</th><td>{pct(data.baseline.percentiles[key])}</td><td>{pct(data.conditional.percentiles[key])}</td></tr>)}</tbody></table>;
+    }}/>
+  </details>;
+}
+
+function News({p,ai=false,forwardView=false}:Props & {ai?:boolean;alerts?:boolean;forwardView?:boolean}) {
+  const {items,error,upcoming,bea,ecb,fomc,forward}=useBrowserNews(p,!ai,forwardView);
   const [selected,select]=useState<string>(()=>{const id=pendingNewsId;pendingNewsId="";return id});
   const [draft,setDraft]=useState("");
   const [answer,setAnswer]=useState("");
@@ -1346,45 +1405,63 @@ function News({p,ai=false}:Props & {ai?:boolean;alerts?:boolean}) {
   const [chatOpen,setChatOpen]=useState(false);
   const [lastQuestion,setLastQuestion]=useState("");
   useEffect(()=>{if(!chatOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setChatOpen(false)};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close)},[chatOpen]);
-  const event=items.find(x=>x.id===selected);
-  useEffect(()=>{if(event)window.scrollTo(0,0)},[event?.id]);
+  const visible=items.slice(0,12);
+  const event=visible.find(x=>x.id===selected);
+  const calendars=[upcoming,bea,ecb];
+  const releases=calendars.flatMap(calendar=>calendar?.items??[])
+    .sort((a,b)=>(a.scheduled_at??a.scheduled_date??"").localeCompare(b.scheduled_at??b.scheduled_date??""));
   async function ask(){if(!draft.trim()||busy)return;setLastQuestion(draft.trim());setBusy(true);setAnswer("");try{const r=await api("live/chat",{question:draft.trim(),revision:"browser",visible_positions:visiblePositions(p),...(event?{event_id:event.id}:{})});setAnswer(r.answer??"Model nie zwrócił odpowiedzi.")}catch(e){setAnswer(e instanceof Error?e.message:"Brak połączenia z AI")}finally{setBusy(false)}}
-  if(event && !ai)return <div className="focus">
+  if(event && !ai)return <div className={forwardView?"focus impact-history":"focus"}>
     <button className="card full" onClick={()=>select("")}>‹ Wszystkie wydarzenia</button>
     <div className="eventCover">
       <NewsCover url={event.image_url} category={event.category}/>
       <small>{event.source} · {new Date(event.published).toLocaleString("pl-PL")}</small>
       <h1>{event.ai_impact?.title??event.title}</h1>
     </div>
-    {event.semantic&&<small>{semanticStatus(event)}</small>}
-    {!event.possible_conflicting_events?.length && event.semantic?.claims.filter(c=>c.kind==="hypothesis").map((c,i)=><p key={i}>{c.statement}</p>)}
-    <ResearchNote item={event}/>
-    <details><summary>Jak wyliczono wpływ?</summary><p>Waga pozycji obejmuje pełną wartość każdego powiązanego instrumentu. Rozpoznany udział sumuje pozycje wymienione wprost i znane udziały tych instrumentów w ETF. Pozostałe relacje z grafu nie zwiększają tej sumy.</p>
-    <p>Skala wynika z reguł klasyfikacji nagłówka. Poziom B oznacza udokumentowane powiązanie z warunkowym mechanizmem. Przy poziomie C brakuje takich podstaw. Brak oszacowania stopy zwrotu.</p>
-    {newsScore(event)!=null&&<p>Pomocniczy wskaźnik powiązań · {newsScore(event)}/100. Do wag bezpośrednich dodaje połowę wag pośrednich pomnożonych przez siłę i wiarygodność relacji. Wynik nie mierzy prawdopodobieństwa.</p>}
-    <p>{semanticStatus(event)}. {event.article_count??1} artykuł(y); niezależność źródeł niepotwierdzona. {event.possible_conflicting_events?.length?"Wykryto potencjalnie rozbieżne doniesienia — potrzebna weryfikacja.":""}</p>{event.article_evidence?.map(a=><p key={a.article_id}>{a.source}: {a.url?<a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a>:a.title} ({a.content_status==="excerpt"?"fragment":"nagłówek"})</p>)}{event.semantic?.claims.map((c,i)=><p key={i}>{c.kind==="hypothesis"?"Hipoteza":"Cytat źródłowy"}: {c.statement} — {event.article_evidence?.find(a=>a.article_id===c.article_id)?.source??"źródło"}{c.kind==="hypothesis"?" · dowód: "+c.quote:""}</p>)}</details>
+    <p>{event.impact_v2?.rationale ?? "Nagłówek źródłowy. " + semanticStatus(event)}</p>
+    <div className="eventStats"><span>Powiązane pozycje<b>{(event.held_symbols??event.symbols).length}</b></span><span>Ekspozycja<b>{pct(event.exposure??NaN)}</b></span><span>Znaczenie zdarzenia<b>{newsScore(event.impact_v2?.significance_score)}</b></span></div>
+    <details><summary>Jak wyliczono wpływ?</summary><p><b>Istotność dla portfela · {newsScore(event.impact_v2?.portfolio_score)}</b> {newsPortfolioReason(event.impact_v2?.portfolio_score_reason)}</p><p>Stopnie znaczenia zdarzenia otrzymują 25, 50, 75 lub 100 punktów. Ocena portfelowa uwzględnia bieżący udział pozycji i siłę udokumentowanych powiązań. Oba wyniki są wskaźnikami heurystycznymi. Stopę zwrotu pokazuje osobny scenariusz warunkowy. {event.lookthrough_exposure!=null&&event.lookthrough_exposure>0?"Udział kapitału przez znane składy ETF: "+pct(event.lookthrough_exposure)+".":""}</p><p>{semanticStatus(event)}. {event.article_count??1} artykuł(y). Niezależność źródeł wymaga potwierdzenia. {event.possible_conflicting_events?.length?"Wykryto potencjalnie rozbieżne doniesienia.":""}</p>{event.article_evidence?.map(a=><p key={a.article_id}>{a.source} · {a.url?<a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a>:a.title} ({a.content_status==="excerpt"?"fragment":"nagłówek"})</p>)}{event.semantic?.claims.map((c,i)=><p key={i}>{c.kind==="hypothesis"?"Hipoteza":"Cytat źródłowy"} · {c.statement} — {event.article_evidence?.find(a=>a.article_id===c.article_id)?.source??"źródło"}{c.kind==="hypothesis"?" · dowód: "+c.quote:""}</p>)}</details>
+    {!!event.impact_v2?.affected_assets?.length&&<><h2>Powiązane aktywa</h2>{event.impact_v2.affected_assets.map(a=><p key={a.ticker}><b>{a.ticker}</b> · {a.weight==null?"Ekspozycja nieznana":pct(a.weight)} · {a.reason}</p>)}</>}<h2>Kierunek wpływu</h2><p>Nieustalony · hipotezy dotyczą mechanizmów, nie stopy zwrotu portfela.</p>
     <h2>Historyczne reakcje</h2>
-    <Action key={"history-"+event.revision} name="Sprawdź zweryfikowane analogie" run={async()=>{const r:import("./Live").Detail=await api("live/dashboard-news",{event_id:event.id,visible_positions:visiblePositions(p),demo:p.mode==="demo"});const rows=Object.entries(r.context?.historical_data??{}).flatMap(([asset,h])=>Object.entries(h).filter(([,v])=>v.median!=null&&v.count>0).map(([days,v])=><p key={asset+days}>{asset} · {days} sesji · mediana {pct(v.median!)} · {v.count} obserwacji · względem {v.benchmark}</p>));return rows.length?rows:"Brak zweryfikowanych analogii dla tego kontekstu."}}/>
-    <Action key={event.revision+String(profile?.profile_id)} name="Sprawdź wrażliwość względem SPY" run={async()=>{
-      const r:{context:{market_sensitivity?:MarketFit;event:{revision?:string};portfolio_profile?:NewsProfile}}=await api("live/dashboard-news",{event_id:event.id,visible_positions:visiblePositions(p),demo:p.mode==="demo"});
-      if(r.context.event.revision!==event.revision)return "Wiadomość została zmieniona. Otwórz jej bieżącą wersję.";
-      if(profile?.profile_id!==r.context.portfolio_profile?.profile_id)return "Wycena lub skład portfela uległy zmianie. Zaczekaj na aktualizację danych.";
-      return <Sensitivity fit={r.context.market_sensitivity}/>;
-    }}/>
-    {!event.impact_v2?.transmission&&<><h2>Scenariusze jakościowe dla portfela</h2><Fork scenarios={event.scenarios}/></>}
+    <Action name="Sprawdź zweryfikowane analogie" run={async()=>{const r:import("./Live").Detail=await api("live/dashboard-news",{event_id:event.id,visible_positions:visiblePositions(p),demo:p.mode==="demo"});const rows=Object.entries(r.context?.historical_data??{}).flatMap(([asset,h])=>Object.entries(h).filter(([,v])=>v.median!=null&&v.count>0).map(([days,v])=><p key={asset+days}>{asset} · {days} sesji · mediana {pct(v.median!)} · {v.count} obserwacji · względem {v.benchmark}</p>));return rows.length?rows:"Brak zweryfikowanych analogii dla tego kontekstu."}}/>
+    <h2>Scenariusze jakościowe dla portfela</h2><Fork scenarios={event.scenarios}/>
+    <EventStress key={event.id} event={event} p={p}/>
     <button className="primary" onClick={()=>{pendingQuestion="Omów wiadomość: "+event.title;pendingEventId=event.id;pendingEventRevision=event.revision??"";go("ai")}}>Omów wydarzenie w Clarity AI</button>
     
   </div>;
   return <div className="focus">
-    {!ai&&<>
-    {loading?<p role="status">Pobieranie wiadomości…</p>:error?<p role="status">{error}</p>:
-      <ResearchFeed items={items} profile={profile} open={select} cover={x=><NewsCover url={x.image_url} category={x.category} wide={false}/>}/>}
-    <button className="card full" aria-label="Otwórz Clarity AI" aria-expanded={chatOpen} onClick={()=>setChatOpen(true)}>✦  Zapytaj Clarity AI o wydarzenia</button>
+    {forwardView&&<ImpactForward feed={forward} error={error} scope={JSON.stringify(visiblePositions(p))} demo={p.mode==="demo"} onAsk={item=>{
+      pendingQuestion="Omów nadchodzące wydarzenie "+item.source+": "+item.original_title;
+      pendingEventId="";
+      pendingEventRevision="";
+      go("ai");
+    }}/>}
+    {!ai&&!forwardView&&<><section style={{position:"relative",overflow:"hidden",padding:"22px 18px",borderRadius:16,border:"1px solid #244357",background:"radial-gradient(ellipse at 95% 0%, #174d70 0%, transparent 65%), linear-gradient(135deg,#102b40,#091c2a)",marginBottom:14}}>
+      <svg aria-hidden="true" viewBox="0 0 120 90" style={{position:"absolute",right:0,top:0,width:120,height:90,opacity:.32}}><g fill="none" stroke="#75c5fa" strokeWidth="1"><circle cx="100" cy="12" r="30"/><circle cx="100" cy="12" r="49"/><circle cx="100" cy="12" r="68"/><path d="M25 67 L45 53 L60 59 L79 31 L99 38 L119 14"/></g></svg>
+      <small style={{color:"#a0c9e6",letterSpacing:".08em",fontSize:10,fontWeight:600}}>CLARITY · MARKET INTELLIGENCE</small>
+      <h2 style={{position:"relative",fontSize:23,lineHeight:1.2,letterSpacing:"-.025em",margin:"10px 0 6px",maxWidth:250}}>Wydarzenia, które mają znaczenie</h2>
+      <p style={{fontSize:12,color:"#a6bfce",margin:0}}>{p.mode==="demo"?"Przykładowy portfel · analiza ilustracyjna":"W kontekście Twojego portfela"}</p>
+    </section>{error&&<p role="status">{error}</p>}{!visible.length&&!error&&<div style={{textAlign:"center",padding:"30px 12px",color:"#9bb4c5"}}><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#102b3d" stroke="#294c62"/><path d="M10 24h8l4-9 5 17 4-8h7" fill="none" stroke="#75b9e6" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg><p style={{fontSize:13,margin:"10px 0 0"}}>Spokojny rynek informacji</p><small style={{fontSize:11}}>Brak zakwalifikowanych wydarzeń</small></div>}
+    {visible.map(x=><button key={x.id} onClick={()=>select(x.id)} style={{display:"grid",gridTemplateColumns:"68px minmax(0,1fr) 66px",alignItems:"center",gap:12,width:"100%",padding:"14px 0",textAlign:"left",background:"transparent",border:0,borderBottom:"1px solid #203443",borderRadius:0}}>
+      <span style={{width:68,height:68,overflow:"hidden",borderRadius:10,display:"block",position:"relative"}}><NewsCover url={x.image_url} category={x.category}/></span>
+      <span style={{minWidth:0,display:"grid",gap:6}}><b style={{fontSize:14,lineHeight:1.35,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{x.ai_impact?.title??x.title}</b>
+      <small style={{opacity:.75}}>{x.source} · {new Date(x.published).toLocaleString("pl-PL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small>
+      <small>{semanticStatus(x)}</small></span>
+      <span style={{textAlign:"center"}}><small>{x.impact_v2?.portfolio_score!=null?"Portfel":"Znaczenie"}</small><b style={{display:"block",fontSize:12}}>{newsScore(x.impact_v2?.portfolio_score??x.impact_v2?.significance_score)}</b></span>
+    </button>)}
     <h2>Najbliższe publikacje · 14 dni</h2>
-    <small>Oficjalny kalendarz BLS (USA). Wydarzenia ogólnorynkowe, bez oceny wpływu na Twój portfel.</small>
-    {upcoming?.status!=="success"?<p role="status">Kalendarz jeszcze niedostępny lub nieaktualny.</p>:!upcoming.items?.length?<p>Brak potwierdzonych publikacji BLS w tym oknie.</p>:upcoming.items.map(e=><button key={e.id} className="card full" onClick={()=>{pendingQuestion="Omów nadchodzące wydarzenie BLS: "+e.title;pendingEventId="";pendingEventRevision="";go("ai")}}><b>{e.title}</b><small>{e.source} · {new Date(e.scheduled_at).toLocaleString("pl-PL")} · Zaplanowane</small></button>)}
+    <small>Oficjalne harmonogramy BLS, BEA i banków centralnych.</small>
+    {calendars.map(calendar=>calendar?.status==="stale"&&<Fragment key={calendar.source}>
+      <p role="status">Harmonogram {calendar.source} wymaga odświeżenia.</p>
+      {calendar.last_verified_items?.map(e=><div key={e.id} className="card"><b>{e.title}</b><small>{calendarDate(e)} · Termin wymaga ponownego potwierdzenia</small></div>)}
+    </Fragment>)}
+    {calendars.map(calendar=>calendar?.status==="unavailable"&&<p key={calendar.source} role="status">Kalendarz {calendar.source} jest niedostępny.</p>)}
+    {!releases.length&&calendars.some(calendar=>calendar?.status==="success")&&<p>Brak zaplanowanych publikacji w dostępnych harmonogramach.</p>}
+    {releases.map(e=><button key={e.id} className="card full" onClick={()=>{pendingQuestion="Omów nadchodzące wydarzenie "+e.source+": "+e.title;pendingEventId="";pendingEventRevision="";go("ai")}}><b>{e.title}</b><small>{e.source} · {calendarDate(e)} · Zaplanowane</small></button>)}
+    {upcoming?.status==="success"&&upcoming.tentative_items?.filter(e=>e.scheduled_at).map(e=><div key={e.id} className="card"><b>{e.title}</b><small>{new Date(e.scheduled_at!).toLocaleString("pl-PL")} · Termin wstępny</small></div>)}
     {fomc?.status==="success"&&<><h3>FOMC · terminy wstępne</h3>{fomc.tentative_items?.length?fomc.tentative_items.map(e=><div key={e.id} className="card"><b>{e.title}</b><small>{e.scheduled_date} – {e.scheduled_end_date} · niepotwierdzony termin, godzina nieustalona</small></div>):<small>Brak terminów posiedzeń FOMC w tym oknie.</small>}</>}
     </>}
+    {!ai&&<button className="primary" aria-label="Otwórz Clarity AI" aria-expanded={chatOpen} onClick={()=>setChatOpen(true)} style={{position:"fixed",right:16,bottom:"calc(86px + env(safe-area-inset-bottom))",width:48,height:48,borderRadius:24,zIndex:30,padding:0,fontSize:23,boxShadow:"0 4px 20px #0005"}}>✦</button>}
     {ai?<>    <article className="card"><div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><h2>✦ Clarity AI</h2>{!ai&&<button aria-label="Zamknij chat" onClick={()=>setChatOpen(false)}>×</button>}</div><p className="muted">{event?"Kontekst: "+(event.ai_impact?.title??event.title):"Zapytaj o wpływ wydarzeń na Twój portfel."}</p>{answer&&<p role="status" style={{whiteSpace:"pre-wrap"}}>{answer}</p>}<form onSubmit={e=>{e.preventDefault();void ask()}}><textarea aria-label="Pytanie do Clarity AI" placeholder="Co to oznacza dla moich inwestycji?" rows={2} maxLength={600} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="primary" disabled={busy||!draft.trim()}>{busy?"Analizowanie…":"Zapytaj Clarity AI ↑"}</button></form></article></>:chatOpen&&<div role="dialog" aria-modal="true" aria-label="Clarity AI" style={{position:"fixed",inset:0,zIndex:100,display:"flex",justifyContent:"flex-end",alignItems:"flex-end",background:"#020a13aa"}} onClick={()=>setChatOpen(false)}>
       <section onClick={e=>e.stopPropagation()} style={{width:"min(100%,440px)",height:"min(76dvh,680px)",display:"flex",flexDirection:"column",overflow:"hidden",background:"#091925",border:"1px solid #294052",borderRadius:"22px 22px 0 0",boxShadow:"0 -12px 60px #0005"}}>
         <header style={{display:"flex",alignItems:"center",gap:12,padding:"18px 20px",borderBottom:"1px solid #203443"}}><span style={{display:"grid",placeItems:"center",width:38,height:38,borderRadius:12,background:"#163c57",color:"#a4d9ff",fontSize:23}}>✦</span><div style={{flex:1}}><strong style={{fontSize:16}}>Clarity AI</strong><div style={{fontSize:11,color:"#9db6c9",marginTop:3}}>Asystent wydarzeń rynkowych</div></div><button type="button" aria-label="Zamknij chat" onClick={()=>setChatOpen(false)} style={{width:36,height:36,border:0,background:"transparent",fontSize:24,color:"#b9cedd"}}>×</button></header>
@@ -1714,7 +1791,7 @@ function DemoApp() {
       />,
     ],
     events: ["Wydarzenia", <News p={p} />],
-    impact: ["Wpływ na portfel", <News p={p} />],
+    impact: ["Wpływ na portfel", <News p={p} forwardView />],
     notifications: [
       "Powiadomienia",
       <>
@@ -1885,5 +1962,3 @@ import "./precision.css";
 import "./surface.css";
 
 import "./polish.css";
-
-import "./research-news.css";

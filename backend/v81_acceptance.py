@@ -239,7 +239,7 @@ def compare(args,report):
     report["pairs"]=[dict(id=i,question=rows_a[i]["question"],answers=[rows_a[i].get("answer"),rows_b[i].get("answer")] if int(hashlib.sha256(i.encode()).hexdigest(),16)%2 else [rows_b[i].get("answer"),rows_a[i].get("answer")]) for i in sorted(common)] if matching else []
 
 
-async def compare_arms(case,previous,checkpoint=None):
+async def compare_arms(case,previous,checkpoint=None,*,matched_evidence_only=False):
     """Run full live pipeline once to obtain exact packed public/fixture evidence.
     Compare three isolated arms against this same packet, without feeding
     answers between arms. Hidden reasoning is never stored."""
@@ -264,8 +264,15 @@ async def compare_arms(case,previous,checkpoint=None):
     common=dict(question=case["question"],facts=facts)
     if packet.get("evidence_receipts"):common["evidence_receipts"]=packet["evidence_receipts"]
     example_context={k:packet.get("library",{}).get(k,[]) for k in ("expert_examples","examples")}
-    for label,request in (("base_qwen",dict(question=case["question"],facts={})),
-                          ("verified_evidence",common),("evidence_and_examples",dict(common,library=dict(example_context,policy="Przykłady wyłącznie syntetyczne; ich liczby nie są dowodami.")))):
+    arms = [("base_qwen",dict(question=case["question"],facts={})), ("verified_evidence",common)]
+    if matched_evidence_only:
+        import expert_library
+        reference = expert_library.retrieve(case["question"], packet.get("intent", []), mode=packet.get("analytical_mode"))
+        example_context.update(expert_examples=reference.get("expert_examples", [])[:1],
+                               expert_cards=reference.get("expert_cards", [])[:2])
+        arms.pop(0)
+    arms.append(("evidence_and_examples", dict(common, library=dict(example_context, policy="Przykłady wyłącznie syntetyczne; ich liczby nie są dowodami."))))
+    for label,request in arms:
         rec=dict(status="not_started",actual_generation=False,answer=None)
         start=time.monotonic();ctx=providers.ollama_trace.set(())
         try:
@@ -281,6 +288,11 @@ async def compare_arms(case,previous,checkpoint=None):
             rec.update(status=meta.get("status","unmeasured"),actual_generation=bool(meta.get("request_started")),
                        completed=meta.get("status")=="complete" and meta.get("stop")=="stop" and (meta.get("generated_tokens") or 0)>0,
                        context_receipt=packed.receipt,inference=trace,answer_sha256=ai_acceptance_review.answer_hash(rec["answer"]))
+            if matched_evidence_only:
+                from chat_guard import validate
+                rec["claim_validation"] = validate(rec["answer"], facts, presented=packed["facts"])
+                rec["claim_validation"] += portfolio_chat.asset_defects(
+                    rec["answer"], facts, scenario=any(k.startswith("tool_asset_scenario_") for k in facts))
         except (ValueError,TypeError,TimeoutError,providers.IntegrationUnavailable) as exc:
             trace=list(providers.ollama_trace.get())
             rec.update(status="unavailable",error_type=type(exc).__name__,inference=trace,actual_generation=any(x.get("request_started") for x in trace))
@@ -294,7 +306,7 @@ async def compare_arms(case,previous,checkpoint=None):
             providers.ollama_trace.reset(ctx)
             if checkpoint:checkpoint(row)
     if full.get("completed_generation") and all(r.get("completed") for r in row["arms"].values()):
-        row["status"]="observed_four_arm_comparison"
+        row["status"]="observed_three_arm_comparison" if matched_evidence_only else "observed_four_arm_comparison"
     return row
 
 

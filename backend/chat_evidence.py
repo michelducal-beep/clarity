@@ -86,6 +86,187 @@ def project(facts):
     return _exclude_nonobservational(out)
 
 
+def company_brief(evidence, *, scenario_only=False, history_only=False, integrated=False, results_only=False):
+    """Keep the valuation inputs and their periods together in the model packet."""
+    metrics = {"revenue", "revenue_yoy", "net_income", "gross_margin", "operating_margin", "net_margin", "roe", "roa", "equity", "assets",
+               "operating_cash_flow", "free_cash_flow", "cash_flow_after_productive_assets", "cash", "long_term_debt", "current_debt", "eps_diluted"}
+
+    def period(row):
+        if not isinstance(row, dict):
+            return None
+        fields = ("source", "status", "method", "start", "end", "available_at", "observed_at", "period_type")
+        result = {k: row[k] for k in fields if row.get(k) is not None}
+        result["metrics"] = {key: {k: metric[k] for k in ("value", "unit", "quality", "filed") if k in metric}
+                             for key,metric in (row.get("metrics") or {}).items() if key in metrics}
+        return result
+
+    out = dict(evidence)
+    for key,value in evidence.items():
+        if key.startswith("tool_fundamentals_") and isinstance(value,dict):
+            profiles = {}
+            for asset,row in value.items():
+                if not isinstance(row,dict) or not row.get("asset_id"):
+                    if asset == "peer_comparison" and isinstance(row, dict):
+                        profiles[asset] = {k: row[k] for k in ("status", "matched_industry", "common_metrics", "rows", "missing", "reason", "peer_basis") if k in row}
+                    else:
+                        profiles[asset] = row
+                    continue
+                brief = period(row)
+                brief["asset_id"] = row["asset_id"]
+                annual = row.get("annual_comparison") or {}
+                changes = annual.get("changes") or {}
+                focus = metrics | {"current_ratio", "operating_margin"}
+                if changes:
+                    brief["annual_comparison"] = {"periods": annual["periods"], "changes": {
+                        key: change for key, change in changes.items() if key in focus}}
+                valuation = row.get("accounting_valuation") or {}
+                if valuation.get("ratios"):
+                    brief["accounting_ratios"] = valuation["ratios"]
+                if (row.get("annual_valuation_context") or {}).get("status") == "conditional":
+                    brief["annual_valuation_context"] = row["annual_valuation_context"]
+                cap = row.get("market_cap_context") or {}
+                if cap.get("status") in {"success", "conditional"}:
+                    brief["market_cap_context"] = cap
+                brief["registry"] = {k:row["registry"][k] for k in ("ticker","name","sector","industry") if (row.get("registry") or {}).get(k)}
+                brief["quarterly"] = [period(r) for r in (row.get("quarterly") or [])[-1:]]
+                brief["ttm"] = period(row.get("ttm"))
+                if results_only:
+                    summary = brief.get("annual_comparison") or {}
+                    for metric_key, change in summary.get("changes", {}).items():
+                        before, after = change.get("before"), change.get("after")
+                        if finite(before) and finite(after):
+                            summary["changes"][metric_key] = {
+                                "direction": "up" if after > before else "down" if after < before else "flat"
+                            }
+                    for period_row in [brief, *brief["quarterly"], brief.get("ttm")]:
+                        if period_row:
+                            period_row["metrics"] = list(period_row["metrics"])
+                    brief.pop("accounting_ratios", None)
+                    brief.pop("annual_valuation_context", None)
+                profiles[asset] = brief
+            out[key] = profiles
+        elif key.startswith("tool_news_") and isinstance(value,list):
+            if integrated:
+                # Attribute exact headlines in the UI. Let the model discuss
+                # the economic channel without paraphrasing unread details.
+                out[key] = [
+                    {k: row[k] for k in ("id", "revision", "source", "published", "content_status") if k in row}
+                    | {"event_type": (row.get("impact_v2") or {}).get("rule"),
+                       "available_evidence": "publisher excerpt" if row.get("excerpt") else "headline only"}
+                    for row in value[:3]
+                ]
+            else:
+                out[key] = news_brief(value, 3)
+        elif key.startswith("tool_event_research_") and isinstance(value, list):
+            out[key] = [{k: row[k] for k in ("event", "historical_data", "observed_reactions", "limitations") if k in row and (not integrated or k != "event")}
+                        | ({"event_id": (row.get("event") or {}).get("id")} if integrated else {}) for row in value[:2]]
+        elif key.startswith("tool_history_") and isinstance(value, dict):
+            summaries = {}
+            for asset, row in value.items():
+                if not isinstance(row, dict):
+                    continue
+                windows = {}
+                for name, window in row.get("windows", {}).items():
+                    if window.get("status") != "success":
+                        continue
+                    actual_return = window["return_fraction"]
+                    windows[name] = {
+                        "observed_return_direction": "ujemny" if actual_return < 0 else "dodatni" if actual_return > 0 else "zerowy",
+                        "observed_drawdown": window["max_drawdown"] < 0,
+                    }
+                    if not history_only and not results_only:
+                        windows[name].update({k: window[k] for k in ("start", "end", "return_fraction", "max_drawdown",
+                                             "distance_from_high", "realized_volatility", "excess_return") if k in window})
+                summaries[asset] = {**{k: row[k] for k in ("status", "reason", "source", "method", "benchmark") if k in row},
+                                    "windows": windows}
+            out[key] = summaries
+        elif key.startswith("tool_asset_scenario_") and isinstance(value, dict):
+            scenarios = {}
+            for asset, row in value.items():
+                if not isinstance(row, dict):
+                    continue
+                if row.get("status") != "success":
+                    scenarios[asset] = row
+                    continue
+                loss = row["probability_of_loss"]
+                median = row["terminal_returns"]["p50"]
+                alternative_loss = row["sensitivity"]["probability_of_loss"]
+                scenarios[asset] = {
+                    **{k: row[k] for k in ("status", "source", "method", "assumption")},
+                    "sample_majority_lost": loss > .5,
+                    "shorter_blocks_majority_lost": alternative_loss > .5,
+                    "shorter_blocks_increase_loss_frequency": alternative_loss > loss,
+                    "sample_median_direction": "ujemna" if median < 0 else "dodatnia" if median > 0 else "zerowa",
+                    "upper_decile_direction": "ujemny" if row["terminal_returns"]["p90"] < 0 else "nieujemny",
+                }
+                if not scenario_only:
+                    scenarios[asset].update(sample=row["sample"], terminal_returns=row["terminal_returns"], sample_loss_share=loss)
+            out[key] = scenarios
+        elif key.startswith("tool_relationships_"):
+            # Registry identity is already in the fundamentals source. The
+            # full entity graph remains available through its dedicated tool.
+            out.pop(key)
+    return out
+
+
+def asset_analysis_display(records):
+    """Render calculation receipts directly so figures retain their exact scope."""
+    lines = []
+    labels = {"1w": "tydzień", "1m": "miesiąc", "3m": "kwartał", "6m": "pół roku", "1y": "rok", "3y": "trzy lata"}
+    for key, assets in records.items():
+        if not isinstance(assets, dict):
+            continue
+        is_history = key.startswith("tool_history_")
+        for asset, row in assets.items():
+            if not isinstance(row, dict):
+                continue
+            instrument = row.get("source_symbol") or asset
+            if row.get("status") != "success":
+                subject = "historia cen" if is_history else "scenariusz historyczny"
+                reason = "Obsługiwany horyzont to od 1 do 24 miesięcy." if row.get("reason") == "supported_horizon_1_to_24_months" else "Brakuje aktualnej i kompletnej zweryfikowanej próby."
+                lines.append(f"**{instrument} · {subject}**\n{reason}")
+                continue
+            if is_history:
+                basis = "skorygowane ceny zamknięcia" if row["method"] == "adjusted_close" else "dzienne ceny USD"
+                lines.append(f"**{instrument} · historia cen · {row['source']}**\nPodstawa to {basis}. Ostatnia obserwacja z {row['as_of']}.")
+                if (row["windows"].get("3y") or {}).get("status") == "insufficient_evidence":
+                    lines.append("Dostępny szereg nie obejmuje pełnych trzech lat.")
+                for name, window in row["windows"].items():
+                    label = labels.get(name, name)
+                    if window["status"] != "success":
+                        lines.append(f"- {label} · brak potwierdzonego pokrycia całego okresu")
+                        continue
+                    line = (f"- {label} ({window['start']} – {window['end']}) · zwrot {window['return_fraction']:+.1%}"
+                            f", największe obsunięcie {window['max_drawdown']:.1%}")
+                    if window.get("realized_volatility") is not None and name in {"1m", "1y", "3y"}:
+                        line += f", zmienność roczna {window['realized_volatility']:.1%}"
+                    if name in {"1y", "3y"}:
+                        line += f", od szczytu {window['distance_from_high']:.1%}, zakres {window['low']:,.2f}–{window['high']:,.2f} USD"
+                    if "excess_return" in window and name in {"1m", "1y", "3y"}:
+                        line += f", wobec SPY {window['excess_return'] * 100:+.1f} pkt proc."
+                    lines.append(line)
+                if row.get("benchmark"):
+                    lines.append("SPY jest punktem odniesienia dla szerokiego rynku USA. Porównanie wykorzystuje te same daty zamknięcia.")
+            else:
+                sample, terminal = row["sample"], row["terminal_returns"]
+                lines.append(
+                    f"**{instrument} · symulacja na {row['horizon_months']} mies.**\n"
+                    f"W {row['paths']:,} ścieżkach z danych {row['source']} ({sample['start']} – {sample['end']}, "
+                    f"{sample['daily_returns']} dziennych zwrotów) dolny decyl wyniósł {terminal['p10']:+.1%}, "
+                    f"mediana {terminal['p50']:+.1%}, a górny decyl {terminal['p90']:+.1%}. "
+                    f"Strata wystąpiła na {row['probability_of_loss']:.1%} ścieżek przy blokach {row['block_sessions']}-sesyjnych "
+                    f"i {row['sensitivity']['probability_of_loss']:.1%} przy blokach {row['sensitivity']['block_sessions']}-sesyjnych. "
+                    "Model losuje bloki dziennych zwrotów z tej próby. Wynik zależy od powtarzalności jej warunków. "
+                    "Nie uwzględnia kosztów, podatków ani wpływu konkretnego zdarzenia."
+                )
+    return "\n".join(lines)
+
+
+def news_brief(evidence, limit):
+    return [{k: row[k] for k in ("id","revision","title","source","published","content_status","symbols") if k in row}
+            | {"excerpt": (row.get("excerpt") or "")[:400]} for row in evidence[:limit]]
+
+
 def checks(facts):
     issues = []
     book = facts.get("portfel_interfejsu") or facts.get("portfel") or {}
@@ -262,6 +443,6 @@ def label(key):
            "asset_intelligence":"profil aktywa","future":"scenariusze",
            "lookthrough":"skład funduszy","research_validation":"walidacja badań",
            "stress":"stres rynkowy","relationships":"powiązania",
-           "investment_simulation":"symulacja"}
+           "investment_simulation":"symulacja", "asset_scenario":"scenariusz aktywa"}
     domain=key[5:].rsplit("_",1)[0] if key.startswith("tool_") else key
     return names.get(domain,"dane portfela")

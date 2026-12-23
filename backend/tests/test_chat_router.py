@@ -2,7 +2,7 @@ from typing import get_args
 
 import pytest
 
-from chat_router import TOOL_REGISTRY, resolve_assets, route
+from chat_router import AssetScope, TOOL_REGISTRY, normalize_call, relevant_previous, resolve_assets, route
 from portfolio_chat import ToolRequest
 
 ASSETS = ["NVDA", "BTC", "AAPL"]
@@ -47,11 +47,42 @@ def test_call_budget():
     assert all(len(call["assets"]) == 5 for call in plan["calls"])
 
 
+def test_global_tool_asset_over_specification_is_normalized_without_scope_expansion():
+    assets,reason=normalize_call("macro",["NVDA"])
+    assert assets==[] and reason=="global_assets_removed"
+    assert normalize_call("fundamentals",["NVDA"])==(["NVDA"],None)
+
+
 def test_resolve_explicit_registry_identity_without_ticker_collision():
     available = ["NVDA", "MSFT", "SEC:789019:Nasdaq:MSFT", "CG:bitcoin", "BTC"]
     assert resolve_assets("Wybrane aktywo SEC:789019:Nasdaq:MSFT. Oceń fundamenty.", [], available) == ["SEC:789019:Nasdaq:MSFT"]
     assert resolve_assets("Ocena CG:bitcoin.", [], available) == ["CG:bitcoin"]
     assert resolve_assets("Ocena UNKNOWN:MSFT.", [], available) == []
+
+
+def test_hypothetical_macro_question_does_not_inherit_prior_equity_scope():
+    visa = "SEC:012345:NYSE:V"
+    assets = AssetScope({visa: {"ticker": "V", "name": "Visa Inc.", "kind": "equity"},
+                         "NVDA": {"ticker": "NVDA", "name": "NVIDIA Corporation", "kind": "equity"}})
+    prior = [visa + " asset valuation thesis"]
+    question = "A co jeśli inflacja spadnie, bezrobocie wzrośnie, a rentowność 10-letnich obligacji skarbowych wzrośnie?"
+    assert resolve_assets(question, prior, assets) == []
+    assert relevant_previous(question, prior, assets) == []
+    result = route(question, prior, assets, {})
+    assert result["mode"] == "MACRO_SCENARIO_ANALYSIS"
+    assert result["scope"] == "macro_scenario"
+    assert result["resolved_assets"] == []
+    assert result["calls"] == [{"tool": "macro", "assets": []}]
+
+
+def test_elliptical_asset_followup_keeps_only_recent_asset_context():
+    visa = "SEC:012345:NYSE:V"
+    assets = AssetScope({visa: {"ticker": "V", "name": "Visa Inc.", "kind": "equity"},
+                         "NVDA": {"ticker": "NVDA", "name": "NVIDIA Corporation", "kind": "equity"}})
+    prior = ["old NVDA valuation", visa + " asset valuation thesis"]
+    question = "A jakie ryzyko może zmienić jej marże?"
+    assert relevant_previous(question, prior, assets) == [prior[-1]]
+    assert resolve_assets(question, prior, assets) == [visa]
 
 
 @pytest.mark.parametrize("query,tool",[

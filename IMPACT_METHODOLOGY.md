@@ -18,3 +18,9 @@ Known-link recall is measured separately from economic inference: a fixed synthe
 
 ## V3: konserwatywne zależności i skala
 Rozdzielono oczekiwanie na zdarzenie, podjętą decyzję, protokół, propozycję i korektę; znak wielkości i odrębna metryka nie mogą zniknąć w normalizacji. Walidator semantyczny claim_id/depends_on odrzuca twierdzenia zależne od obalonej przesłanki lub cyklu oraz niepotwierdzoną encję podmiotu, zachowuje niezależne twierdzenia. Skala ekonomiczna nadal ordinalna (nie kwota i nie prognoza); priorytet kolejki to ta skala, z awansem oczekujących zadań co 6 h. Brak niezależnych danych i modelu nie pozwala skalibrować oceny.
+
+## Wskaźniki znaczenia · news-significance-index-v1
+
+Cztery stopnie znaczenia zdarzenia mają wartości 25, 50, 75 i 100. Reguła klasyfikacji jest niezależna od portfela. Wskaźnik wymaga oficjalnego komunikatu, fragmentu doniesienia lub zweryfikowanego cytatu źródłowego. Zasięg systemowy wpływa na kolejność niezależnie od znaczenia zdarzenia dla emitenta.
+
+Istotność dla portfela to wynik zdarzenia pomnożony przez sumę wag rynkowych pozycji skorygowanych o transmisję. Współczynnik relacji bezpośredniej wynosi 1. Dla relacji pośredniej wynosi 0,5 razy udokumentowany udział. Każda pozycja wchodzi raz z najsilniejszą udokumentowaną relacją. Wynik zaokrąglamy do całych punktów z dolną granicą 1 dla dodatniej, udokumentowanej ekspozycji. API podaje ważony udział, wersję metody i powód braku wyniku. Pewność źródła i relacji pozostaje osobną informacją. Warunkową stopę zwrotu oblicza osobno silnik Monte Carlo na parach ścieżek.

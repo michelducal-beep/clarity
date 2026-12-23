@@ -60,6 +60,17 @@ def test_same_url_correction_new_revision(db):
     assert store.get_record(ne.REVISIONS, first["revision"])["article_evidence"][0]["excerpt"] != second["article_evidence"][0]["excerpt"]
 
 
+def test_reissued_timestamp_and_cover_do_not_reschedule_event(db):
+    original=article(db)
+    uid,=lc.archive_articles([original])
+    first=store.get_record(ne.EVENTS,uid)
+    source_cover="https://wire.example/media/photo.jpg"
+    lc.archive_articles([dict(original,published_at=(db+timedelta(hours=1)).isoformat(),image_url=source_cover)])
+    second,=lc.recent_items({},{})
+    assert second["revision"]==first["revision"] and second["last_published"]==original["published_at"]
+    assert second["image_url"]==source_cover and len(store.records(ne.JOBS))==1
+
+
 def test_worker_lease_retry_validation_and_portfolio_repricing(db, monkeypatch):
     uid, = lc.archive_articles([article(db)])
     event = store.get_record(ne.EVENTS, uid)

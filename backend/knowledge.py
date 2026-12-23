@@ -417,6 +417,7 @@ def propagate(seeds, edges, published, depth=3):
                         )
                     ),
                     "relationship": e["relationship"],
+                    "dimension": e.get("dimension", "other"),
                     "observed_at": e["observed_at"],
                     "confidence": conf,
                     "fraction": fraction,

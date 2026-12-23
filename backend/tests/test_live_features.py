@@ -15,6 +15,26 @@ today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 days = [today - timedelta(days=k) for k in range(160, 0, -1)]
 
 
+def test_twelve_daily_history_checks_adjustment_and_listing(monkeypatch):
+    payload = {"meta": {"symbol": "NVDA", "interval": "1day", "currency": "USD", "mic_code": "XNGS"},
+               "values": [{"datetime": "2025-01-03", "close": "101.25"}]}
+
+    async def fetch(url, params):
+        assert url.endswith("/time_series")
+        assert params["adjust"] == "all" and params["interval"] == "1day"
+        assert "mic_code" not in params
+        return payload
+
+    monkeypatch.setenv("TWELVE_DATA_API_KEY", "fixture")
+    monkeypatch.setattr(lf.providers, "fetch", fetch)
+    assert asyncio.run(lf.twelve_history("XNAS:NVDA", "2025-01-01", "2025-01-04")) == {
+        "2025-01-03": {"price": 101.25}
+    }
+    payload["meta"]["mic_code"] = "XNYS"
+    with pytest.raises(ValueError, match="USD listing"):
+        asyncio.run(lf.twelve_history("XNAS:NVDA", "2025-01-01", "2025-01-04"))
+
+
 @pytest.fixture
 def source(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_URL", "")
