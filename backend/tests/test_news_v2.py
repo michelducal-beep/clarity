@@ -246,3 +246,51 @@ def test_public_acceptance_does_not_pad_or_count_transport_failure(clock,monkeyp
     result=asyncio.run(acceptance.model_examples(public_events=[event]))
     assert result["generated_token_cases"]==1 and result["evaluated"]==0
     assert result["truncated_or_invalid_cases"]==1
+
+
+def test_marketaux_first_head_and_public_watch_are_archived(clock,monkeypatch):
+    calls=[]
+    async def broad():
+        calls.append("head")
+        return {"data":[raw(clock-timedelta(minutes=2),"Fed raises interest rates")]}
+    async def watch(symbols):
+        calls.append(tuple(symbols))
+        return {"data":[raw(clock-timedelta(minutes=1),"NVIDIA export controls announced")]}
+    async def page(start,end,page):
+        calls.append("page")
+        return {"meta":{"found":0,"returned":0,"limit":1,"page":page},"data":[]}
+    monkeypatch.setattr(newsroom.providers,"news",broad)
+    monkeypatch.setattr(newsroom.providers,"asset_news",watch)
+    monkeypatch.setattr(newsroom.providers,"news_page",page)
+    monkeypatch.setenv("NEWS_MARKETAUX_MAX_PAGES","2")
+    asyncio.run(newsroom.marketaux_cycle(clock))
+    assert calls==["head",newsroom.MARKETAUX_PUBLIC_WATCH,"page"]
+    state=store.get_record(newsroom.SOURCE_STATE,"marketaux")
+    assert state["head"]["status"]==state["watch"]["status"]=="success"
+    assert state["watch"]["response_newest"]
+    reg={"NVDA":{"ticker":"NVDA","name":"NVIDIA","kind":"equity","sector":"Information Technology"}}
+    pending=[]; flow={}
+    assessed=lc.personalized_items({"NVDA":1},reg,{"NVDA":1},candidates=pending,diagnostics=flow)
+    assert any("NVIDIA" in item["title"] for item in assessed+pending)
+    assert flow["fresh_events"]==2
+    assert flow["fresh_assessed"]+flow["fresh_pending"]>=1
+
+
+def test_marketaux_one_page_budget_alternates_watch_and_backfill(clock,monkeypatch):
+    calls=[]
+    async def broad():
+        calls.append("head")
+        return {"data":[]}
+    async def watch(symbols):
+        calls.append("watch")
+        return {"data":[]}
+    async def page(start,end,page):
+        calls.append("page")
+        return {"meta":{"found":0,"returned":0,"limit":1,"page":page},"data":[]}
+    monkeypatch.setattr(newsroom.providers,"news",broad)
+    monkeypatch.setattr(newsroom.providers,"asset_news",watch)
+    monkeypatch.setattr(newsroom.providers,"news_page",page)
+    monkeypatch.setenv("NEWS_MARKETAUX_MAX_PAGES","1")
+    for minute in (0,30,60):
+        asyncio.run(newsroom.marketaux_cycle(clock+timedelta(minutes=minute)))
+    assert calls==["head","watch","head","page","head","watch"]

@@ -1210,6 +1210,12 @@ function useBrowserNews(p:Position, enabled=true, includeForward=false) {
         if(r.scheduler?.polling_enabled===false)notices.push("Automatyczne pobieranie wyłączone w konfiguracji backendu.");
         if(r.scheduler?.local_model_configured===false)notices.push("Brak konfiguracji lokalnego modelu newsów.");
         if(r.coverage_limited)notices.push("Pokrycie źródeł jest częściowe.");
+        const flow=r.feed_diagnostics;
+        if(flow && flow.fresh_assessed===0 && flow.fresh_pending===0){
+          if(flow.fresh_events===0)notices.push("Brak nowych wydarzeń w archiwum z ostatnich 24 godzin.");
+          else if(flow.fresh_linked===0)notices.push("Nowe doniesienia nie mają potwierdzonego związku z portfelem.");
+          else notices.push("Nowe doniesienia nie mają wystarczających dowodów do oceny wpływu.");
+        }
         if(r.feed_status==="unresolved"){
           const unresolved=r.unresolved_analysis??{};
           if(unresolved.pending||unresolved.running||unresolved.retry)notices.push("Trwa analiza kolejnych wydarzeń.");

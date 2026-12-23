@@ -252,7 +252,8 @@ def coverage(at=None):
         dates=sorted(r["published"] for r in matched)
         groups[source]=dict(state,source=source,configured=configured,
             status=state.get("status","not_polled" if configured else "not_configured"),
-            archive_count=len(dates),oldest=dates[0] if dates else None,newest=dates[-1] if dates else None,
+            archive_count=len(dates),fresh_count=sum(datetime.fromisoformat(d)>=now-timedelta(hours=24) for d in dates),
+            oldest=dates[0] if dates else None,newest=dates[-1] if dates else None,
             completeness="not_applicable" if source=="fred" else "unknown")
         # A completed bounded query proves only the provider query scope,
         # not completeness of world news. Never infer from an RSS date.
@@ -271,35 +272,56 @@ def coverage(at=None):
                 status="coverage_unconfirmed",source_scope="configured sources only; RSS snapshots are not exhaustive archives")
 
 
-async def poll_marketaux_head(now):
-    """Keep new headlines flowing while the same provider's backfill resumes."""
-    prior=store.get_record(SOURCE_STATE,"marketaux") or {}
-    head=prior.get("head",{})
-    try:
-        payload=await providers.news()
-        data=payload.get("data") if isinstance(payload,dict) else None
-        if not isinstance(data,list):
-            raise IntegrationUnavailable("Malformed Marketaux current snapshot")
-        valid,changed=_changes(data)
-        await feed([0]*len(assets),public_payload=payload)
-        head=dict(status="success" if valid==len(data) else "partial_parse",last_success=_stamp(now),
-                  fetched=len(data),items=valid,changed=changed,http_status=200)
-    except IntegrationUnavailable as exc:
-        match=re.fullmatch(r"HTTP (\d{3})",str(exc))
-        head.update(status=_error_code(exc),http_status=int(match[1]) if match else None)
-    _record("marketaux",dict(prior,head=dict(head,checked=_stamp(now))))
-
-
-async def poll_marketaux(now, prior):
-    # Resume a bounded historical query after a restart. Freeze its end so
-    # page order does not shift as new articles arrive. After completion,
-    # use a two-hour overlap for incremental queries. Existing usage and
-    # account limits remain authoritative; no additional service is enabled.
+def marketaux_page_cap():
     try:
         cap=int(os.getenv("NEWS_MARKETAUX_MAX_PAGES","2"))
     except ValueError:
         cap=2
-    cap=max(1,min(cap,5))
+    return max(1,min(cap,5))
+
+
+# Public demo/reference watchlist, never derived from a private portfolio.
+# It complements the broad feed, particularly on accounts returning few articles.
+MARKETAUX_PUBLIC_WATCH = ("NVDA", "AAPL", "BTC", "SPY", "GLD")
+
+
+async def poll_marketaux_head(now, *, watch=False):
+    """Persist current snapshots separately from historical pagination/backoff."""
+    field = "watch" if watch else "head"
+    prior = store.get_record(SOURCE_STATE,"marketaux") or {}
+    snapshot = dict(prior.get(field,{}), checked=_stamp(now))
+    if watch:
+        snapshot["symbols"] = list(MARKETAUX_PUBLIC_WATCH)
+    try:
+        payload = await (providers.asset_news(list(MARKETAUX_PUBLIC_WATCH)) if watch else providers.news())
+        data = payload.get("data") if isinstance(payload,dict) else None
+        if not isinstance(data,list):
+            raise IntegrationUnavailable("Malformed Marketaux current snapshot")
+        from live_context import _article
+        normalized = [row for item in data if (row := _article(item))]
+        dates = sorted(row["published"] for row in normalized)
+        valid,changed = _changes(data)
+        await feed([0]*len(assets),public_payload=payload)
+        snapshot.update(status="success" if valid==len(data) else "partial_parse",
+                        last_success=_stamp(now),fetched=len(data),items=valid,changed=changed,
+                        response_oldest=dates[0] if dates else None,response_newest=dates[-1] if dates else None,
+                        http_status=200)
+    except Exception as exc:
+        match=re.fullmatch(r"HTTP (\d{3})",str(exc)) if isinstance(exc,IntegrationUnavailable) else None
+        snapshot.update(status=_error_code(exc),http_status=int(match[1]) if match else None)
+    # First ever head poll must be persistable without a historical status.
+    # Do NOT run the historical retry policy again when saving a head receipt.
+    latest = store.get_record(SOURCE_STATE,"marketaux") or {}
+    latest.setdefault("status","partial_coverage")
+    latest.setdefault("checked",_stamp(now))
+    latest.update(source="marketaux", **{field:snapshot})
+    store.archive(SOURCE_STATE,{"marketaux":latest})
+    return snapshot
+
+
+async def poll_marketaux(now, prior, *, page_cap=None):
+    # Freeze historical query end and resume on subsequent polling cycles.
+    cap = marketaux_page_cap() if page_cap is None else page_cap
     floor=now-timedelta(hours=168)
     cursor=prior.get("cursor")
     if isinstance(cursor,dict):
@@ -435,6 +457,34 @@ async def poll_source(source, at=None):
     _record(source,row)
     return row
 
+async def marketaux_cycle(now):
+    """Prioritize new reports; use the existing general + page request budget."""
+    prior=store.get_record(SOURCE_STATE,"marketaux") or {}
+    if prior.get("retry_after") and now < datetime.fromisoformat(prior["retry_after"]):
+        return
+    head = await poll_marketaux_head(now)
+    if head["status"] in {"rate_limited","authentication_failed","access_denied","subscription_restricted"}:
+        # The same provider credential backs these queries; no redundant calls.
+        _record("marketaux",dict(store.get_record(SOURCE_STATE,"marketaux") or {},
+                               checked=_stamp(now),status=head["status"],http_status=head.get("http_status")))
+        return
+    cap=marketaux_page_cap()
+    # With a one-page budget, alternate current symbol coverage and backfill.
+    last_watch=prior.get("watch",{}).get("checked")
+    watch_due=cap>1 or not last_watch or last_watch < prior.get("backfill_checked", "")
+    if watch_due:
+        watch=await poll_marketaux_head(now,watch=True)
+        if watch["status"] in {"rate_limited","authentication_failed","access_denied","subscription_restricted"}:
+            _record("marketaux",dict(store.get_record(SOURCE_STATE,"marketaux") or {},
+                                   checked=_stamp(now),status=watch["status"],http_status=watch.get("http_status")))
+            return
+    remaining=cap-int(watch_due)
+    if remaining:
+        state=store.get_record(SOURCE_STATE,"marketaux") or {}
+        state["backfill_checked"]=_stamp(now)
+        await poll_marketaux(now,state,page_cap=remaining)
+
+
 async def scheduled(minutes):
     import logging
     while True:
@@ -444,11 +494,9 @@ async def scheduled(minutes):
                 # sources from importing. Keep Marketaux's own quota ordering.
                 async with asyncio.timeout(90):
                     if source=="marketaux":
-                        try:
-                            await poll_marketaux_head(datetime.now(timezone.utc))
-                        except Exception:
-                            logging.getLogger(__name__).warning("Marketaux head poll unavailable")
-                    await poll_source(source)
+                        await marketaux_cycle(datetime.now(timezone.utc))
+                    else:
+                        await poll_source(source)
             except Exception:
                 logging.getLogger(__name__).warning("News poll/storage unavailable: %s", source)
         await asyncio.gather(*(run_source(source) for source in

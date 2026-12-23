@@ -977,7 +977,8 @@ async def browser_news(req: BrowserNews):
         result["context"]["valuation_missing"] = valuation["missing"]
         return result
     candidates = []
-    items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions, candidates=candidates)
+    feed_diagnostics = {}
+    items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions, candidates=candidates, diagnostics=feed_diagnostics)
     coverage = await asyncio.to_thread(live_context.newsroom.coverage)
     unresolved = {}
     for candidate in candidates:
@@ -992,7 +993,7 @@ async def browser_news(req: BrowserNews):
     return dict(items=items, unassessed_items=sorted(candidates,key=lambda r:r.get("effective_publication",r["published"]),reverse=True)[:30], portfolio_profile=profile, unassessed_count=len(candidates), basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
                 status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=coverage,
                 feed_status="available" if items else "unresolved" if candidates else "coverage_limited" if coverage_limited else "no_matching_events",
-                coverage_limited=coverage_limited, unresolved_analysis=unresolved, scheduler=live_context.newsroom.polling_status(),
+                coverage_limited=coverage_limited, feed_diagnostics=feed_diagnostics, unresolved_analysis=unresolved, scheduler=live_context.newsroom.polling_status(),
                 upcoming=calendars[0],upcoming_bea=calendars[1],upcoming_ecb=calendars[2],upcoming_fomc=calendars[3],
                 **({"forward":forward} if forward is not None else {}))
 

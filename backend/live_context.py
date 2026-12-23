@@ -358,16 +358,21 @@ def public_event_items(registry, *, assets=(), question="", limit=8):
     return rows[:limit]
 
 
-def personalized_items(weights, registry, positions, *, candidates=None):
+def personalized_items(weights, registry, positions, *, candidates=None, diagnostics=None):
     """Rank supported issuer and general-market events from the same archive."""
     held = set(positions) & set(registry)
     rows = recent_items(weights, registry)
     qualified = []
+    if diagnostics is not None:
+        diagnostics.update(archive_events=len(rows), fresh_events=sum(not r.get("stale") for r in rows),
+                           fresh_linked=0, fresh_assessed=0, fresh_pending=0)
     for row in rows:
         relevant = held.intersection(row.get("evidence", {}))
         if not relevant and row["impact_v2"]["global_grade"] < 2:
             continue
         row["held_symbols"] = sorted(relevant)
+        if diagnostics is not None and not row.get("stale"):
+            diagnostics["fresh_linked"] += 1
         if not weights:
             row["relevance_status"] = "documented_link_unvalued"
             row["impact_v2"]=econ.enrich(row,{},registry,held=held)
@@ -378,8 +383,12 @@ def personalized_items(weights, registry, positions, *, candidates=None):
         if impact["event_grade"] >= 2 and impact["significance_score"] is not None and (grounded or impact.get("rationale")):
             row["assessment_status"] = "assessed"
             qualified.append(row)
+            if diagnostics is not None and not row.get("stale"):
+                diagnostics["fresh_assessed"] += 1
         elif candidates is not None and (relevant or impact["event_grade"] >= 2):
             candidates.append(dict(row, importance=None, assessment_status="insufficient_evidence"))
+            if diagnostics is not None and not row.get("stale"):
+                diagnostics["fresh_pending"] += 1
     # Strict exact-publication suppression for legacy archive duplicates.
     # Preserve the underlying immutable IDs and sources; never coalesce events
     # merely because they share a publisher or topic.
