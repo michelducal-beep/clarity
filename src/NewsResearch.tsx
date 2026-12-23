@@ -62,7 +62,7 @@ export function ResearchFeed({items,profile,open,cover}:{items:BrowserHeadline[]
           <small>{x.source} · {stamp(x.effective_publication??x.published)}</small>
           <strong>{x.title}</strong>
           <span>{assets.slice(0,3).map(a=>a.ticker).join(" · ")}{assets.length>3?" …":""}
-            {x.possible_conflicting_events?.length?" · Rozbieżne źródła":x.semantic?" · Hipoteza AI":x.assessment_status==="insufficient_evidence"?" · Oczekuje na ocenę":""}</span>
+            {x.possible_conflicting_events?.length?" · Rozbieżne źródła":x.assessment_status==="insufficient_evidence"?" · Oczekuje na ocenę":x.semantic?" · Hipoteza AI":""}</span>
         </span>
         <span className="researchWeight"><b>{percent(x.exposure)}</b><small>powiązane</small></span>
       </button>
