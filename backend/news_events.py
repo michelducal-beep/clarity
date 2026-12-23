@@ -395,7 +395,17 @@ def ingest(articles):
                 event["first_published"] = min(event["first_published"],old.get("first_published",old["published"]))
                 event["last_published"] = max(event["last_published"],old.get("last_published",old["published"]))
             event["published"] = event["first_published"]
-            event["is_correction"] = bool(prior) or bool(old and old.get("is_correction"))
+            # A second byline, timestamp bump or change to provider tags is
+            # not evidence that the underlying story has developed.
+            changed_text = bool(prior and any(
+                " ".join((prior.get(k) or "").split()).casefold() !=
+                " ".join((article.get(k) or "").split()).casefold()
+                for k in ("title", "excerpt")))
+            event["is_correction"] = changed_text or bool(old and old.get("is_correction"))
+            previous_update = (old or {}).get("last_text_update")
+            event["last_text_update"] = previous_update
+            if changed_text and article["published"] > prior["published"]:
+                event["last_text_update"] = max(previous_update or "", article["published"])
             related = []
             for k, candidate in candidates.items():
                 if k == uid or not compatible_anchors(candidate,event) or candidate["category"] != event["category"] or abs((datetime.fromisoformat(candidate["published"])-datetime.fromisoformat(event["published"])).total_seconds()) > HOURS*3600:

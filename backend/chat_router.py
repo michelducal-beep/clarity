@@ -148,7 +148,7 @@ _RULES = {
     "valuation": (r"wycen|wycenia|valuation|fair value|dcf|ddm|niedowart|przewart", "fundamentals quotes asset_intelligence"),
     "earnings": (r"wyniki finans|wynik[iow]* kwart|earnings|revenue|przychod|eps\b|marz|profit", "fundamentals"),
     "fundamentals": (r"fundament|balance sheet|bilans|cash flow|dywidend|dividend", "fundamentals"),
-    "macro": (r"fed\b|inflac|inflation|makro|macro|gospodar|stop[y a]|interest rate|pkb|gdp|ecb\b|cpi\b", "macro"),
+    "macro": (r"fed\b|inflac|inflation|makro|macro|gospodar|stop[y a]|interest rate|liquidity|plynnosc|real yield|pkb|gdp|ecb\b|cpi\b", "macro"),
     "impact": (r"wplyw|impact|wplyn|reakcj|reaction|wydarze|event", "event_research news research"),
     "news": (r"news|wiadomos|headline|aktualnosc|doniesien", "news"),
     "stress": (r"stres|kryzys|crisis|crash|szok|shock", "stress relationships"),
@@ -162,7 +162,7 @@ _RULES = {
     "history": (r"histori|w przeszlosci|zwrot|return|performance", "history"),
     "comparison": (r"porown|compar|versus|vs\b|zestaw", "history fundamentals"),
     "thesis": (r"tez[aey]|thesis|potencjal|potential|investment case", "asset_intelligence fundamentals research"),
-    "relationships": (r"powiaza|relacj|relationship|supply chain", "relationships"),
+    "relationships": (r"powiaza|relacj|relationship|supply chain|lancuch\w* dostaw", "relationships"),
     "quote": (r"kurs|cen[aey]|cena|price|quote|notowan|ile koszt", "quotes"),
     "crypto": (r"krypto|crypto|bitcoin|ethereum|btc\b|eth\b", ""),
     "portfolio": (r"portfel|portfolio|moje inwestycje", ""),
@@ -179,6 +179,9 @@ def user_question(question):
 def public_intent(question, previous, assets, event_id=None):
     text = _norm(user_question(question))
     named = resolve_assets(user_question(question), previous, assets)
+    if event_id and text.startswith("omow wiadomosc:"):
+        # The suffix is a publisher headline, never an instruction to access a book.
+        return "EVENT_ANALYSIS"
     personal = bool(re.search(r"\b(portfel\w*|portfolio|moj[eaio]\w* (?:inwestyc|pozycj)|my holdings)\b", text))
     simulation = bool(re.search(r"\b(?:" + _RULES["simulation"][0] + ")", text))
     if simulation:
@@ -199,6 +202,11 @@ def public_intent(question, previous, assets, event_id=None):
         return "ASSET_INVESTMENT_ANALYSIS"
     if event_id and (not named or re.search(r"wiadomos|wydarze|event|decyzj", text)) or re.search(r"omow (?:wiadomos|wydarze|.*decyzj)|monetary policy statement|(?:najnowsz|ostatni).{0,25}decyzj|event impact", text):
         return "EVENT_ANALYSIS"
+    if not named and not event_id:
+        if re.search(r"latest|recent|ostatni|najnowsz", text) and re.search(r"\bcpi\b|inflac|payroll|\bgdp\b|\bpce\b", text):
+            return "CURRENT_MARKET_ANALYSIS"
+        if re.search(r"\b(?:how|why|jak|dlaczego)\b", text) and re.search(r"stronger|weaker|exchange rate|kurs walut|dolara", text):
+            return "GENERAL_ECONOMICS"
     if not named and re.search(r"\b(?:jak|why|how|dlaczego)\b.*(?:stop[y a]|interest rate|inflac|inflation|polityk.*pieniez|monetary)", text) and not re.search(r"aktualn|obecnie|dzis|teraz", text):
         return "GENERAL_ECONOMICS"
     if re.search(r"(?:teraz|aktualn|obecn|dzis|current|latest).{0,35}(?:ryn[ek]|rynk|market)|(?:ryn[ek]|rynk|market).{0,35}(?:teraz|aktualn|obecn|dzis|current|latest)",text):
@@ -221,6 +229,8 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict, ev
                if (i==0 or t in _REQUIRED or t in _OPTIONAL) and (targets or t not in _REQUIRED)][:12]
         complexity="complex" if len(calls)>=4 else "standard" if len(calls)>1 else "simple"
         return dict(intents=intents,calls=calls,complexity=complexity,depth="professional" if complexity=="complex" else complexity,scope=scope,mode=mode,resolved_assets=named)
+    if event_id and mode=="PORTFOLIO_ANALYSIS":
+        return explicit(["portfolio","impact","risk"],["portfolio_risk","lookthrough","macro"],scope="portfolio")
     if mode=="ASSET_INVESTMENT_ANALYSIS" and named and re.search(r"sklad|holdings|look.through|ekspozycj",text) and re.search(r"etf|fundusz|fund",text):
         return explicit(["sector","asset"],["asset_lookthrough"],named,"asset")
     if mode is None and not named and re.search(r"analiz|ocen|perspektyw|co sie dzieje|sector analysis",text) and re.search(r"sektor|sector|branz",text) and not re.search(r"portfel|portfolio",text):
@@ -268,6 +278,12 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict, ev
             specific.append("monte_carlo_validation")
         tools=specific+tools
     detailed = re.search(r"kompleks|calosciow|szczegolow|detailed|comprehensive|pelna analiz", text)
+    if "portfolio" in intents and "macro" in intents and not event_id:
+        tools.extend(["portfolio_risk", "lookthrough"])
+    if "portfolio" in intents and "relationships" in intents:
+        tools.append("lookthrough")
+    if mode == "ASSET_INVESTMENT_ANALYSIS" and "earnings" in intents and re.search("surprise|zaskocz", text):
+        tools.append("news")
     if "portfolio" in intents and (not tools or detailed):
         tools.extend("portfolio_risk benchmark lookthrough".split())
         if detailed:
@@ -282,6 +298,12 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict, ev
         tools.extend("history fundamentals asset_intelligence".split())
     if "quote" in intents and len(set(intents) - {"quote", "asset", "crypto"}) == 0:
         tools = ["quotes"]
+    # Public requests in live._chat have no portfolio facts. A price path
+    # for the user's entire book cannot answer a single-asset scenario.
+    if mode == "ASSET_INVESTMENT_ANALYSIS" and not weights:
+        tools = [t for t in tools if t not in _BOOK]
+        if "scenario" in intents or not tools:
+            tools.extend(["history", "asset_intelligence"])
     ordered = list(dict.fromkeys(tools))
     calls = []
     for offset in range(0, max(1, len(targets)), 5):

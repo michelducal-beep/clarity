@@ -16,6 +16,14 @@ def valid_metric(metrics,key,unit,positive=False):
     return val
 
 
+def industrial_metrics_supported(registry):
+    sector = (registry.get("sector") or "").strip().casefold()
+    industry = (registry.get("industry") or "").strip().casefold()
+    return (registry.get("kind") == "equity" and sector not in {"", "unknown", "other", "n/a"} and
+            not any(x in (sector+" "+industry) for x in
+                    ("financial", "bank", "insuran", "finans", "ubezpiec", "reit", "real estate investment trust")))
+
+
 def valuation(profile,quote):
     """Only explicit current equity quote and reported period. No split-safe share
     basis = no current market cap, EV or multiples from filed share counts."""
@@ -34,11 +42,20 @@ def valuation(profile,quote):
     ratios={}
     def derived(key,a,b,unit_a="USD",unit_b="USD",unit="ratio"):
         n=valid_metric(metrics,a,unit_a);d=valid_metric(metrics,b,unit_b,positive=True)
-        if n is not None and d is not None:
+        if key in {"cash_conversion", "fcf_margin", "capex_to_revenue"}:
+            start = (metrics.get("capex" if key=="capex_to_revenue" else "operating_cash_flow") or {}).get("start")
+            if not start or start != (metrics.get(b) or {}).get("start"):
+                missing.append(key)
+                return
+        if n is not None and d is not None and finite(n/d):
             ratios[key]=dict(value=n/d,unit=unit,quality="derived",numerator=a,denominator=b,period_end=profile.get("observed_at"))
         else:missing.append(key)
+    if not industrial_metrics_supported(profile.get("registry") or {}):
+        return dict(status="insufficient_evidence", ratios={}, missing=["eligible_nonfinancial_industry"],
+                    reason="sector_specific_analysis_required")
     derived("cash_conversion","operating_cash_flow","net_income")
     derived("fcf_margin","free_cash_flow","revenue",unit="fraction")
+    derived("capex_to_revenue","capex","revenue",unit="fraction")
     derived("long_term_debt_to_equity","reported_long_term_debt_total","equity")
     derived("long_term_debt_to_ebitda_proxy","reported_long_term_debt_total","ebitda_proxy")
     missing.extend(["verified_current_shares_and_split_basis","split_safe_pe","current_market_cap","enterprise_value","forward_consensus","historical_point_in_time_multiples"])
@@ -64,7 +81,7 @@ def compare(profiles):
     except (ValueError,TypeError,KeyError):return dict(status="insufficient_evidence",reason="anchor_period_missing",assets=names)
     # Financial sector metrics need special regulatory data; do not compare
     # debt-to-EBITDA or generic EBIT across banks and insurers.
-    financial=any(x in (sector+" "+industry).lower() for x in ("financial","bank","insurance","finans","ubezpiec"))
+    financial = not industrial_metrics_supported(registry)
     keys={"roe":"fraction","roa":"fraction","net_margin":"fraction","revenue_yoy":"fraction"}
     if not financial:keys.update(operating_margin="fraction",gross_margin="fraction",free_cash_flow="USD")
     for asset,p in profiles.items():

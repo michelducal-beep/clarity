@@ -25,6 +25,8 @@ import research_lab as lab
 import store
 import regimes
 import economic_intelligence as econ
+import portfolio_profile
+import market_sensitivity
 
 ARCHIVE = news_events.EVENTS
 VERSION = "live-evidence-1"
@@ -209,14 +211,17 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
         if weights
         else None
     )
+    lookthrough = math.fsum(weights.get(k, 0) * v for k, v in fund_exposure.items()) if weights else None
+    coverage = {k: fund_coverage.get(k) for k in weights if registry.get(k, {}).get("kind") == "etf"}
     return dict(
         {k: v for k, v in row.items() if k != "tags"},
         entity_sentiment=sentiment,
         symbols=sorted(links),
         evidence=links,
         exposure=exposure,
-        lookthrough_exposure=math.fsum(weights.get(k, 0) * v for k, v in fund_exposure.items()) if weights else None,
-        etf_coverage={k: fund_coverage.get(k) for k in weights if registry.get(k, {}).get("kind") == "etf"},
+        lookthrough_exposure=lookthrough,
+        etf_coverage=coverage,
+        capital=portfolio_profile.attribution(direct_weight if weights else None, lookthrough, exposure, coverage),
         direct=direct_weight if weights else None,
         indirect=indirect if weights else None,
         relevance_status="valued_links" if weights and exposure else "no_documented_link" if weights else "valuation_unavailable",
@@ -261,9 +266,15 @@ def recent_items(weights, registry, rows=None):
     compositions = knowledge.compositions(now)
     for row in recent:
         item = _exposure(row, weights, registry, index, edges, compositions)
-        age = (now - datetime.fromisoformat(row.get("last_published", row["published"]))).total_seconds()
-        item["stale"] = (rows is not None and row["id"] not in rows) or age > 86400
-        item["active_update"] = datetime.fromisoformat(row["published"]) < now-timedelta(hours=168)
+        first = datetime.fromisoformat(row["published"])
+        update = datetime.fromisoformat(row["last_text_update"]) if row.get("last_text_update") else first
+        effective = max(first, update)
+        if not now - timedelta(hours=168) <= effective <= now:
+            continue
+        item["stale"] = (rows is not None and row["id"] not in rows) or now - effective > timedelta(hours=24)
+        item["active_update"] = update > first
+        item["timeline"] = "historical" if item["stale"] else "developing" if update > first else "latest"
+        item["effective_publication"] = effective.isoformat()
         items.append(item)
     return sorted(attach_impact(items, weights, registry),key=econ.ranking,reverse=True)
 
@@ -293,6 +304,12 @@ def public_event_items(registry, *, assets=(), question="", limit=8):
         rows = [r for r in rows if r.get("source","").casefold()=="ecb" and
                 re.search(r"monetary policy (?:decision|statement)|interest rate decision",r["title"],re.I)]
         rows = sorted(rows,key=lambda r:r["published"],reverse=True)[:1]
+    elif not assets and re.search(r"\b(cpi|pce|gdp|payrolls?)\b", query):
+        release = re.search(r"\b(cpi|pce|gdp|payrolls?)\b", query)[1]
+        pattern = {"cpi": r"cpi|consumer price index", "pce": r"pce|personal consumption expenditures",
+                   "gdp": r"gdp|gross domestic product"}.get(release, "payrolls?")
+        rows = [r for r in rows if re.search(r"\b(?:" + pattern + r")\b", r["title"], re.I)]
+        rows.sort(key=lambda r:r["effective_publication"], reverse=True)
     elif assets:
         rows = [r for r in rows if set(assets).intersection(r.get("symbols",[]))]
     elif re.search(r"omow (?:wydarze|.*decyzj)|event impact",query):
@@ -366,6 +383,9 @@ def attach_impact(items, weights, registry=None):
         # No model-derived importance/direction; only deterministic exposure.
         item["ai_impact"] = None
         item["impact_v2"]=econ.enrich(item,weights,registry or {})
+        channel = item["impact_v2"]["transmission"]
+        if channel:
+            item["scenarios"] = [channel["condition"], channel["countercase"]]
     return items
 
 
@@ -567,6 +587,8 @@ def _context(uid, weights, registry):
         },
         portfolio_exposure=event["exposure"],
         portfolio_risk=risk,
+        market_sensitivity=market_sensitivity.context(
+            weights, registry, datetime.fromisoformat(event["published"]), instant().date()),
         historical_data=history,
         asset_cards=known_cards,
         findings=[
@@ -620,6 +642,8 @@ def _validated(raw, evidence):
         [evidence["event"], evidence.get("history"), evidence.get("current_macro")],
         ensure_ascii=False,
     )
+    if set(news_events.numeric_quantities(prose)) - set(news_events.numeric_quantities(supplied)):
+        raise ValueError("Unsupported numeric magnitude or unit")
     if set(re.findall(numbers, prose)) - set(re.findall(numbers, supplied)):
         raise ValueError("Unsupported numeric claim")
     if re.search(

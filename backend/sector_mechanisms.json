@@ -542,6 +542,7 @@
     "sector": "Asset class",
     "industry": "ETF; market indices",
     "topics": [
+      "inflation",
       "earnings",
       "guidance",
       "rates",

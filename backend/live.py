@@ -19,6 +19,7 @@ import live_market as market
 import live_profiles
 import economic_calendar
 import portfolio_chat
+import portfolio_profile
 import regimes
 import store
 import transport
@@ -918,13 +919,15 @@ async def browser_news(req: BrowserNews):
     # Prefer the exact held listing over duplicate registry aliases for
     # matching headlines. Preserve unrelated listings for graph traversal.
     registry = market_scope_registry(available, positions)
+    profile = await asyncio.to_thread(portfolio_profile.build, registry, positions, weights, valuation["snapshot_id"], req.demo)
     if req.event_id:
         result = await live_context.explain(req.event_id, weights, registry, "context")
-        result["context"]["portfolio_snapshot_id"] = valuation["snapshot_id"]
+        result["context"]["portfolio_snapshot_id"] = profile["snapshot_id"]
+        result["context"]["portfolio_profile"] = profile
         result["context"]["valuation_missing"] = valuation["missing"]
         return result
     items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions)
-    return dict(items=items, basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
+    return dict(items=items, portfolio_profile=profile, basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
                 status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=live_context.newsroom.coverage(),
                 upcoming=await asyncio.to_thread(economic_calendar.upcoming),
                 upcoming_fomc=await asyncio.to_thread(economic_calendar.fomc_upcoming))
@@ -973,6 +976,9 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     from chat_router import resolve_assets, route, user_question
 
     req = req.model_copy(update={"question":user_question(req.question)})
+    # Use immutable event evidence instead of executing a headline as the question.
+    if req.event_id and req.question.casefold().startswith("omów wiadomość:"):
+        req = req.model_copy(update={"question": "Omów wiadomość: wybrane wydarzenie.", "previous": []})
     requested = resolve_assets(req.question, req.previous, available)
     preplan = route(req.question,req.previous,available,facts,event_id=req.event_id)
     personal = bool(req.simulation or req.holding or preplan.get("mode") in ("PORTFOLIO_ANALYSIS","INVESTMENT_SIMULATION"))
@@ -1058,8 +1064,12 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             raise HTTPException(409,"Event revision changed; reopen article")
         event=await live_context.news_events.official_event_excerpt(event)
         facts["zdarzenie"] = {
-            k: event.get(k) for k in ("id","revision","title", "source", "published","article_evidence","content_status", "excerpt","official_excerpt_receipt", "scenarios", "analysis_status") + (("exposure","lookthrough_exposure","impact_v2") if personal else ())
+            k: event.get(k) for k in ("id","revision","title", "source", "published","article_evidence","content_status", "excerpt","official_excerpt_receipt", "scenarios", "analysis_status") + (("exposure","lookthrough_exposure","impact_v2","capital") if personal else ())
         }
+        facts["zdarzenie"]["conditional_channel"] = (event.get("impact_v2") or {}).get("transmission")
+        if personal and ctx.get("market_sensitivity", {}).get("status") == "estimated":
+            facts["historyczna_beta"] = {k: ctx["market_sensitivity"][k] for k in
+                ("version", "benchmark", "observations", "through", "portfolio", "limitations", "source")}
         if event.get("semantic"):
             facts["hipotezy_zdarzenia"] = dict(status="unverified_semantics", claims=event["semantic"]["claims"][:3],
                                                warning="Unverified public-source hypotheses, not facts, signals or predictions")

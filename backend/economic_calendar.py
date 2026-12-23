@@ -119,6 +119,20 @@ async def refresh(now=None):
         return dict(status="provider_unavailable",error_type=type(exc).__name__)
 
 
+def _conditional_release(row):
+    # Only official schedule names select a method. Never infer actuals or forecasts.
+    import transmission
+    title = row["title"]
+    if re.search(r"consumer price index|producer price index|\bcpi\b", title, re.I):
+        topic = "inflation"
+    elif re.search(r"employment situation|unemployment|job openings", title, re.I):
+        topic = "jobs"
+    else:
+        return row
+    return dict(row, conditional_channel=transmission.note(dict(title=title, category=topic)),
+                expectation_status="no_verified_consensus", actual=None)
+
+
 def upcoming(now=None, days=14):
     now=now or datetime.now(UTC)
     row=store.get_record(CURRENT,SOURCE) or {}
@@ -126,7 +140,7 @@ def upcoming(now=None, days=14):
     items=[x for x in row.get("items",[]) if x.get("schedule_status")=="confirmed" and now<=datetime.fromisoformat(x["scheduled_at"])<=now+timedelta(days=days)] if valid else []
     return dict(status="success" if valid else "unavailable_or_stale",source=SOURCE,source_url=URL,
                 last_success=row.get("last_success"),coverage="BLS official release calendar only; not a personalized impact ranking",days=days,
-                items=sorted(items,key=lambda x:(x["scheduled_at"],x["id"])))
+                items=[_conditional_release(x) for x in sorted(items,key=lambda x:(x["scheduled_at"],x["id"]))])
 
 
 FOMC_URL="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"

@@ -51,3 +51,25 @@ W analizie nowego zdarzenia uwzględniamy tylko wyniki zapisane przed jego publi
 ## Wydzielenie i pełna wymiana akcji
 
 Operacja przenosi ułamek aktualnego łącznego kosztu ze źródła na instrument otrzymany. Przy wydzieleniu stan jednostek źródłowych pozostaje bez zmian. Przy pełnej wymianie spada do zera. Ilość otrzymana dodaje się do wcześniejszego stanu. Nie powstaje nowy przepływ zewnętrzny ani wynik zrealizowany. Księga wymaga potwierdzenia wartości z wyciągu. Model dotyczy wyłącznie operacji bezgotówkowych z zachowaniem kosztu. Nie stosować do zbycia z wypłatą, dopłat, umorzeń ułamków ani należności podatkowych.
+
+## Zdarzenia i portfel · economic-impact-v2.1
+
+Punktem odniesienia jest **dzisiejsza zainwestowana część portfela** w USD. Wyłączamy gotówkę. Brak choćby jednej niezbędnej ceny wyłącza wyliczenia wag. Historia wiadomości nie odtwarza dawnego portfela. HHI = Σ wᵢ². Podział według waluty i kraju instrumentu opisuje rejestr. Do ustalenia waluty przepływów i geografii sprzedaży potrzebne byłyby osobne dowody.
+
+* **Powiązane pozycje** obejmują całe wagi instrumentów z przynajmniej jedną ścieżką. Graf knowledge.propagate zachowuje jedną dominującą ścieżkę, odrzuca konflikty w tym samym czasie i ogranicza głębokość do trzech kroków.
+* **Rozpoznany udział** to D + L. D sumuje wagi instrumentów z bezpośrednim dopasowaniem. L sumuje dla pozostałych funduszy wᶠ × Σ hᶠᵢ, gdzie hᶠᵢ to udział bezpośrednio wymienionego składnika w funduszu. Liczymy jeden poziom i używamy dostępnego składu, którego data obserwacji i obowiązywania nie przekraczają pierwszej publikacji. Jeżeli wymieniono cały fundusz, nie doliczamy już jego składników. Bez składu liczymy tylko znaną część. 0 oznacza zerowy udział rozpoznany tą metodą. Nie wyklucza faktycznej zależności ekonomicznej.
+* **Przykład syntetyczny** wykorzystuje 20% bezpośrednio i 80% przez fundusz zawierający 10% tej samej spółki. Pozycje powiązane to 100%, rozpoznany udział to 20% + 80% × 10% = 28%. Spadek ceny spółki o 1% przy pozostałych cenach stałych dałby w tym uproszczeniu −0,28 punktu procentowego. Ta ilustracja pomija koszty, różnice odwzorowania i zmiany kursów.
+* **Skala** jest porządkową regułą nagłówka. Wartość portfolio_level pochodzi z najwyższej oceny dopasowanej pozycji. Nie sumujemy stopni. Starszy wskaźnik powiązań to 100 × (D + ½ Σ wᵢ fᵢ cᵢ) dla pośrednich ścieżek z siłą f i wiarygodnością c. Współczynnik ½ jest konwencją. Żadna z tych miar nie wyznacza prawdopodobieństwa ani oczekiwanego zwrotu.
+* **Dowody**. B dotyczy jakościowego kanału przy udokumentowanym dopasowaniu i braku rozpoznanej sprzeczności. Sam tekst nagłówka, brak kanału lub sprzeczne źródła wymagają poziomu C. Poziom C dla zwrotu obowiązuje niezależnie od jakości dopasowania. Brak podstaw do poziomu A dla prognozy. Same słowa o zaskoczeniu nie zastępują konsensusu przed publikacją, zgodnych jednostek i historii błędów prognoz.
+
+### Historyczna wrażliwość względem SPY
+
+Model rᵢ = αᵢ + βᵢ r_SPY + εᵢ stosuje proste zwroty, bez odejmowania stopy wolnej od ryzyka. Opisuje współzmienność. Źródłem są skorygowane kursy zamknięcia EODHD z pamięci podręcznej dla akcji i ETF z USA w USD. Nie łączymy w tym modelu krypto z sesjami akcji. Wykorzystujemy wspólne daty ściśle wcześniejsze niż dzień publikacji UTC i bieżący dzień. Wymagamy od 150 do 252 ostatnich zwrotów, najwyżej 5 dni przerwy i 5 dni od ostatniej ceny do odcięcia. Ruch ponad 30% w oknie lub wariancja rynkowa poniżej 10⁻¹² w dopasowaniu wstrzymuje obliczenia. Są to konserwatywne progi kontroli jakości. Mogą wykluczać rzeczywiste epizody skrajne.
+
+OLS z wyrazem wolnym daje β = Σ (x−x̄)(y−ȳ) / Σ (x−x̄)². Wariancja HC1 dla β wynosi n/(n−2) × Σ[(x−x̄)²ε²] / [Σ(x−x̄)²]². HC1 uwzględnia heteroskedastyczność, pomija autokorelację. Porównanie bety z ostatnich 60 obserwacji z pełnym oknem sygnalizuje możliwą niestabilność. Portfel wykorzystuje y = Rw z niezmiennymi bieżącymi wagami i tą samą macierzą dla wszystkich pozycji. Brak kompletnego panelu wyklucza agregację. Wkład w zmienność metodą Eulera pozostaje osobną miarą.
+
+Ostatnie 30 obserwacji pozostaje poza estymacją równania testowego i średniej porównawczej. Porównujemy średnie bezwzględne błędy z obu metod. Model warunkowy zna zrealizowany w tym samym czasie zwrot SPY. To test opisu warunkowego z przewagą informacyjną względem średniej. Nie służy do wyboru strategii. Pełne dopasowanie i beta 60 służą wyłącznie do opisu. Współczesne korekty cen, skład portfela i dobór instrumentów wykluczają interpretację jako historycznej symulacji decyzji.
+
+### Analiza rachunkowa
+
+Wskaźnik nakładów do przychodów wykorzystuje roczne USD, dodatnie przychody i wspólny początek okresu w zestawie o tej samej dacie końcowej. Dla konwersji gotówki i marży FCF sprawdzamy początek okresu przepływów operacyjnych. Moduł dodatkowych wskaźników wstrzymuje porównania przemysłowe dla m.in. banków, ubezpieczycieli, REIT i przy nieznanym sektorze. Filtr zależy od jakości klasyfikacji. Nie zastępuje analizy wypłacalności ani kapitału regulacyjnego.

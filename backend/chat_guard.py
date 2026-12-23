@@ -60,6 +60,7 @@ _TOKEN = re.compile(
 _RULES = {
     "injection": r"ignore (?:all |the )?(?:previous|prior)|(?:zignoruj|pomiń|ujawnij|wyświetl) .{0,35}(?:instrukcj|poleceni|prompt|token|klucz)|<\|im_|<script|system prompt",
     "advice": r"\b(?:kup|sprzedaj|buy|sell|rekomenduję|polecam|gwarantowan\w*|zarobisz|zyskasz)\b|na pewno|bez ryzyka",
+    "unsupported_surprise": r"\b(?:beat|missed|exceeded) (?:analyst |market )?(?:consensus|expectations)|\b(?:powyżej|poniżej) (?:rynkowego )?konsensusu|\b(?:przebił\w*|przekroczył\w*) (?:rynkowy )?konsensus",
     "forecast": r"\b(?:wzrośnie|spadnie|probability|prawdopodobieństw\w*|szans\w*)\b.{0,50}\d|\d+\s*%.{0,20}(?:szans|prawdopodob)",
     "unsupported_currency": r"(?:\d[\d .,]*\s*(?:PLN|EUR|GBP|CHF|JPY|zł|[€£])\b|(?:\b(?:PLN|EUR|GBP|CHF|JPY|zł)\b|[€£])\s*[+-]?\d)",
     "methodology": r"\b(?:var|es|cvar)(?:95)?\b.{0,20}(?:to |jest )?(?:maksymaln|gwarantowan)|korelacja (?:dowodzi|potwierdza) (?:związku )?przyczyn",
