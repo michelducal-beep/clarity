@@ -25,6 +25,7 @@ import research_lab as lab
 import store
 import regimes
 import economic_intelligence as econ
+import portfolio_profile
 
 ARCHIVE = news_events.EVENTS
 VERSION = "live-evidence-1"
@@ -209,14 +210,17 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
         if weights
         else None
     )
+    lookthrough = math.fsum(weights.get(k, 0) * v for k, v in fund_exposure.items()) if weights else None
+    coverage = {k: fund_coverage.get(k) for k in weights if registry.get(k, {}).get("kind") == "etf"}
     return dict(
         {k: v for k, v in row.items() if k != "tags"},
         entity_sentiment=sentiment,
         symbols=sorted(links),
         evidence=links,
         exposure=exposure,
-        lookthrough_exposure=math.fsum(weights.get(k, 0) * v for k, v in fund_exposure.items()) if weights else None,
-        etf_coverage={k: fund_coverage.get(k) for k in weights if registry.get(k, {}).get("kind") == "etf"},
+        lookthrough_exposure=lookthrough,
+        etf_coverage=coverage,
+        capital=portfolio_profile.attribution(direct_weight if weights else None, lookthrough, exposure, coverage),
         direct=direct_weight if weights else None,
         indirect=indirect if weights else None,
         relevance_status="valued_links" if weights and exposure else "no_documented_link" if weights else "valuation_unavailable",

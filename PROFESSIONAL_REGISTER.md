@@ -12,3 +12,9 @@ Przegląd objął PWA DemoApp (src/app.tsx), FastAPI (main, live), księgę i wy
 * Istnieją trwałe zadania, rewizje, deduplikacja, stronicowanie, limity, walidacja źródeł i harmonogram. Brakuje odstępu po powtarzanych błędach źródła. last_published pozwala odświeżyć stary temat bez nowej treści. Ranking skali zdarzeń wyprzedza świeżość także na stronie głównej.
 * Wskaźnik /100 opiera się na heurystyce powiązań. exposure obejmuje całą wagę ETF. Skład częściowy nie uprawnia do przypisania tej wagi emitentowi. Brakuje jednego profilu, odrębnej miary rozpoznanego udziału i czytelnego rozdziału niepewności. Ryzyko Eulera już istnieje i nie mierzy skutku wiadomości.
 * Publiczny plan scenariusza może wskazać prywatny bootstrap, odrzucany później przez wykonawcę. Analiza pojedynczej spółki stosuje wskaźniki przemysłowe także w sektorze finansowym, choć porównanie spółek już stosuje filtr. Otwarta walidacja rzeczywistych danych, sprzętu, modeli i języka.
+
+## 2. Profil i mapowanie · wdrożone częściowo
+
+Bazowe pytest 751/751, chat_benchmark 150/150 (symulowany model), taksonomia 150/150, dopasowanie kontrolne 12 TP bez FP i FN w 20 przypadkach. Final challenge F1 0,9333, jedna niewykryta para bez identyfikacji giełdy. Nie rozluźniano reguł zgodności pod tę parę.
+
+Dodano prywatny profil na żądanie dashboard-news z identyfikatorem zależnym od migawki, metadanych i składów ETF, HHI, lukami danych i rozdzieleniem udziałów kapitału. Testy profilu i news_events przeszły 100/100. Przykład kontrolny daje 28% rozpoznanego udziału przy 100% powiązanych pozycji. Nieznane wagi pozostają puste. Brak automatycznej identyfikacji faktycznej waluty przychodów, kapitalizacji, pełnego grafu wielopoziomowych funduszy w wiadomościach i ekspozycji makro.
