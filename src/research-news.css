@@ -1,0 +1,53 @@
+main .researchFeed, main .researchNote {
+  --ink:#e7f2fc; --muted:#a3b9cc; --line:#21364a; --accent:#87d4ff;
+  color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+main :is(.researchFeed,.researchNote) small {display:block; font-size:12px; color:var(--muted); line-height:1.55}
+main .researchIntro {display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:5px; margin:8px 0}
+main .researchIntro>strong {font-size:19px; letter-spacing:-.4px}
+main .researchIntro details {margin:0; border:0; background:none; padding:0}
+main .researchIntro details[open] {width:100%}
+main .researchIntro summary {font-size:13px; color:var(--accent); padding:12px 0; cursor:pointer}
+main .newsFilters {display:flex; border-bottom:1px solid var(--line); margin-bottom:13px; gap:15px; flex-wrap:wrap}
+main .newsFilters button {color:var(--muted); padding:0; border:0; font-size:13px; min-height:44px; background:none; border-radius:0; border-bottom:2px solid transparent}
+main .newsFilters [aria-pressed=true] {border-color:var(--accent); color:var(--ink); font-weight:650}
+main .newsFilters button span {color:var(--accent); margin-left:3px}
+main .researchFeed :is(button,summary):focus-visible {outline:2px solid var(--accent); outline-offset:2px}
+main button.researchStory {
+  display:grid; width:100%; align-items:center; grid-template-columns:58px minmax(0,1fr) auto; gap:12px;
+  padding:18px 0; background:transparent; color:var(--ink); border:0; border-radius:0;
+  border-bottom:1px solid var(--line); text-align:left; white-space:normal;
+}
+main button.researchStory:last-of-type {margin-bottom:13px}
+main button.researchStory:hover {background:#0b1c2a}
+main .researchThumb, main .researchThumb .visual {display:block; width:58px; height:58px; border-radius:11px; position:relative; overflow:hidden}
+main .researchTitle {display:grid; gap:5px; min-width:0}
+main .researchTitle strong {font-size:15px; line-height:1.4; font-weight:600; letter-spacing:-.15px}
+main .researchTitle>span {font-size:12px; color:var(--accent)}
+main .researchWeight {text-align:right; font-size:16px}
+main .researchWeight small {font-size:11px}
+main .researchStats {display:grid; grid-template-columns:repeat(3,1fr); gap:8px; color:var(--muted); font-size:12px; margin:18px 0}
+main .researchStats span {display:flex; flex-direction:column; justify-content:space-between; gap:6px}
+main .researchStats b {font-weight:550; color:var(--ink); font-size:clamp(16px,4.6vw,22px)}
+main .researchLine, main .assetEvidence {display:grid; grid-template-columns:minmax(95px,auto) 1fr 63px; align-items:center; gap:10px; padding:7px 0; font-size:13px}
+main .researchLine meter {appearance:none; width:100%; border:0; background:var(--line); height:6px; border-radius:5px; overflow:hidden}
+main .researchLine meter::-webkit-meter-bar {background:var(--line); border:0}
+main .researchLine meter::-webkit-meter-optimum-value {background:var(--accent); border-radius:4px}
+main .researchLine>:last-child, main .assetEvidence b {grid-column:3; text-align:right}
+main .assetEvidence {grid-template-columns:minmax(50px,16%) 1fr 62px; border-top:1px solid var(--line); line-height:1.5; padding:12px 0}
+main .assetEvidence strong {color:var(--accent)}
+main .transmissionNote {margin:20px 0; padding:0 0 0 15px; border-left:2px solid #5badd6}
+main .researchNote .transmissionNote h2 {margin:6px 0}
+main .researchNote .transmissionNote p {font-size:14px; line-height:1.6; margin:5px 0 14px; color:#c6d9e8}
+main .transmissionNote strong {color:var(--accent); font-size:13px}
+@media (max-width:510px) {
+  main .newsFilters {display:grid; grid-template-columns:1fr 1fr; gap:0 14px}
+  main .newsFilters button {text-align:left}
+  main button.researchStory {grid-template-columns:1fr auto; gap:10px}
+  main .researchThumb {display:none}
+}
+main .researchLine meter {appearance:auto; accent-color:var(--accent); height:13px}
+main .researchLine meter::-webkit-meter-bar {height:6px; background:#253e54}
+main .researchLine meter::-webkit-meter-optimum-value {background:#87d4ff}
+main .researchFeed {margin-bottom:20px}
+main .researchIntro summary {padding-right:20px}

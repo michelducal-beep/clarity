@@ -36,3 +36,9 @@ Próba online news_v2_acceptance z publicznymi źródłami na 6145505 przetworzy
 ## 7. AI i analiza spółek · częściowe
 
 34/34 planów wobec 26/34 w kopii bazowej. Testy profilu, chat, ai i live 288/288. Router kieruje m.in. pytania o płynność, makro portfela, niespodzianki wynikowe, łańcuchy dostaw i scenariusze publiczne do właściwszych źródeł. Dodano filtr archiwum CPI/PCE/GDP/payrolls, kontekst do lokalnej syntezy, warunkową notę bez modelu, kontrolę jednostek i skali liczb w ścieżce Claude, wzorce niedozwolonych twierdzeń o konsensusie, filtr sektora i zgodności okresów oraz capex/przychody. Ograniczenia obejmują reguły leksykalne, brak dowodu poprawności semantycznej, brak testu działającego Sonnet/Qwen i brak automatycznego wysyłania zapytań do chmury. Scenariusze DCF wymagają jawnych danych użytkownika.
+
+## 8. Widok wiadomości i AI · wdrożone w DemoApp
+
+NewsResearch, research-news.css i integracja app.tsx. Widok startowy ogranicza wiadomości do 24 h. Zakładki rozdzielają pierwsze publikacje, zmiany treści, archiwum i nakładający się zbiór analiz AI. Rozwinięcie profilu pokazuje wagi i HHI. Widok szczegółowy oddziela udział, siłę zdarzenia, warunki i ograniczenia. Pomocniczy wskaźnik /100 pozostaje w opisie metody. Czat pokazuje źródło zdarzenia i przebieg wywołań. TypeScript, build i 30/30 testów Node zaliczone.
+
+Podczas próby E2E Chromium zapisało 30 błędów 401 dla /favicon.ico, po czym zwracało 429 także w teście autoryzacji. Dodano jawne odwołanie do publicznej ikony PWA w index.html, bez zmian limitera. Po poprawce kontrola 401 i 403 przeszła przy szerokościach 320 i 390. Przycisk otwierający czat przeniesiono nad kalendarz po wykryciu zasłaniania treści na zrzucie mobilnym. Wstępny równoległy przebieg czatu WebKit przekroczył czas oczekiwania na widoczność nawigacji przy 430 px. Wynik powtórki odnotowano w raporcie.
