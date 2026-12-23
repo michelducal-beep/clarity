@@ -976,6 +976,9 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     from chat_router import resolve_assets, route, user_question
 
     req = req.model_copy(update={"question":user_question(req.question)})
+    # Use immutable event evidence instead of executing a headline as the question.
+    if req.event_id and req.question.casefold().startswith("omów wiadomość:"):
+        req = req.model_copy(update={"question": "Omów wiadomość: wybrane wydarzenie.", "previous": []})
     requested = resolve_assets(req.question, req.previous, available)
     preplan = route(req.question,req.previous,available,facts,event_id=req.event_id)
     personal = bool(req.simulation or req.holding or preplan.get("mode") in ("PORTFOLIO_ANALYSIS","INVESTMENT_SIMULATION"))

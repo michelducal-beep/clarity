@@ -1,8 +1,13 @@
 """Authored synthetic controls. No claims about actual issuers or model quality."""
+
 QUESTIONS = [
     ("Analyze NVIDIA as a long-term investment", "asset", "fundamentals history"),
     ("Assess Microsoft's valuation and risks", "asset", "fundamentals quotes history"),
-    ("How might an unexpected Fed hike affect my technology portfolio?", "book", "macro portfolio_risk"),
+    (
+        "How might an unexpected Fed hike affect my technology portfolio?",
+        "book",
+        "macro portfolio_risk",
+    ),
     ("Explain how real yields affect gold", "education", ""),
     ("Assess Bitcoin under different liquidity scenarios", "asset", "history macro"),
     ("Compare AAPL and MSFT fundamentals", "asset", "fundamentals"),
@@ -13,13 +18,21 @@ QUESTIONS = [
     ("Analyze JPM under changing interest rates", "asset", "macro fundamentals"),
     ("Explain a recession scenario", "education", ""),
     ("Interpret the latest US CPI release", "market", "macro news"),
-    ("Oceń ekspozycję mojego portfela na łańcuchy dostaw półprzewodników", "book", "relationships lookthrough"),
+    (
+        "Oceń ekspozycję mojego portfela na łańcuchy dostaw półprzewodników",
+        "book",
+        "relationships lookthrough",
+    ),
     ("Analiza wrażliwości wyceny DCF NVDA", "asset", "fundamentals quotes"),
     ("Explain conflicting macroeconomic signals", "education", ""),
     ("Analyze the earnings surprise at AAPL", "asset", "fundamentals news"),
     ("How can I identify unsupported investment assumptions?", "investing", ""),
     ("Czy znamy cenę NVDA mimo braku danych?", "asset", "quotes"),
-    ("Analyze MSFT under bull, base and bear scenarios", "asset", "fundamentals history"),
+    (
+        "Analyze MSFT under bull, base and bear scenarios",
+        "asset",
+        "fundamentals history",
+    ),
     ("Skład ETF SPY", "asset", "asset_lookthrough"),
     ("Jak inflacja wpływa na długoterminowe obligacje?", "education", ""),
     ("Kiedy wyniki finansowe AAPL?", "calendar", "calendar"),
@@ -35,20 +48,43 @@ QUESTIONS = [
     ("Analyze BTC exchange liquidity risk", "asset", "history macro"),
     ("Jak decyzja Fed wpłynie na ryzyko portfela?", "book", "macro portfolio_risk"),
 ]
-MODES = dict(investing="GENERAL_INVESTING", asset="ASSET_INVESTMENT_ANALYSIS", book="PORTFOLIO_ANALYSIS", education="GENERAL_ECONOMICS",
-             market="CURRENT_MARKET_ANALYSIS", calendar="FUTURE_EVENT_ANALYSIS")
-ASSETS = ["NVDA","MSFT","AAPL","JPM","SPY","BTC"]
+MODES = {
+    "investing": "GENERAL_INVESTING",
+    "asset": "ASSET_INVESTMENT_ANALYSIS",
+    "book": "PORTFOLIO_ANALYSIS",
+    "education": "GENERAL_ECONOMICS",
+    "market": "CURRENT_MARKET_ANALYSIS",
+    "calendar": "FUTURE_EVENT_ANALYSIS",
+}
+ASSETS = ["NVDA", "MSFT", "AAPL", "JPM", "SPY", "BTC"]
+
+
 def routing():
     import chat_router
-    for q,mode,required in QUESTIONS:
-        result=chat_router.route(q,[],ASSETS,{"wagi":{"NVDA":1}} if mode=="book" else {})
-        calls=[(r["tool"],tuple(r["assets"])) for r in result["calls"]]
-        tools={t for t,_ in calls}
-        yield q,(result["mode"]==MODES[mode] and set(required.split())<=tools
-                 and len(set(calls))==len(calls)<=12 and (mode=="book" or not tools & chat_router._BOOK)
-                 and (mode!="education" or not tools)),result["mode"],sorted(tools)
-if __name__=="__main__":
-    results=list(routing())
-    print(len(results),sum(r[1] for r in results))
+
+    for q, mode, required in QUESTIONS:
+        result = chat_router.route(
+            q, [], ASSETS, {"wagi": {"NVDA": 1}} if mode == "book" else {}
+        )
+        calls = [(r["tool"], tuple(r["assets"])) for r in result["calls"]]
+        tools = {t for t, _ in calls}
+        yield (
+            q,
+            (
+                result["mode"] == MODES[mode]
+                and set(required.split()) <= tools
+                and len(set(calls)) == len(calls) <= 12
+                and (mode == "book" or not tools & chat_router._BOOK)
+                and (mode != "education" or not tools)
+            ),
+            result["mode"],
+            sorted(tools),
+        )
+
+
+if __name__ == "__main__":
+    results = list(routing())
+    print(len(results), sum(r[1] for r in results))
     for row in results:
-        if not row[1]:print(row)
+        if not row[1]:
+            print(row)

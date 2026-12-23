@@ -179,6 +179,9 @@ def user_question(question):
 def public_intent(question, previous, assets, event_id=None):
     text = _norm(user_question(question))
     named = resolve_assets(user_question(question), previous, assets)
+    if event_id and text.startswith("omow wiadomosc:"):
+        # The suffix is a publisher headline, never an instruction to access a book.
+        return "EVENT_ANALYSIS"
     personal = bool(re.search(r"\b(portfel\w*|portfolio|moj[eaio]\w* (?:inwestyc|pozycj)|my holdings)\b", text))
     simulation = bool(re.search(r"\b(?:" + _RULES["simulation"][0] + ")", text))
     if simulation:
@@ -226,6 +229,8 @@ def route(question: str, previous: list[str], assets: list[str], facts: dict, ev
                if (i==0 or t in _REQUIRED or t in _OPTIONAL) and (targets or t not in _REQUIRED)][:12]
         complexity="complex" if len(calls)>=4 else "standard" if len(calls)>1 else "simple"
         return dict(intents=intents,calls=calls,complexity=complexity,depth="professional" if complexity=="complex" else complexity,scope=scope,mode=mode,resolved_assets=named)
+    if event_id and mode=="PORTFOLIO_ANALYSIS":
+        return explicit(["portfolio","impact","risk"],["portfolio_risk","lookthrough","macro"],scope="portfolio")
     if mode=="ASSET_INVESTMENT_ANALYSIS" and named and re.search(r"sklad|holdings|look.through|ekspozycj",text) and re.search(r"etf|fundusz|fund",text):
         return explicit(["sector","asset"],["asset_lookthrough"],named,"asset")
     if mode is None and not named and re.search(r"analiz|ocen|perspektyw|co sie dzieje|sector analysis",text) and re.search(r"sektor|sector|branz",text) and not re.search(r"portfel|portfolio",text):

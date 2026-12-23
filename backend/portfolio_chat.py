@@ -888,7 +888,11 @@ def calendar_summary(facts):
         return "W dostępnych oficjalnych danych o FOMC brak terminu w tym oknie 14 dni. Potwierdzenie przyszłych terminów nie zostało zweryfikowane."
     if not items:
         return "W dostępnym oficjalnym kalendarzu BLS brak pasującej potwierdzonej publikacji w oknie 14 dni. Nie oznacza to braku innych wydarzeń."
-    return "Potwierdzony harmonogram BLS (UTC; nie wyniki publikacji):\n"+"\n".join(f"• {r['title']} — {r['scheduled_at']}" for r in items)+"\nZakres: kalendarz BLS, nie pełny kalendarz rynkowy."
+    context = ""
+    if len(items) == 1 and (channel := items[0].get("conditional_channel")):
+        context = ("\nScenariusz warunkowy Clarity · " + channel["condition"] + " " + channel["countercase"] +
+                   "\nDo obserwacji · " + channel["watch"])
+    return "Potwierdzony harmonogram BLS (UTC; nie wyniki publikacji):\n"+"\n".join(f"• {r['title']} — {r['scheduled_at']}" for r in items)+"\nZakres: kalendarz BLS, nie pełny kalendarz rynkowy." + context
 
 
 def safe_summary(facts, message, plan=None):
@@ -932,7 +936,7 @@ def safe_summary(facts, message, plan=None):
         reply["answer"] += "\n\n"+calendar_summary(facts)+"\nWynik publikacji i oczekiwania pozostają nieznane, dopóki nie ma zweryfikowanych danych."
         reply["sources"].update({k:v for k,v in facts.items() if k.startswith("tool_calendar_")})
         reply["status"]="partial_data"
-    elif mode=="EVENT_ANALYSIS":
+    elif mode=="EVENT_ANALYSIS" or (mode=="PORTFOLIO_ANALYSIS" and facts.get("zdarzenie")):
         event=facts.get("zdarzenie")
         if not event:
             candidates=[r for k,v in facts.items() if k.startswith("tool_news_") and isinstance(v,list) for r in v]
@@ -948,6 +952,11 @@ def safe_summary(facts, message, plan=None):
                 reply["answer"] += "\nDostępny nagłówek nie potwierdza treści decyzji."
             reply["sources"]["zdarzenie"]=event
             reply["status"]="partial_data"
+        capital = (event or {}).get("capital") if mode=="PORTFOLIO_ANALYSIS" else None
+        if capital and capital.get("identified") is not None:
+            reply["answer"] += (f"\nPowiązane pozycje stanowią {capital['linked_positions']:.2%} zainwestowanego kapitału. "
+                                f"Bezpośrednio i przez znane składy ETF rozpoznano {capital['identified']:.2%}. "
+                                "Pozostałe powiązania i nieznane składniki nie wchodzą do tej sumy.")
         channel = (event or {}).get("conditional_channel")
         if channel:
             reply["answer"] += ("\n\n### Mechanizm warunkowy · reguły Clarity\n" + channel["condition"] +

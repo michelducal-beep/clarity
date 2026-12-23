@@ -11,8 +11,8 @@ import re
 import store
 import transmission
 
-VERSION="economic-impact-v2"
-LIBRARY_VERSION="sector-mechanisms-1"
+VERSION="economic-impact-v2.1"
+LIBRARY_VERSION="sector-mechanisms-2"
 ARCHIVE="economic_mechanisms_v1"
 LEVELS=("unknown","low","moderate","high","very_high")
 
@@ -44,6 +44,16 @@ def related(event, registry=None, *, limit=5, cutoff=None, persist=False):
     text=" ".join([title,*[r.get("excerpt","") for r in event.get("article_evidence",[])[:4]]])
     tokens=_words(text)
     labels=set(event.get("categories") or [event.get("category")])
+    # Broaden retrieval only. These aliases never create an issuer edge,
+    # alter archived categories or supply empirical evidence.
+    if tokens & {"retailers", "retailer", "retailing"}:
+        tokens.add("retail")
+    if tokens & {"commodity", "commodities", "surowce", "surowców"}:
+        labels.add("commodities")
+    if tokens & {"technology", "technologies", "technologia", "technologii"}:
+        labels.add("technology")
+    if re.search(r"\b(central bank|bank centralny)\b", text, re.I):
+        labels.add("monetary")
     symbols={x.get("symbol") for x in event.get("tags",[])}
     symbols.update(x for x in registry if x.casefold() in tokens)
     sectors=set()

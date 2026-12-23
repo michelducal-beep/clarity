@@ -42,3 +42,9 @@ Próba online news_v2_acceptance z publicznymi źródłami na 6145505 przetworzy
 NewsResearch, research-news.css i integracja app.tsx. Widok startowy ogranicza wiadomości do 24 h. Zakładki rozdzielają pierwsze publikacje, zmiany treści, archiwum i nakładający się zbiór analiz AI. Rozwinięcie profilu pokazuje wagi i HHI. Widok szczegółowy oddziela udział, siłę zdarzenia, warunki i ograniczenia. Pomocniczy wskaźnik /100 pozostaje w opisie metody. Czat pokazuje źródło zdarzenia i przebieg wywołań. TypeScript, build i 30/30 testów Node zaliczone.
 
 Podczas próby E2E Chromium zapisało 30 błędów 401 dla /favicon.ico, po czym zwracało 429 także w teście autoryzacji. Dodano jawne odwołanie do publicznej ikony PWA w index.html, bez zmian limitera. Po poprawce kontrola 401 i 403 przeszła przy szerokościach 320 i 390. Przycisk otwierający czat przeniesiono nad kalendarz po wykryciu zasłaniania treści na zrzucie mobilnym. Wstępny równoległy przebieg czatu WebKit przekroczył czas oczekiwania na widoczność nawigacji przy 430 px. Wynik powtórki odnotowano w raporcie.
+
+## 9. Sprawdzenia przekrojowe · kontrolne
+
+Dodano 44 niezależnie opisane oczekiwania testowe dla syntetycznych nagłówków, łącznie z przypadkami braku udokumentowanego połączenia. Pokrycie obejmuje powiązania, kwoty względne, warunkową transmisję i odmowę prognozy. Osobne testy symulują powtórki, zmianę treści, błędy źródła i konflikt kierunków. Zestaw 34 pytań jest w professional_benchmark.py. Testy profilu, korpusu i kalendarza 59/59.
+
+Po przeglądzie błędów odczytu kart sektorowych rozszerzono słownik dla wyszukiwania bez tworzenia powiązań z aktywami. Wersja biblioteki 2. Kontrolne pytania o wybrany artykuł nie zmieniają zakresu po słowach w nagłówku. Tryb portfelowy po jawnym pytaniu używa tego samego wydarzenia. Wybrane terminy BLS dostarczają scenariusz warunkowy również przy braku syntezy. Brak wartości faktycznej do czasu potwierdzenia, bez domyślnych oczekiwań.
