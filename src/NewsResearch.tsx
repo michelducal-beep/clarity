@@ -7,10 +7,10 @@ type LinkedAsset = {
   relationship:string; qualitative_level?:string; direction?:string; link_fraction?:number;
 };
 export type BrowserHeadline = Item & {
-  revision?:string; held_symbols?:string[]; effective_publication?:string;
+  revision?:string; held_symbols?:string[]; effective_publication?:string; assessment_status?:string;
   timeline?:"latest"|"developing"|"historical";
   capital?:{direct:number|null;via_funds:number|null;identified:number|null;incomplete_funds:string[]};
-  impact_v2?:{portfolio_level:string;event_level:string;affected_assets?:LinkedAsset[];transmission?:Channel};
+  impact_v2?:{portfolio_level:string;event_level:string;significance_score?:number|null;portfolio_score?:number|null;portfolio_score_reason?:string;rationale?:string;affected_assets?:LinkedAsset[];transmission?:Channel};
   image_url?:string;ai_impact?:{title:string;summary:string;importance:number;direction:string;rationale?:string};
   analysis_status?:string;relevance_status?:string;last_published?:string;possible_conflicting_events?:string[];
   article_count?:number;sources?:string[];lookthrough_exposure?:number|null;
@@ -62,7 +62,7 @@ export function ResearchFeed({items,profile,open,cover}:{items:BrowserHeadline[]
           <small>{x.source} · {stamp(x.effective_publication??x.published)}</small>
           <strong>{x.title}</strong>
           <span>{assets.slice(0,3).map(a=>a.ticker).join(" · ")}{assets.length>3?" …":""}
-            {x.possible_conflicting_events?.length?" · Rozbieżne źródła":x.semantic?" · Hipoteza AI":""}</span>
+            {x.possible_conflicting_events?.length?" · Rozbieżne źródła":x.semantic?" · Hipoteza AI":x.assessment_status==="insufficient_evidence"?" · Oczekuje na ocenę":""}</span>
         </span>
         <span className="researchWeight"><b>{percent(x.exposure)}</b><small>powiązane</small></span>
       </button>

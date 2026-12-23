@@ -97,9 +97,9 @@ def _index(registry):
     return index
 
 
-def _exposure(row, weights, registry, index, edges, compositions=None):
+def _exposure(row, weights, registry, index, edges, compositions=None, *, match_title=True, scheduled_issuer=None):
     title = row["title"]
-    direct = {}
+    direct = {scheduled_issuer:"provider_calendar_listing"} if scheduled_issuer in registry else {}
     blocked = set()
     sentiment = {}
     for tag in row["tags"]:
@@ -128,7 +128,7 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
             if "sentiment" in tag:
                 sentiment[matched] = tag["sentiment"]
     # Conservative fallback: avoid common words and cross-listed symbols.
-    for term in re.findall(r"(?<![\w.])\$?[\w.-]+", title):
+    for term in re.findall(r"(?<![\w.])\$?[\w.-]+", title) if match_title else ():
         token = term.lstrip("$").rstrip(".")
         ids = index.get(token.upper(), ())
         if len(ids) != 1 or token.upper() in blocked:
@@ -158,7 +158,7 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
             }
         ):
             direct.setdefault(key, "headline_match")
-    for term, candidates in index.items():
+    for term, candidates in index.items() if match_title else ():
         if len(candidates) != 1 or len(term) < 5 or term in blocked:
             continue
         key = next(iter(candidates))
@@ -213,6 +213,7 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
     )
     lookthrough = math.fsum(weights.get(k, 0) * v for k, v in fund_exposure.items()) if weights else None
     coverage = {k: fund_coverage.get(k) for k in weights if registry.get(k, {}).get("kind") == "etf"}
+    category=impact.classify(title)
     return dict(
         {k: v for k, v in row.items() if k != "tags"},
         entity_sentiment=sentiment,
@@ -234,7 +235,9 @@ def _exposure(row, weights, registry, index, edges, compositions=None):
         direction=None,
         uncertainty="unquantified",
         urgency=None,
-        scenarios=impact.scenarios(row["category"]),
+        category=category,
+        categories=sorted((set(row.get("categories",[])) | set(impact.categories(title))) - {"other"}) or ["other"],
+        scenarios=impact.scenarios(category),
     )
 
 
@@ -257,10 +260,42 @@ def _feed(rows, registry, weights, available):
     return feed_result(items, available)
 
 
+def _article_covers(events):
+    refs=store.batch(news_events.ARTICLES,{aid for event in events for aid in event.get("article_refs",{})})
+    for event in events:
+        articles=sorted((refs[aid] for aid in event.get("article_refs",{}) if aid in refs and refs[aid].get("image_url")),
+                        key=lambda r:(r["article_id"]!=event.get("article_id"),r["quality"]!="official",r["published"],r["article_id"]))
+        if articles:
+            event.update(image_url=articles[0]["image_url"],image_source=articles[0]["source"])
+
+
+def _published_clusters(rows):
+    """Project legacy ECB decision/statement variants onto the decision card."""
+    clusters={}
+    for row in rows:
+        document=news_events.ecb_decision_document(row)
+        if not document:
+            clusters[row["id"]]=row
+            continue
+        key=("ECB",document[0])
+        prior=clusters.get(key)
+        if not prior:
+            clusters[key]=row
+            continue
+        article_ids={a["article_id"]:a for event in (prior,row) for a in event.get("article_evidence",[])}
+        first=row if document[1]=="mp" else prior
+        canonical=dict(first,article_evidence=list(article_ids.values()),
+                       article_count=max(len(article_ids),first.get("article_count",1)),
+                       related_duplicate_ids=sorted((set(prior.get("related_duplicate_ids",[]))|{prior["id"],row["id"]})-{first["id"]}))
+        clusters[key]=canonical
+    return list(clusters.values())
+
+
 def recent_items(weights, registry, rows=None):
     """Price the archive against the current book without triggering provider calls."""
     now=instant()
     recent=store.public_records(ARCHIVE,start=now-timedelta(hours=168),end=now)
+    _article_covers(recent)
     index, edges = _index(registry), store.records("edges")
     items = []
     compositions = knowledge.compositions(now)
@@ -303,7 +338,7 @@ def public_event_items(registry, *, assets=(), question="", limit=8):
     elif re.search(r"\b(ecb|ebc|lagarde)\b", query) and "decyzj" in query:
         rows = [r for r in rows if r.get("source","").casefold()=="ecb" and
                 re.search(r"monetary policy (?:decision|statement)|interest rate decision",r["title"],re.I)]
-        rows = sorted(rows,key=lambda r:r["published"],reverse=True)[:1]
+        rows = sorted(rows,key=lambda r:(r["published"][:10], "decision" in r["title"].casefold(), r["published"]),reverse=True)[:1]
     elif not assets and re.search(r"\b(cpi|pce|gdp|payrolls?)\b", query):
         release = re.search(r"\b(cpi|pce|gdp|payrolls?)\b", query)[1]
         pattern = {"cpi": r"cpi|consumer price index", "pce": r"pce|personal consumption expenditures",
@@ -311,41 +346,53 @@ def public_event_items(registry, *, assets=(), question="", limit=8):
         rows = [r for r in rows if re.search(r"\b(?:" + pattern + r")\b", r["title"], re.I)]
         rows.sort(key=lambda r:r["effective_publication"], reverse=True)
     elif assets:
-        rows = [r for r in rows if set(assets).intersection(r.get("symbols",[]))]
+        requested = set(assets)
+        rows = [r for r in rows if requested.intersection(r.get("evidence", {}))
+                and r["impact_v2"]["event_grade"] >= 2]
     elif re.search(r"omow (?:wydarze|.*decyzj)|event impact",query):
         # No exact event specified; ask for identification rather than choosing
         # an unrelated publication by recency.
         return []
+    else:
+        rows = _published_clusters([row for row in rows if row["impact_v2"]["global_grade"] >= 2 and not row["active_update"]])
     return rows[:limit]
 
 
-def personalized_items(weights, registry, positions):
-    """No unrelated fallback, even when the quote provider is down."""
+def personalized_items(weights, registry, positions, *, candidates=None):
+    """Rank supported issuer and general-market events from the same archive."""
     held = set(positions) & set(registry)
-    if not held:
-        return []
     rows = recent_items(weights, registry)
     qualified = []
     for row in rows:
         relevant = held.intersection(row.get("evidence", {}))
-        if not relevant:
+        if not relevant and row["impact_v2"]["global_grade"] < 2:
             continue
         row["held_symbols"] = sorted(relevant)
         if not weights:
             row["relevance_status"] = "documented_link_unvalued"
             row["impact_v2"]=econ.enrich(row,{},registry,held=held)
-        qualified.append(row)
+        analysis = row.get("semantic") or {}
+        impact = row["impact_v2"]
+        grounded = any(c.get("kind") == "hypothesis" and c.get("mechanism") not in {"other", "sentiment", None}
+                       for c in analysis.get("claims", []))
+        if impact["event_grade"] >= 2 and impact["significance_score"] is not None and (grounded or impact.get("rationale")):
+            row["assessment_status"] = "assessed"
+            qualified.append(row)
+        elif impact["event_grade"] >= 2 and candidates is not None:
+            candidates.append(dict(row, importance=None, assessment_status="insufficient_evidence"))
     # Strict exact-publication suppression for legacy archive duplicates.
     # Preserve the underlying immutable IDs and sources; never coalesce events
     # merely because they share a publisher or topic.
     out = []
-    for row in sorted(qualified,key=econ.ranking,reverse=True):
+    for row in sorted(_published_clusters(qualified),key=econ.ranking,reverse=True):
         prior=next((r for r in out if news_events.same_publication(r,row)),None)
         if prior:
             prior.setdefault("related_duplicate_ids",[]).append(row["id"])
             prior["article_evidence"]=list({a["article_id"]:a for r in (prior,row) for a in r.get("article_evidence",[])}.values())
             continue
         out.append(row)
+    for row in out:
+        row["linked_capital"] = row.pop("importance", None)
     return out
 
 
@@ -406,10 +453,10 @@ async def headlines(weights, registry):
     return result
 
 
-def _history(row, keys):
+def _history(row, keys, *, include_observations=False):
     """Match only verified, closed, comparable USD events before publication."""
     date = datetime.fromisoformat(row["published"])
-    observations = lab.load_events()
+    observations = lab.load_events() if keys else []
     result = {}
     for key in keys:
         history = {}
@@ -452,6 +499,12 @@ def _history(row, keys):
                 if len(sample) == 20:
                     break
             summary = lab.reactions(sample)
+            if include_observations and sample:
+                summary["observations"] = [
+                    dict(event=r.event_id,published=r.published.isoformat(),start=r.entry.isoformat(),
+                         end=r.outcome.isoformat(),excess=r.excess,source=r.source)
+                    for r in sample
+                ]
             if summary["status"] == "descriptive_only":
                 summary.update(
                     distribution=[r.excess for r in sample],
@@ -519,6 +572,7 @@ def _context(uid, weights, registry):
     row = store.get_record(ARCHIVE, uid)
     if not row:
         raise HTTPException(404, "Headline not found")
+    _article_covers([row])
     event = _exposure(
         row, weights, registry, _index(registry), store.records("edges")
     )

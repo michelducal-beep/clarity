@@ -90,6 +90,66 @@ def test_omitted_uses_ledger_and_revision_is_checked(ask):
     assert ask(revision="old").status_code == 409
     assert ask(question="Jaka jest cena BTC?").json()["status"] == "stale"
 
+
+def test_standalone_scenario_uses_verified_public_prices_without_ledger(ask, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    calls = []
+
+    async def blocked(*args):
+        pytest.fail("public research accessed the private ledger or spot quote")
+
+    async def history(source, symbol, today, span):
+        calls.append((source, symbol, span))
+        bars = {(today - timedelta(days=i)).isoformat(): {"price": 100 + i / 2} for i in range(1, 200)}
+        return {"source": source, "symbol": symbol, "retrieved": datetime.now(UTC).isoformat(), "bars": bars}, False
+
+    async def inspect(req, facts, tool, assets):
+        assert not facts and set(assets) == {"BTC"}
+        result = await tool("asset_scenario", ["BTC"])
+        assert (await tool("investment_simulation", []))["reason"] == "portfolio_not_requested"
+        return result
+
+    monkeypatch.setattr(live, "dashboard", blocked)
+    monkeypatch.setattr(live, "dashboard_quotes", blocked)
+    monkeypatch.setattr(live.live_features, "history", history)
+    monkeypatch.setattr(live.portfolio_chat, "answer", inspect)
+    response = ask(question="Przeprowadź warunkową symulację Bitcoin na 12 miesięcy.", revision="public")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["snapshot_basis"] == "public_market"
+    scenario = data["BTC"]
+    assert (scenario["horizon_months"], scenario["horizon_sessions"], scenario["sample"]["daily_returns"]) == (12, 365, 198)
+    assert scenario["probability_of_loss"] == 1
+    assert scenario["terminal_returns"]["p90"] < 0
+    assert calls == [("CoinGecko", "bitcoin", 365)]
+
+
+def test_long_history_uses_one_validated_source_after_short_provider_sample(ask, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    calls = []
+
+    async def history(source, symbol, today, span):
+        calls.append((source, symbol, span))
+        available_days = 365 if source == "EODHD" else span
+        bars = {}
+        for offset in range(1, available_days + 1):
+            day = today - timedelta(days=offset)
+            if day.weekday() < 5:
+                bars[day.isoformat()] = {"price": 200 - offset / 10}
+        return {"source": source, "symbol": symbol, "retrieved": datetime.now(UTC).isoformat(), "bars": bars}, False
+
+    async def inspect(req, facts, tool, assets):
+        return await tool("history", ["NVDA"])
+
+    monkeypatch.setattr(live.live_features, "history", history)
+    monkeypatch.setattr(live.portfolio_chat, "answer", inspect)
+    row = ask(question="Jak zmieniała się cena NVIDIA w ostatnich trzech latach?", visible_positions={}).json()["NVDA"]
+    assert row["source"] == "Twelve Data"
+    assert row["windows"]["3y"]["status"] == "success"
+    assert calls == [("EODHD", "NVDA.US", 1095), ("Twelve Data", "XNAS:NVDA", 1095)]
+
 def test_followup_resolves_prior_asset_but_explicit_question_wins(ask):
     prior = ["Co sądzisz o NVIDII?"]
     result = ask(question="A jej perspektywy?", previous=prior, visible_positions={}).json()
@@ -117,9 +177,9 @@ def test_history_tool_uses_adjusted_closes(ask, monkeypatch):
     bars = {str(today-timedelta(days=2)): {"close": 200, "price": 100},
             str(today-timedelta(days=1)): {"close": 110, "price": 110}}
 
-    async def history(source, symbol, today):
+    async def history(source, symbol, today, span):
         assert (source, symbol) == ("EODHD", "NVDA.US")
-        return {"bars": bars}, False
+        return {"bars": bars, "source": source, "symbol": symbol, "retrieved": str(today)}, False
 
     async def inspect(req, facts, tool, assets):
         return await tool("history", ["NVDA"])
@@ -173,9 +233,18 @@ def test_browser_news_scope_uses_real_archive(ask, monkeypatch):
     monkeypatch.setattr(live.live_context, "recent_items", REAL_RECENT_ITEMS)
     monkeypatch.setattr(live.live_context, "explain", REAL_EXPLAIN)
     row = live.live_context._article(dict(title="NVDA earnings update", source="fixture",
+        description="NVIDIA published quarterly earnings and discussed gross margins.",
         published_at=(datetime.now(UTC)-timedelta(hours=1)).isoformat(),
         entities=[dict(symbol="NVDA", exchange="NASDAQ")]))
-    store.archive(live.live_context.ARCHIVE, {row["id"]: row})
+    events = live.live_context.news_events
+    events.ingest([row])
+    event = store.get_record(events.EVENTS, row["id"])
+    revision = event["revision"]
+    job = store.get_record(events.JOBS, revision)
+    store.archive(events.JOBS, {revision: dict(job, status="complete")})
+    store.archive(events.ANALYSES, {revision: {"claims": [dict(
+        kind="hypothesis", subject="NVDA", mechanism="cash_flows", article_id=row["article_id"],
+        statement="Wyniki mogą zmienić oczekiwane przepływy spółki.")]}})
     r = TestClient(main.app, client=("browser-snapshot-tests", 50000), headers={
         "Authorization": "Bearer " + "test-only" * 6})
     url = "/live/dashboard-news"
@@ -185,12 +254,15 @@ def test_browser_news_scope_uses_real_archive(ask, monkeypatch):
     data = response.json()
     assert data["basis"] == "browser_weights"
     assert data["items"][0]["exposure"] == pytest.approx(.8)
+    assert data["items"][0]["impact_v2"]["significance_score"] == 50
+    assert data["items"][0]["impact_v2"]["portfolio_score"] == 40
     assert data["items"][0]["symbols"] == ["NVDA"]
     detail = r.post(url, json={**body, "event_id": row["id"]}).json()
     assert detail["context"]["event"]["exposure"] == pytest.approx(.8)
     missing = r.post(url, json={"visible_positions": {"BTC": 1, "NVDA": 1}}).json()
     assert missing["status"] == "insufficient_evidence"
     assert missing["items"][0]["exposure"] is None
+    assert missing["items"][0]["impact_v2"]["portfolio_score_reason"] == "valuation_unavailable"
     empty = r.post(url, json={"visible_positions": {}}).json()
     assert empty["items"] == [] and empty["status"] == "no_portfolio"
     assert missing["items"][0]["relevance_status"] == "documented_link_unvalued"

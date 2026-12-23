@@ -50,6 +50,7 @@ Wpisz lokalnie w `backend/.env` brakujące zmienne. Nie podawaj ich w rozmowie a
 | SEC_USER_AGENT | Identyfikacja klienta i kontakt dla EDGAR. Odśwież katalog SEC w Integracjach. FRED DFF korzysta z istniejącego publicznego CSV. |
 | OLLAMA_MODEL | Z `ollama list` wybierz dokładny tag lokalnego modelu tekstowego, np. `qwen3:8b` jeśli jest zainstalowany. Zostaw lokalny OLLAMA_URL. Drugi model nie jest potrzebny. |
 | CLARITY_CLOUD_AI_ENABLED | Domyślnie 0. Tylko jeśli chcesz korzystać z Claude, podaj ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ustaw limity i włącz wartość 1. Analiza w widoku USD wymaga dodatkowego potwierdzenia konkretnego wysłania. |
+| CLARITY_CHAT_PROVIDER | Domyślnie `ollama`. Wybór `anthropic` dotyczy interaktywnego Clarity AI na localhost. [Konfiguracja eksperymentu i powrót do Ollama](claude-chat-experiment.md). |
 
 Dodatkowe odczyty poniżej zużywają limity. Pierwsze polecenie sprawdza integracje. Drugie korzysta z odrębnej, tymczasowej bazy SQLite. Odczytuje ceny NVDA i BTC, zapisuje próbne zakupy w tej bazie i sprawdza dostęp do wspólnej historii. Brak kompletu danych daje niezerowy kod wyjścia. Próba ma własne liczniki, więc jej wywołań nie zobaczysz w głównej bazie. Uruchom ją jednorazowo po sprawdzeniu dostępnego limitu.
 
@@ -67,3 +68,20 @@ Otwórz [Clarity](http://127.0.0.1:8000/) i utwórz osobny portfel testowy w Por
 
 Dostawcy obsługiwani przez transport.py i generacja Claude mają zmienne `CLARITY_<NAZWA>_DAY_LIMIT` i `CLARITY_<NAZWA>_MONTH_LIMIT`. Nazwy to TWELVE_DATA, COINGECKO, EODHD, MARKETAUX, SEC, FRED, FED, ECB, GLEIF, STATE_STREET i CLAUDE. Puste ustawienie pomija dodatkowy limit. 0 blokuje nowe połączenia. Wartość niepoprawna blokuje ruch danego źródła. Zrestartuj aplikację po zmianie. Każde ponowienie zużywa próbę, trafienie w cache jej nie zużywa. Liczniki dotyczą jednej bazy. Nie obejmują innych instalacji, odczytu metadanych Claude ani niezależnych narzędzi dostawcy. Żądanie może zużyć wiele jednostek planu. Ustaw też limity po stronie dostawcy.
 
+
+## Odbiór gałęzi naprawczej
+
+Przed przełączeniem skopiuj katalog i bazę, zachowaj prywatny plik `backend/.env` oraz eksport portfela. Weryfikuj gałąź na osobnej kopii i bazie testowej. W PowerShell można nadpisać ustawienia tylko dla uruchamianego procesu (bez zmiany istniejących sekretów):
+
+```powershell
+$env:NEWS_INTERVAL_MINUTES = '30'
+$env:CLARITY_CHAT_PROVIDER = 'anthropic'
+$env:CLARITY_CLOUD_AI_ENABLED = '1'
+.\live.ps1
+```
+
+Wymagany jest lokalnie skonfigurowany model i limity Anthropic zgodnie z [instrukcją](claude-chat-experiment.md). Ustaw również `OLLAMA_MODEL` na zainstalowany tag Qwen z `ollama list` — harmonogram i worker News używają lokalnego modelu niezależnie od dostawcy czatu. Jeżeli istniejące `NEWS_INTERVAL_MINUTES=0`, launcher celowo nie zmieni tego ustawienia; 0 nadal oznacza wyłączenie. Nowa instalacja domyślnie odpyta źródła co 30 minut. Odczyty zużywają limity dostawców.
+
+W `GET /news/schedule` sprawdź scheduler, licznik kolejki oraz pokrycie źródeł. W `POST /live/dashboard-news` odrębne `items` i `unassessed_items` rozróżniają ocenione wiadomości i kandydatów wymagających analizy. Na Start wyświetlane są pierwsze publikacje i rzeczywiste zmiany treści z ostatniej doby; starsze wiadomości z siedmiodniowego okna pozostają w archiwum. Brak danych nie jest równoważny brakowi ważnych wydarzeń.
+
+`diagnostics.selected_provider=anthropic` to wybór konfiguracji, nie dowód generacji. Sprawdź również `diagnostics.inference`, faktyczny identyfikator modelu i odpowiedź dostawców. Cloud nie przyjmuje prywatnych pozycji ani historii transakcji; pytania wymagające danych portfela wymagają jawnego przełączenia do lokalnego trybu. Nie ma automatycznego fallbacku generacji do Ollama przy błędzie Anthropic.

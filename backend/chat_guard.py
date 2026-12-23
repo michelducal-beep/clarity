@@ -214,6 +214,8 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
         return ["format"]
     text = unicodedata.normalize("NFKC", text).replace("−", "-").replace("**", "")
     text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    # Strip Markdown list markers before splitting sentences at periods.
+    text = re.sub(r"(?m)^[ \t]*(?:#{1,6}[ \t]+)?\d+[.)][ \t]+", "", text)
     problems = {code for code, pattern in _RULES.items() if re.search(pattern, text, re.I)}
     rows = list(_rows(facts))
     if presented is not None:
@@ -224,7 +226,6 @@ def validate(text: str, facts: dict, presented: dict | None = None) -> list[str]
         rows = [r for r in rows if r in valid or (r[2]=="date" and (r[0],r[1]) in dates)]
     symbols = {row[0].upper() for row in rows if row[0]}
     for line in re.split(r"[;\n!?]|\.(?=\s)", text):
-        line = re.sub(r"^\s*\d+[.)]\s+", "", line)
         line = re.sub(r"\b(?:VaR|ES)\s*95\s*%", lambda m: m[0][:2] if m[0].lower().startswith("es") else "VaR", line, flags=re.I)
         line = line.replace("(0–100)", "").replace("(0-100)", "")
         labels = list(_LABEL.finditer(line))

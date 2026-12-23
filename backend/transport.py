@@ -8,6 +8,8 @@ import usage
 import hashlib
 import json
 import logging
+import os
+import ssl
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -29,6 +31,7 @@ HOSTS = {
     "www.ecb.europa.eu": "ECB",
     "www.federalreserve.gov": "Fed",
     "www.bls.gov": "BLS",
+    "www.bea.gov": "BEA",
     "fred.stlouisfed.org": "FRED",
     "api.stlouisfed.org": "FRED",
     "api.gleif.org": "GLEIF",
@@ -38,6 +41,9 @@ history = defaultdict(deque)
 cache = TTLCache(maxsize=64, ttl=300)
 locks = TTLCache(maxsize=512, ttl=180)
 pool = asyncio.Semaphore(3)
+# Windows trusts managed system roots that may be absent from certifi. The
+# default SSL context still verifies the certificate chain and hostname.
+provider_tls = ssl.create_default_context() if os.name == "nt" else True
 
 
 def stamp():
@@ -83,7 +89,7 @@ async def fetch(url, params, headers=None, raw=False, *, cost_units=1):
         error = "Brak odpowiedzi"
         async with (
             pool,
-            httpx.AsyncClient(timeout=15, follow_redirects=False) as client,
+            httpx.AsyncClient(timeout=15, follow_redirects=False, verify=provider_tls) as client,
         ):
             for delay in (0.5, 1, None):
                 charge(name)
@@ -137,8 +143,14 @@ async def fetch(url, params, headers=None, raw=False, *, cost_units=1):
                 except (ValueError, TypeError):
                     error = "Brak lub błędny format danych"
                     break
-                except httpx.HTTPError:
+                except httpx.HTTPError as exc:
                     error = "Błąd połączenia"
+                    cause = exc.__cause__
+                    while cause is not None:
+                        if isinstance(cause, ssl.SSLCertVerificationError):
+                            error = "Weryfikacja certyfikatu TLS nie powiodła się"
+                            break
+                        cause = cause.__cause__
                 if delay:
                     await asyncio.sleep(delay)
         record(name, error)

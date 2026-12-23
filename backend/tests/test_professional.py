@@ -68,7 +68,11 @@ def test_dashboard_profile_and_capital(clock, monkeypatch):
         "Technology": 0.2,
         "unknown": 0.8,
     }
-    capital = value["items"][0]["capital"]
+    # Headline-only test data must not be presented as a completed assessment.
+    assert value["items"] == []
+    assert value["unassessed_count"] == 1
+    assert value["unassessed_items"][0]["assessment_status"] == "insufficient_evidence"
+    capital = value["unassessed_items"][0]["capital"]
     assert capital["identified"] == pytest.approx(0.28)
     assert capital["linked_positions"] == 1 and capital["incomplete_funds"] == ["SPY"]
     assert capital["expected_return"] is None

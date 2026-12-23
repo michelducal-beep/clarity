@@ -180,12 +180,15 @@ def _measure(meta, body):
         return value if type(value) is int and 0 <= value < 10**18 else None
     count, duration = number("eval_count"), number("eval_duration")
     prompt_ns = number("prompt_eval_duration")
+    load_ns = number("load_duration")
     reason = body.get("done_reason")
     meta.update(
         prompt_tokens=number("prompt_eval_count"), generated_tokens=count,
         response_model=str(body.get("model", ""))[:100] or None,
         thinking_chars=len(body.get("message",{}).get("thinking") or "") if isinstance(body.get("message",{}).get("thinking"),str) else None,
         prompt_ms=round(prompt_ns / 1e6, 1) if prompt_ns is not None else None,
+        load_ms=round(load_ns / 1e6, 1) if load_ns is not None else None,
+        generation_ms=round(duration / 1e6, 1) if duration is not None else None,
         tokens_per_second=round(count * 1e9 / duration, 2) if count and duration else None,
         stop=reason if reason in ("stop", "length", "load", "unload") else "unknown",
     )
@@ -342,18 +345,18 @@ async def ecb():
                 "description": item.findtext("description"),
                 "url": item.findtext("link"),
             }
-            for item in fromstring(data).findall("./channel/item")[:200]
+            for item in fromstring(data).findall("./channel/item")
         ]
     except (ParseError, DefusedXmlException, TypeError, ValueError, AttributeError):
         raise IntegrationUnavailable("Invalid ECB feed")
 
 
 async def fred():
-    from datetime import date
+    from datetime import UTC, date, datetime
     from regimes import fetch_series
     try:
         # Use the same validated, current-vintage adapter as the macro panel.
-        values, input_id, transport = await fetch_series("DFF", date.today())
+        values, input_id, transport = await fetch_series("DFF", datetime.now(UTC).date())
         day = max(values)
         rate = values[day]
         if not -100 < rate < 100:

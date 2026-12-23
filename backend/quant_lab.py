@@ -100,11 +100,19 @@ def event_project(weights, returns, initial, shocks, *, horizon=5, paths=5000, b
         q=np.quantile(values,[.1,.5,.9])
         return dict(percentiles=dict(zip(("p10","p50","p90"),q.tolist())),
                     usd_changes=dict(zip(("p10","p50","p90"),(q*initial).tolist())),
-                    mean=float(values.mean()),mean_usd=float(values.mean()*initial))
+                    mean=float(values.mean()),mean_usd=float(values.mean()*initial),
+                    loss_fraction=float(np.mean(values < 0)))
+    edges=np.histogram_bin_edges(np.concatenate((b,c)),bins=16)
+    histogram=dict(edges=edges.tolist(),baseline=np.histogram(b,bins=edges)[0].tolist(),
+                   conditional=np.histogram(c,bins=edges)[0].tolist())
+    asset_returns=[dict(baseline=summary(sample-1)["percentiles"],
+                        conditional=summary(sample*(1+shock)-1)["percentiles"])
+                   for sample,shock in zip(growth.T,delta)]
     split=abs(np.quantile(c[:paths//2],[.1,.5,.9])-np.quantile(c[paths//2:],[.1,.5,.9]))
     return dict(status="hypothetical_conditional",methodology="paired_common_block_buyhold_v1",
                 horizons=horizon,paths=paths,block=min(block,horizon),seed=seed,initial_usd=initial,
                 baseline=summary(b),conditional=summary(c),paired_difference=summary(diff),
+                histogram=histogram,asset_returns=asset_returns,
                 contributions=dict(baseline=(baseline-w).mean(axis=0).tolist(),
                                    conditional=(conditional-w).mean(axis=0).tolist(),
                                    paired_difference=(conditional-baseline).mean(axis=0).tolist()),
