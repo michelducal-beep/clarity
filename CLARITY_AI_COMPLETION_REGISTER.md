@@ -1,7 +1,4 @@
 # Clarity AI final engineering completion register
-
-[Raport zmian w News Intelligence i Clarity AI](docs/intelligence/REPORT_PL.md) · [Rejestr wdrożenia i dalszych prac](PROFESSIONAL_REGISTER.md)
-
 Baseline frozen: develop fd801191b662bd03d78d45e2207917958f88f8c1, verified CI 50579594207 SUCCESS; main c6f0c145dc41bd55945c1f1032d11646f2db5c25. AGENTS.md absent; project-level instructions and latest owner directive apply. Scope is Clarity AI only. Status denominator frozen before implementation, including partially implemented software. External acceptance tracked separately. No production certification.
 
 | ID | Baseline implementation / missing capability and root cause | Required code change | Acceptance evidence / dependency | Classification |
@@ -61,9 +58,75 @@ The following is engineering status, not a financial-quality certification. The 
 
 Current engineering completion: **8/19 = 42.11%** complete on strict new binary register, 11/19 still incomplete. This is not a reduction of the previous K/T/I/U/R module rubric; the denominator and criteria differ. Next unresolved P0: AI-005 (indivisible record & cross-stage full synthesis), AI-007 (semantic claims), AI-004 (precision/holdout protocol), then AI-003/008/009/010/013/014/015. AI-019 final source-code CI verified SUCCESS. **PROGRAMMING_INCOMPLETE / PRODUCTION_ACCEPTANCE_PENDING; RELEASE_READY=NO.**
 
+## Phase II owner-machine delta
+
+The recorded 8/19 is the previously frozen, evidenced total. Phase II adds live evidence to the incomplete rows below. The pending independent evaluation and final CI for the Phase II working tree prevent a new completion claim.
+
+| ID | Phase II status | Evidence and remaining scope |
+|---|---|---|
+| AI-003 | IN_PROGRESS | The ECB and wage-tracker receipts are verified current observations. The diverse validated historical study and outcome library remains open. |
+| AI-004 | IN_PROGRESS | Dedicated news packets exclude synthetic examples. Broader retrieval precision and independently labeled holdout remain open. |
+| AI-005 | IN_PROGRESS | The weekly archive now bypasses the oversized generic analysis path and uses compact event packets. General indivisible facts and multi-stage synthesis remain open. |
+| AI-006 | IN_PROGRESS | Owner Qwen receipts include actual context, prompt and generated tokens, load and generation timings. A persisted calibration across model identities remains open. |
+| AI-007 | IN_PROGRESS | Real news now accepts only existing event, quoted passage and mechanism references. General qualitative financial prose still needs independent validation. |
+| AI-008 | IN_PROGRESS | The owner received the dated conditional annual NVDA earnings ratio. Current split-safe and forward multiples, market capitalization and sector valuation comparisons remain open. |
+| AI-009 | IN_PROGRESS | The real app resolved AMD from its unique SEC ticker, matched SEC SIC 3674 and six comparable metrics from annual reporting periods 29 days apart. Peer valuation comparisons remain open. |
+| AI-010 | IN_PROGRESS | Owner data was observed from SEC, Twelve Data, EODHD, Fed, ECB and Marketaux. BLS HTTP 403, FRED HTTP 400 and broad data entitlements remain open. |
+| AI-013 | IN_PROGRESS | Seven-day market intent and unique SEC ticker routing verified. Broad alias and temporal correctness remain open. |
+| AI-014 | IN_PROGRESS | Weekly, ECB and portfolio-news responses passed live reference validation. The general narrative can still return partial synthesis after numerical repair. |
+| AI-015 | IN_PROGRESS | Existing SEC, quote, peer and scenario tools verified through port 8000 with controlled holdings. Complete typed contracts across all tools remain open. |
+| EXT-01 | IN_PROGRESS | Actual RTX 3070 and Qwen3 inference observed across the ten required prompts plus exact ECB statement. The wider frozen dataset and four-arm comparison remain open. |
+| EXT-02 | EXTERNAL_BLOCKED | BLS access and missing compatible valuation evidence limit full coverage. Authorized sources that returned usable live data are recorded separately. |
+| EXT-03 | EXTERNAL_BLOCKED | Independent professional review remains outstanding. |
+
 ### Owner commands (Windows, repository root)
 
     .\clarity_intelligence_acceptance.ps1 -Mode Preflight -ReportPath acceptance_reports\final-ai-preflight.json
+
+## Final intelligence integration
+
+The original AI-001 through AI-019 identities and requirements above remain the denominator. The following matrix records tool integration evidence from the owner application. The earlier completeness numerator stays at **8/19 (42.11%)** until the remaining criteria for an ID are supported.
+
+| Analytical request | Existing engine and chat contract | Owner evidence | Remaining coverage |
+|---|---|---|---|
+| Current quote and identity | `live_market` / `quotes`; authorized asset IDs, source, venue and as-of; duplicate evidence suppressed | NVIDIA and Apple quotes from Twelve Data; unique SEC IDs for JPM, CAT and AMD; SPY ARC exchange fund and CoinGecko bitcoin resolved | A quote does not establish a valuation verdict |
+| Historical prices and relative return | `live_features.history` / `history`; requested windows, validated USD bar identity, actual dates, adjusted-close basis, common SPY endpoints | EODHD covered the short windows. Twelve Data verified 750 NVDA and SPY adjusted closes from 2023-12-22 through 2026-12-18 and reached the owner Chromium UI through chat | EODHD remains limited to roughly one year. Longer periods for other listings depend on verified support by the configured providers |
+| Annual, quarterly and TTM financials | `live_profiles.profile` / `fundamentals`; SEC issuer and filing cutoff, directly reported quarters, period-compatible annual trends | NVDA, AMD, AAPL, JPM and CAT financial records. Latest model prompts receive covered metrics and unavailable fields | Complete TTM and guidance unavailable for these records; absent ratios remain absent |
+| Accounting valuation, peers and intrinsic value | `financial_analysis.valuation`, `compare` and `finrobot_valuation`; conditional annual price/earnings ratio, dated comparable profiles and explicit DCF assumptions | NVIDIA/AMD SEC SIC and fiscal year comparison; conditional annual multiples for NVIDIA and Apple from dated quotes | No current split-continuous TTM or peer multiples. The optional market-cap endpoint requires owner opt-in and explicit quota. No inferred DCF assumptions |
+| Public asset scenarios | `quant.bootstrap` / `asset_scenario`; normalized unit weight, daily observed returns, seed and block lengths; no ledger revision required | Standalone NVDA used adjusted EODHD closes and Bitcoin used dated CoinGecko USD prices. The extended NVIDIA analysis reuses its Twelve Data history and used 251 daily returns. Canonical display includes deciles and sensitivity, with Qwen interpretation | Bootstrap is conditional on the historical sample. Event shocks and calibrated forecasts require separate evidence |
+| Private portfolio and risk | Existing `portfolio_risk`, `investment_simulation`, `benchmark`, `future` validation and scoped snapshots | Synthetic fixture holdings exercised risk and portfolio news through the real routes. The public scenario regression rejects private tools and fails if ledger or spot quotes are touched | The public recovery does not establish full private analytical coverage |
+| Current news and macro calendar | `live_context.public_event_items`, `news_chat`, `economic_calendar`, `regimes` | NVIDIA's market-access headline with source limitation; ECB interpretation, scheduled FOMC and fixture portfolio news used the real app | FRED and BLS failures limit latest macro coverage. Headlines do not establish realized market effects |
+| Historical event research and methodology | `research_lab.historical_brief`, existing verified outcomes and findings, `expert_library` with exact context receipts | Explicit historical inflation request calls the existing approved outcome archive. Matching and point-in-time logic preserves benchmark and horizon; missing outcomes are visible. Owner Qwen receipts record delivered methodology IDs | The approved archive contained zero outcomes at inspection. No historical sector response or independent quality score is inferred |
+
+### Open IDs and latest evidence
+
+| ID | Status | Open criterion and evidence |
+|---|---|---|
+| AI-003 | IN_PROGRESS | Public historical requests now query point-in-time verified outcomes. A diverse historical sample and benchmark-controlled analyses still require actual records and operator review. |
+| AI-004 | IN_PROGRESS | Production scopes optional expert examples and tracks supplied records. The representative comparison and independently labeled precision and quality remain separate from retrieval counts. |
+| AI-005 | IN_PROGRESS | Compact actual asset packets plus explicit staged partial synthesis. Full synthesis from indivisible oversized facts remains open. |
+| AI-006 | IN_PROGRESS | Actual prompt, generated tokens, stop, queue and model placement are recorded. Persistent per-model calibration remains open. |
+| AI-007 | IN_PROGRESS | Targeted defenses for unsupported annual and margin directions, missing history windows, valuation comparisons, scenario odds and causal claims. Exhaustive semantic entailment is pending. |
+| AI-008 | IN_PROGRESS | Actual fundamentals, conditional dated annual valuation and adjusted price history passed through the model. Current split-aware and historical market-value multiples remain open. |
+| AI-009 | IN_PROGRESS | The comprehensive NVIDIA path now uses one SEC-validated reference comparison, AMD. This is a comparable under the implemented SIC and reporting-period rules. Sector-wide and market valuation comparison remain open. |
+| AI-010 | IN_PROGRESS | Configured providers returned data for stocks, a fund and crypto. Entitlement and availability restrictions on guidance, macro and long history remain. |
+| AI-013 | IN_PROGRESS | Public scenario routing and long price-history requests no longer select private transactions or a quote-only response. Unique normalized company names include Caterpillar. Broader ambiguity, time expressions and multi-step coverage remain open. |
+| AI-014 | IN_PROGRESS | Current application generates and displays integrated analysis, including deterministic quantitative values. Previously observed mismatches triggered real repairs. Independent professional assessment and complete validity across complex requests remain open. |
+| AI-015 | IN_PROGRESS | Public price history, scenario, research, benchmark and provider tools now reach chat, with phased event retrieval. End-to-end verification for every existing financial tool on arbitrary combinations remains open. |
+
+Primary evidence is in [the 17-case owner route report](LOCAL_RECOVERY_INTELLIGENCE_ACCEPTANCE.json). The exact Polish NVIDIA case is exercised in Chromium. Earlier ASCII baseline output and the first validation failures are preserved in [the baseline](LOCAL_RECOVERY_INTELLIGENCE_BASELINE.json) and [the first P0 retest](LOCAL_RECOVERY_INTELLIGENCE_P0.json).
+
+Twelve Data's long history was probed through Clarity's existing provider credentials and quota tracking. The operating MIC filter returned HTTP 404. A probe using NVIDIA's Nasdaq Global Select segment returned 753 daily USD observations. The integrated path checks returned segment metadata against the requested operating exchange and takes one internally consistent series at a time. [Twelve Data historical data documentation](https://support.twelvedata.com/en/articles/5214728-getting-historical-data) · [Twelve Data credit documentation](https://support.twelvedata.com/en/articles/5615854-credits)
+
+The [owner three-year run](LOCAL_RECOVERY_INTELLIGENCE_TWELVE.json) records about +190.5% for NVDA and +59.1% for SPY in the dated three-year observation, with approximately −50.1% maximum NVDA drawdown. It also exposed Qwen's unsupported claim that overall profitability had increased. The subsequent guard and annual display require the precise SEC measurement. The operating margin fell from roughly 62.4% to 60.4% across the two comparable years.
+
+The [same-evidence NVIDIA experiment](LOCAL_RECOVERY_INTELLIGENCE_TWELVE_ARMS.json) ran all three prompts on the same Qwen digest and packed evidence. Production retained validated portions in 24.5 seconds after repair. The simplified prompt generated in 23.9 seconds and the methodology/example variant in 18.2 seconds. Both alternative drafts triggered numerical or reporting-period and valuation validation, so the latency comparison does not imply a financial quality improvement. The owner requested no stronger model or paid service. Independent scores are pending under the requested accuracy, reasoning, coverage, usefulness, balance and clarity rubric.
+
+The [final owner acceptance](LOCAL_RECOVERY_INTELLIGENCE_ACCEPTED_PATHS.json) generated an integrated response for the exact NVIDIA prompt through Chromium and separately verified the single-asset follow-up and explicit hypothetical reverse DCF. All three reached completed synthesis. The final prompt binds the model's business and valuation selections to validated relationships and requires an original conditional risk clause. The final Chromium case took 9.39 seconds and had zero page errors. Inference used 5,532 prompt tokens, generated 66 tokens, and stopped normally in 4.09 seconds with a 297 ms queue wait. The 8192-token model was fully resident on the 8 GiB RTX 3070.
+
+The [final comparison](LOCAL_RECOVERY_INTELLIGENCE_EVIDENCE_ARMS.json) used one exact evidence fingerprint and the original model digest. Arm A completed in 4.74 seconds on the warmed internal route. Arm B generated in 21.69 seconds with asset, date, number and scenario validation defects. Arm C generated in 14.80 seconds and delivered `valuation-balance`, `semiconductor` and `example-valuation-balance`; its draft still produced unsupported numbers, forecasting and valuation comparisons. These are engineering and claim checks on one company case. Independent scoring across the rubric remains pending.
+
+Local regression confirmation is 771/771 Python tests, 30/30 Node tests, TypeScript and production build. Earlier real coverage runs include Apple, JPMorgan, Caterpillar, SPY, Bitcoin, matched NVIDIA/AMD comparisons, a seven-day market brief, ECB policy, the calendar, education, and private risk or news using explicit fixture holdings. Several intermediate answers reached the model and failed manual substantive review. The strict denominator and prior numerator remain **8/19 (42.11%)**. **PROGRAMMING_INCOMPLETE / LOCAL_RUNTIME_NOT_ACCEPTED**.
     .\clarity_intelligence_acceptance.ps1 -Mode Smoke -AllowProviderRequests -ReportPath acceptance_reports\final-ai-smoke.json
     .\clarity_intelligence_acceptance.ps1 -Mode Full -AllowProviderRequests -MaxMinutes 180 -ReportPath acceptance_reports\final-ai-full.json
     .\clarity_intelligence_acceptance.ps1 -Mode Compare -RunComparison -ComparisonSet Smoke -AllowProviderRequests -ReportPath acceptance_reports\final-ai-compare.json

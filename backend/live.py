@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
+from starlette.requests import Request as HTTPRequest
 from pydantic import BaseModel, Field, StrictBool, model_validator
 
 import live_book as ledger
@@ -18,8 +19,9 @@ import live_features
 import live_market as market
 import live_profiles
 import economic_calendar
+import forward_intelligence
 import portfolio_chat
-import portfolio_profile
+import chat_model
 import regimes
 import store
 import transport
@@ -75,12 +77,16 @@ class BrowserRiskValidation(BrowserPositions):
 
 class BrowserNews(BrowserPositions):
     demo: StrictBool = False
+    include_forward: StrictBool = False
     event_id: str | None = Field(default=None, min_length=1, max_length=120)
+    event_revision: str | None = Field(default=None, min_length=1, max_length=120)
 
 
 class BrowserEventScenario(BrowserPositions):
     event_id: str = Field(min_length=1,max_length=120)
     revision: str = Field(min_length=1,max_length=120)
+    forward_event: StrictBool = False
+    expected_snapshot_id: str | None = Field(default=None, min_length=64, max_length=64)
     shocks: dict[str, Annotated[float,Field(gt=-1,le=1,allow_inf_nan=False)]] | None = Field(default=None,min_length=1,max_length=50)
     assumption_note: str | None = Field(default=None,min_length=15,max_length=500)
     horizon: Literal[1,5,20] = 5
@@ -91,6 +97,10 @@ class BrowserEventScenario(BrowserPositions):
     def paired_assumption(self):
         if (self.shocks is None) != (self.assumption_note is None):
             raise ValueError("Provide both a manual shock and its assumption, or neither")
+        if self.assumption_note is not None and len(self.assumption_note.strip()) < 15:
+            raise ValueError("Describe the explicit assumption")
+        if self.forward_event and not self.expected_snapshot_id:
+            raise ValueError("Forward-event simulation requires the analysis portfolio snapshot")
         return self
 
 
@@ -391,7 +401,7 @@ async def dashboard_quotes(ids: str = "NVDA,AAPL,BTC"):
                      if key == "BTC" else row.get("mic") == "XNAS")
             ]
             asset = registry.get(reference["id"]) or (matches[0] if len(matches) == 1 else reference)
-        if asset and asset.get("kind") in ("equity", "crypto"):
+        if asset and asset.get("kind") in ("equity", "crypto", "etf"):
             selected[key] = asset
     rows = await market.batch([a["id"] for a in selected.values()], {a["id"]: a for a in selected.values()})
     return {"quotes": {
@@ -846,17 +856,35 @@ def cached_event_panel(weights,registry):
         return dict(status="insufficient_evidence",reason="missing_stale_or_unaligned_adjusted_usd_history")
 
 
+async def forward_event_detail(event_id, revision, weights, positions, registry, now):
+    projected=await forward_intelligence.project(weights,positions,registry,now=now)
+    event=next((event for event in projected["items"] if event["id"]==event_id),None)
+    if not event:
+        raise HTTPException(404,"Event is no longer in the upcoming feed")
+    if not revision or revision!=event["revision"]:
+        raise HTTPException(409,"Event revision changed")
+    return event
+
+
 @router.post("/dashboard-news-scenario")
 async def browser_news_scenario(req: BrowserEventScenario):
     """Research-only automatic assessment or explicit hypothesis. No private scenario is persisted or sent to AI."""
     available,v=await browser_snapshot(req.visible_positions)
     weights=v["weights"]
     base=dict(basis="browser_weights",snapshot_id=v["snapshot_id"],event_id=req.event_id)
-    row=store.get_record(live_context.ARCHIVE,req.event_id)
-    if not row:
-        raise HTTPException(404,"Unknown event")
-    if req.revision!=row.get("revision"):
-        raise HTTPException(409,"Event revision changed")
+    registry=market_scope_registry(available,req.visible_positions)
+    if req.expected_snapshot_id and req.expected_snapshot_id!=v["snapshot_id"]:
+        raise HTTPException(409,"Portfolio valuation changed")
+    if req.forward_event:
+        now=datetime.now(UTC)
+        event=await forward_event_detail(req.event_id,req.revision,weights,req.visible_positions,registry,now)
+        row=dict(forward_intelligence.research_event(event,now),revision=event["revision"])
+    else:
+        row=store.get_record(live_context.ARCHIVE,req.event_id)
+        if not row:
+            raise HTTPException(404,"Unknown event")
+        if req.revision!=row.get("revision"):
+            raise HTTPException(409,"Event revision changed")
     if not weights or not v["total_usd"] or v["missing"]:
         return dict(base,status="insufficient_evidence",scenario_level="C",reason="incomplete_valuation",missing=v["missing"])
     if req.shocks is None:
@@ -865,11 +893,24 @@ async def browser_news_scenario(req: BrowserEventScenario):
         return dict(base,revision=req.revision,status="insufficient_evidence",scenario_level="C",
                     reason="empirical_scenario_not_validated",research=research,
                     explanation="Brak potwierdzonej kalibracji dla bieżącej ceny. Nie szacujemy wpływu liczbowo.")
-    registry=market_scope_registry(available,req.visible_positions)
-    exposure=await asyncio.to_thread(live_context._exposure,row,weights,registry,live_context._index(registry),store.records("edges"))
-    if not set(req.shocks)<=set(exposure["symbols"]) & set(weights):
+    if req.forward_event:
+        linked={holding["asset_id"] for holding in event["holdings"]}
+    else:
+        exposure=await asyncio.to_thread(live_context._exposure,row,weights,registry,live_context._index(registry),store.records("edges"))
+        linked=set(exposure["symbols"])
+    if not set(req.shocks)<=linked & set(weights):
         raise HTTPException(422,"Shock requires a linked held asset")
     panel=await asyncio.to_thread(cached_event_panel,weights,registry)
+    if req.forward_event and panel["status"]!="success":
+        try:
+            async with asyncio.timeout(25):
+                refreshed=await historical_panel(weights,registry)
+            if refreshed["status"]=="success":
+                panel=refreshed
+            elif refreshed["status"]=="provider_unavailable":
+                panel=dict(status="insufficient_evidence",reason="history_provider_unavailable")
+        except TimeoutError:
+            panel=dict(status="insufficient_evidence",reason="history_provider_unavailable")
     if panel["status"]!="success":
         return dict(base,scenario_level="C",**panel)
     ids=panel["assets"]
@@ -879,6 +920,7 @@ async def browser_news_scenario(req: BrowserEventScenario):
     except (ValueError,ArithmeticError):
         return dict(base,status="insufficient_evidence",scenario_level="C",reason="simulation_invalid")
     result["contributions"]={name:dict(zip(ids,values)) for name,values in result["contributions"].items()}
+    result["asset_returns"]=dict(zip(ids,result["asset_returns"]))
     # Receipt returned to authorized client only; no portfolio stored in archive.
     result.update(base,revision=row.get("revision"),scenario_level="B",assumptions_origin="explicit_user_hypothesis",
                   assumption_note=req.assumption_note,shocks=req.shocks,assets=ids,sources=panel["sources"],
@@ -919,18 +961,37 @@ async def browser_news(req: BrowserNews):
     # Prefer the exact held listing over duplicate registry aliases for
     # matching headlines. Preserve unrelated listings for graph traversal.
     registry = market_scope_registry(available, positions)
-    profile = await asyncio.to_thread(portfolio_profile.build, registry, positions, weights, valuation["snapshot_id"], req.demo)
     if req.event_id:
+        if req.include_forward:
+            now=datetime.now(UTC)
+            event=await forward_event_detail(req.event_id,req.event_revision,weights,positions,registry,now)
+            detail=await asyncio.to_thread(forward_intelligence.analysis_context,event,weights,now)
+            detail.update(snapshot_id=None if req.demo else valuation["snapshot_id"], demo=req.demo,
+                          valuation_missing=valuation["missing"], weight_basis="invested_instruments_only")
+            return detail
         result = await live_context.explain(req.event_id, weights, registry, "context")
-        result["context"]["portfolio_snapshot_id"] = profile["snapshot_id"]
-        result["context"]["portfolio_profile"] = profile
+        result["context"]["portfolio_snapshot_id"] = valuation["snapshot_id"]
         result["context"]["valuation_missing"] = valuation["missing"]
         return result
-    items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions)
-    return dict(items=items, portfolio_profile=profile, basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
-                status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=live_context.newsroom.coverage(),
-                upcoming=await asyncio.to_thread(economic_calendar.upcoming),
-                upcoming_fomc=await asyncio.to_thread(economic_calendar.fomc_upcoming))
+    candidates = []
+    items = await asyncio.to_thread(live_context.personalized_items, weights, registry, positions, candidates=candidates)
+    coverage = await asyncio.to_thread(live_context.newsroom.coverage)
+    unresolved = {}
+    for candidate in candidates:
+        key = candidate["analysis_status"]
+        unresolved[key] = unresolved.get(key, 0) + 1
+    coverage_limited = any(s["configured"] and s["status"] not in {"success","no_new_items"}
+                           for source, s in coverage["sources"].items() if source != "fred")
+    calendars=await asyncio.to_thread(lambda: [
+        economic_calendar.upcoming(source=source) for source in (economic_calendar.SOURCE,economic_calendar.BEA_SOURCE,economic_calendar.ECB_SOURCE)
+    ]+[economic_calendar.fomc_upcoming()])
+    forward=await forward_intelligence.project(weights,positions,registry,calendars=calendars) if req.include_forward else None
+    return dict(items=items, unassessed_count=len(candidates), basis="illustrative_example" if req.demo else "browser_weights", source="archive", snapshot_id=None if req.demo else valuation["snapshot_id"],
+                status="success" if weights else "insufficient_evidence" if positions else "no_portfolio", coverage=coverage,
+                feed_status="available" if items else "unresolved" if candidates else "coverage_limited" if coverage_limited else "no_matching_events",
+                coverage_limited=coverage_limited, unresolved_analysis=unresolved,
+                upcoming=calendars[0],upcoming_bea=calendars[1],upcoming_ecb=calendars[2],upcoming_fomc=calendars[3],
+                **({"forward":forward} if forward is not None else {}))
 
 
 def market_scope_registry(available, positions):
@@ -949,40 +1010,115 @@ def market_scope_registry(available, positions):
 
 
 @router.post("/chat")
-async def chat(req: AnalyticalQuestion, book: Book = "main"):
+async def chat(req: AnalyticalQuestion, book: Book = "main", http_request: HTTPRequest = None):
     # Bound the entire request, including market-data preparation and revision checks.
+    import time
+    started = time.monotonic()
+    provider = chat_model.configured()
+    if provider not in {"ollama","anthropic"}:
+        return _chat_cloud_unavailable(provider="invalid", reason="invalid_provider")
+    if provider=="anthropic":
+        if (http_request is None or http_request.client is None or http_request.client.host not in {"127.0.0.1","::1"}
+            or http_request.url.hostname not in {"localhost","127.0.0.1"}
+            or any(name in http_request.headers for name in ("forwarded","x-forwarded-for","x-forwarded-host","x-forwarded-proto"))):
+            return _chat_cloud_unavailable(provider=provider, reason="local_session_required")
+        if req.simulation or req.holding or req.investor_profile or chat_model.private_text(portfolio_chat.chat_router._norm(req.question)):
+            return _chat_cloud_unavailable(provider=provider, reason="private_context")
+        try:
+            chat_model.check_configuration()
+        except chat_model.Unavailable as exc:
+            return _chat_cloud_unavailable(provider=provider, reason=str(exc))
+        # A regular browser includes the visible holdings even for public questions.
+        # Discard them before quotes, evidence compilation or dispatch.
+        req = req.model_copy(update={"visible_positions":{}, "prior_thesis":None})
     try:
-        async with asyncio.timeout(360):
-            return await _chat(req, book)
+        with chat_model.turn(provider) as state:
+            async with asyncio.timeout(360):
+                result=await _chat(req, book)
     except TimeoutError:
+        if provider=="anthropic":
+            return _chat_cloud_unavailable(provider=provider,reason="timeout")
         return dict(answer="Przekroczono limit czasu przygotowania analizy. Nie udało się potwierdzić danych lub zakończyć obliczeń. Spróbuj ponownie z węższym pytaniem.", sources={}, status="provider_unavailable", tools={})
+    trace=result.setdefault("diagnostics",{})
+    trace.update(selected_provider=provider,total_request_ms=round((time.monotonic()-started)*1000))
+    if provider=="anthropic":
+        trace["cloud_failure"]=state.failed
+        trace["fallback_provider"]=None
+        trace.setdefault("outcome","deterministic")
+        if state.failed and trace.get("outcome")=="fallback":
+            failure=_chat_cloud_unavailable(provider=provider,reason=state.failed)
+            result.update(answer=failure["answer"],status=failure["status"])
+    return result
+
+
+def _chat_cloud_unavailable(*, provider, reason):
+    explanation = {
+        "private_context":"Tryb Claude przyjmuje wyłącznie pytania o publiczne dane finansowe. Analiza prywatnego portfela jest dostępna po przełączeniu na Ollama.",
+        "local_session_required":"Tryb Claude jest dostępny wyłącznie w lokalnej sesji Clarity.",
+        "cloud_disabled":"Wnioskowanie Claude jest wyłączone w konfiguracji.",
+        "credentials_or_model_missing":"Brakuje klucza Anthropic lub identyfikatora modelu.",
+        "explicit_budget_required":"Brakuje jawnych limitów wywołań lub budżetu USD.",
+        "budget_exhausted":"Wyczerpano limit wywołań lub budżet USD.",
+        "authentication_failed":"Anthropic odrzucił uwierzytelnienie.",
+        "access_denied":"Anthropic odmówił dostępu do modelu.",
+        "model_unavailable":"Anthropic nie udostępnia skonfigurowanego modelu.",
+        "rate_limited":"Anthropic ograniczył liczbę wywołań.",
+        "billing_unavailable":"Anthropic nie pozwolił naliczyć opłaty za wywołanie.",
+        "usage_ledger_unavailable":"Rejestr opłat jest niedostępny.",
+        "invalid_budget":"Konfiguracja limitów Anthropic jest nieprawidłowa.",
+        "request_rejected":"Anthropic odrzucił format żądania dla wybranego modelu.",
+        "unexpected_model":"Odpowiedź Anthropic wskazała inny model niż zweryfikowany.",
+        "timeout":"Claude nie ukończył odpowiedzi w limicie czasu.",
+    }.get(reason,"Nie można było ukończyć analizy wybranym modelem.")
+    return dict(answer=explanation,sources={},status="provider_unavailable",tools={},
+                diagnostics=dict(selected_provider=provider,cloud_failure=reason,outcome="provider_unavailable",
+                                 fallback_provider=None,inference=[]))
 
 
 async def _chat(req: AnalyticalQuestion, book: Book):
     # Browser holdings form a self-contained snapshot. Never read or reprice
     # the unrelated server ledger for this scope, even for an empty snapshot.
     visible = "visible_positions" in req.model_fields_set
-    p = {} if visible else await dashboard(book)
-    if not visible and req.revision != p["revision"]:
-        raise HTTPException(409, "Portfolio changed")
     registry = await asyncio.to_thread(market.registry)
     available = browser_registry(registry)
     items = []
-    if not visible and p["status"] == "success" and p["weights"]:
-        items = await asyncio.to_thread(live_context.recent_items, p["weights"], registry)
-    facts = {} if visible else await asyncio.to_thread(portfolio_chat.context, p, items)
-    if not visible:
-        facts["portfel"]["snapshot_id"] = p["revision"]
     from chat_router import resolve_assets, route, user_question
 
     req = req.model_copy(update={"question":user_question(req.question)})
-    # Use immutable event evidence instead of executing a headline as the question.
-    if req.event_id and req.question.casefold().startswith("omów wiadomość:"):
-        req = req.model_copy(update={"question": "Omów wiadomość: wybrane wydarzenie.", "previous": []})
+    # Keep history only for an elliptical continuation. A new named asset or
+    # standalone macro scenario starts a fresh analytical scope. Claude sees
+    # compact public identifiers and intents, never arbitrary prior answers.
+    relevant = portfolio_chat.chat_router.relevant_previous(req.question, req.previous, available)
+    if chat_model.cloud():
+        previous=[]
+        for turn in relevant:
+            if chat_model.private_text(portfolio_chat.chat_router._norm(turn)):
+                continue
+            prior=route(turn,[],available,{})
+            if prior.get("scope")!="portfolio":
+                tickers=[available[asset].get("ticker") for asset in prior["resolved_assets"]
+                         if asset in available and available[asset].get("ticker")]
+                previous.append(" ".join([*tickers,*prior["intents"]]))
+        req=req.model_copy(update={"previous":previous})
+    else:
+        req=req.model_copy(update={"previous":relevant})
     requested = resolve_assets(req.question, req.previous, available)
+    facts = {}
+    p = {}
     preplan = route(req.question,req.previous,available,facts,event_id=req.event_id)
-    personal = bool(req.simulation or req.holding or preplan.get("mode") in ("PORTFOLIO_ANALYSIS","INVESTMENT_SIMULATION"))
-    if req.event_id and preplan.get("mode")=="ASSET_INVESTMENT_ANALYSIS" and not personal:
+    event_portfolio = bool(not chat_model.cloud() and visible and req.event_id and req.event_revision and preplan.get("mode")=="EVENT_ANALYSIS")
+    personal = bool(req.simulation or req.holding or event_portfolio or preplan.get("mode") in ("PORTFOLIO_ANALYSIS","INVESTMENT_SIMULATION"))
+    if personal and chat_model.cloud():
+        return _chat_cloud_unavailable(provider="anthropic",reason="private_context")
+    if personal and not visible:
+        p = await dashboard(book)
+        if req.revision != p["revision"]:
+            raise HTTPException(409, "Portfolio changed")
+        if p["status"] == "success" and p["weights"]:
+            items = await asyncio.to_thread(live_context.recent_items, p["weights"], registry)
+        facts = await asyncio.to_thread(portfolio_chat.context, p, items)
+        facts["portfel"]["snapshot_id"] = p["revision"]
+    if req.event_id and preplan.get("mode") in {"ASSET_INVESTMENT_ANALYSIS", "PUBLIC_ASSET_SCENARIO"} and not personal:
         req=req.model_copy(update={"event_id":None,"event_revision":None})
     # Public requests neither fetch private positions' quotes nor expose holdings
     # to the synthesis. An explicit simulation retains its original scope.
@@ -994,7 +1130,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
     simulation_ids = [req.simulation.asset_id] if req.simulation else []
     ids = list(dict.fromkeys(x for x in [* (req.visible_positions if personal else {}), *simulation_ids, *requested[:5]] if x in available))
     quotes = {}
-    if ids:
+    if ids and (personal or any(c["tool"] in {"quotes", "fundamentals"} for c in preplan["calls"])):
         rows = {}
         for start in range(0, len(ids), 50):
             rows.update((await dashboard_quotes(",".join(ids[start:start+50])))["quotes"])
@@ -1014,13 +1150,14 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             else:
                 label = "Ostatnie dostępne notowanie" if row.get("status") != "success" else "Cena rynkowa"
                 answer = f"{label} {ticker}: ${price:,.2f} USD.\nŹródło: {row.get('source') or 'nieznane'}.\nCzas notowania: {row.get('observed_at') or 'nieznany'}."
-            return dict(answer=answer, sources={"notowania": {ticker: facts["notowania"][ticker]}}, status="missing" if price is None else "verified_data" if row.get("status") == "success" else "stale", tools={})
+            receipt = facts["notowania"][ticker]
+            return dict(answer=answer, sources={"notowania": {ticker: receipt}}, status="missing" if price is None else "verified_data" if row.get("status") == "success" else "stale", tools={})
     if visible and personal:
         facts["portfel_interfejsu"] = visible_valuation(req.visible_positions, quotes)
         weights = facts["portfel_interfejsu"]["weights"]
         if not weights:
             facts["portfolio_quality"] = "insufficient_evidence" if req.visible_positions else "empty"
-        else:
+        if req.visible_positions:
             items = await asyncio.to_thread(live_context.personalized_items, weights, market_scope_registry(available, req.visible_positions),req.visible_positions)
 
     def analysis_weights():
@@ -1030,25 +1167,105 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             return facts["portfel_interfejsu"]["weights"]
         return p["weights"] if p["status"] == "success" else {}
 
-    async def collect_history(target):
+    history_span, use_benchmark, historical_years = portfolio_chat.chat_router.asset_history_scope(req.question)
+    use_benchmark=use_benchmark or bool({"thesis","historical_valuation"}.intersection(preplan["intents"]))
+    history_requests = {}
+
+    async def request_asset_history(source, symbol, today, span):
+        key = (source, symbol, span)
+        if key not in history_requests:
+            history_requests[key] = asyncio.create_task(live_features.history(source, symbol, today, span))
+        # A timed-out consumer must not cancel the provider request while
+        # the other consumer still needs it. Requests are drained on exit.
+        record, stale = await asyncio.shield(history_requests[key])
+        series = live_features.history_series(record, source, symbol, today)
+        max_age = 2 if source == "CoinGecko" else 5
+        stale = stale or (today - date.fromisoformat(max(series))).days > max_age
+        return record, series, stale
+
+    async def available_history(source, symbol, today, span):
         try:
-            source, symbol = live_features.mapping(available[target])
-            today = datetime.now(UTC).date()
-            record, stale = await live_features.history(source, symbol, today)
-            points = [{"at": day + "T00:00:00Z", "price": bar["price"]}
-                      for day, bar in sorted(record["bars"].items())
-                      if day >= (today - timedelta(days=365)).isoformat()]
-            prices = [v["price"] for v in points]
-            if len(prices) < 2 or not all(type(v) in (float, int) and np.isfinite(v) and v > 0 for v in prices):
-                return target, {"status": "missing"}
-            peak = prices[0]
-            drawdown = 0.0
-            for price in prices:
-                peak = max(peak, price)
-                drawdown = min(drawdown, price/peak-1)
-            return target, dict(source=source, stale=stale, method="adjusted_close" if source == "EODHD" else "daily_price_usd", first=points[0], last=points[-1], observations=len(points), return_fraction=prices[-1]/prices[0]-1, max_drawdown=drawdown)
-        except (HTTPException, ValueError, KeyError, TypeError):
-            return target, {"status": "missing"}
+            return await request_asset_history(source, symbol, today, span)
+        except (ValueError, KeyError, TypeError, live_features.providers.IntegrationUnavailable):
+            return None
+
+    def covers_window(sample, days):
+        if not sample or sample[2]:
+            return False
+        _, series, _ = sample
+        end = max(series)
+        start = (date.fromisoformat(end) - timedelta(days=days)).isoformat()
+        return live_features.price_window(series, start, end, 252)["status"] == "success"
+
+    async def asset_history(target, *, scenario=False):
+        today = datetime.now(UTC).date()
+        instrument = available[target]
+        try:
+            source, symbol = live_features.mapping(instrument)
+            if symbol.endswith(".FOREX"):
+                return target, {"status": "insufficient_evidence", "reason": "unverified_usd_price_basis"}
+        except (ValueError, KeyError, TypeError):
+            return target, {"status": "insufficient_evidence", "reason": "unmapped_usd_listing"}
+        span = history_span if source == "EODHD" else 365
+        sample = await available_history(source, symbol, today, span)
+        if historical_years and source=="EODHD" and instrument.get("mic") in {"XNAS","XNYS","ARCX"}:
+            listing=f"{instrument['mic']}:{instrument['ticker']}"
+            cached=store.get_record("live_bars",f"{live_features.VERSION}:Twelve Data:{listing}:1095")
+            if cached:
+                try:
+                    prior_series=live_features.history_series(cached,"Twelve Data",listing,today)
+                    if all(live_features.price_window(prior_series,f"{year}-01-01",f"{year}-12-31",252)["status"]=="success"
+                           for year in historical_years):
+                        sample=cached,prior_series,False
+                except (KeyError,ValueError,TypeError):
+                    pass
+        if span > 365 and not covers_window(sample, span):
+            mic = instrument.get("mic")
+            if source == "EODHD" and symbol.endswith(".US") and mic in {"XNAS", "XNGS", "XNMS", "XNCM", "XNYS", "ARCX"}:
+                # The brokerage symbol and exact exchange identity still have
+                # to match the alternative provider. Do not splice sources.
+                secondary = await available_history("Twelve Data", f"{mic}:{instrument['ticker']}", today, span)
+                if covers_window(secondary, span):
+                    sample = secondary
+            if not sample or sample[2]:
+                sample = await available_history(source, symbol, today, 365) or sample
+        if not sample:
+            return target, {"status": "unavailable", "reason": "history_provider"}
+        record, series, stale = sample
+        if stale:
+            return target, {"status": "stale", "source": record["source"], "as_of": max(series), "reason": "history_not_current"}
+        if scenario:
+            months = portfolio_chat.chat_router.scenario_months(req.question)
+            if months is None:
+                return target, {"status": "insufficient_evidence", "reason": "supported_horizon_1_to_24_months"}
+            result = await asyncio.to_thread(live_features.standalone_scenario, record, series, months)
+            return target, result
+        benchmark = None
+        benchmark_source = None
+        if use_benchmark and source == "EODHD" and symbol.endswith(".US") and symbol != "SPY.US":
+            reference = await available_history("Twelve Data", "ARCX:SPY", today, span) if record["source"] == "Twelve Data" else None
+            if not reference or reference[2]:
+                reference = await available_history("EODHD", "SPY.US", today, span)
+            if reference and not reference[2]:
+                provenance, benchmark, _ = reference
+                benchmark_source = provenance["source"]
+        result=live_features.price_history(record, series, False, history_span, historical_years, benchmark, benchmark_source)
+        # Inspect large moves on a matched listing using already-authorized
+        # alternate historical observations. Do not repair or merge series.
+        if record["source"]=="EODHD" and instrument.get("mic") in {"XNAS","XNYS","ARCX"}:
+            move=(result["windows"].get("1y") or {}).get("largest_daily_move")
+            if move and abs(move["return_fraction"])>=.20:
+                listing=f"{instrument['mic']}:{instrument['ticker']}"
+                matching=store.get_record("live_bars",f"{live_features.VERSION}:Twelve Data:{listing}:1095")
+                if matching:
+                    try:
+                        reference=live_features.history_series(matching,"Twelve Data",listing,today)
+                        alternate=reference[move["end"]]/reference[move["start"]]-1
+                        result["large_move_check"]=dict(status="corroborated" if abs(alternate-move["return_fraction"])<=.0025 else "provider_disagreement",
+                            source="Twelve Data",source_symbol=listing,primary=move,alternate_return_fraction=alternate)
+                    except (KeyError,ValueError,TypeError):
+                        pass
+        return target,result
     tools = {}
     if req.holding:
         if req.holding not in analysis_weights():
@@ -1064,12 +1281,12 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             raise HTTPException(409,"Event revision changed; reopen article")
         event=await live_context.news_events.official_event_excerpt(event)
         facts["zdarzenie"] = {
-            k: event.get(k) for k in ("id","revision","title", "source", "published","article_evidence","content_status", "excerpt","official_excerpt_receipt", "scenarios", "analysis_status") + (("exposure","lookthrough_exposure","impact_v2","capital") if personal else ())
+            k: event.get(k) for k in ("id","revision","title","source","published","acquired","article_evidence",
+                                     "content_status","excerpt","official_excerpt_receipt","scenarios","analysis_status",
+                                     "category","categories","impact_v2") + (("exposure","lookthrough_exposure") if personal else ())
         }
-        facts["zdarzenie"]["conditional_channel"] = (event.get("impact_v2") or {}).get("transmission")
-        if personal and ctx.get("market_sensitivity", {}).get("status") == "estimated":
-            facts["historyczna_beta"] = {k: ctx["market_sensitivity"][k] for k in
-                ("version", "benchmark", "observations", "through", "portfolio", "limitations", "source")}
+        if event_portfolio:
+            facts["zdarzenie"]["portfolio_snapshot_id"] = facts["portfel_interfejsu"]["snapshot_id"]
         if event.get("semantic"):
             facts["hipotezy_zdarzenia"] = dict(status="unverified_semantics", claims=event["semantic"]["claims"][:3],
                                                warning="Unverified public-source hypotheses, not facts, signals or predictions")
@@ -1084,7 +1301,10 @@ async def _chat(req: AnalyticalQuestion, book: Book):
         }
         tools["event"] = dict(
             impact_v2=event.get("impact_v2"),presentation=ctx.get("presentation"),sector_mechanisms=ctx.get("sector_mechanisms",[]),
+            event_id=req.event_id,revision=event.get("revision"),
+            snapshot_id=facts.get("portfel_interfejsu",{}).get("snapshot_id") if event_portfolio else None,
             historical_data=ctx["historical_data"], title=event["title"],
+            event_simulation=ctx.get("event_simulation"),
             semantic=event.get("semantic"), evidence_ids=ctx.get("evidence_ids", []),
             sensitivity=ctx.get("sensitivity", []), risk=ctx.get("portfolio_risk"),
             summary=detail["local_summary"], scenarios=event.get("scenarios", [])[:2],
@@ -1117,39 +1337,70 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             if shared_panel is None:
                 shared_panel=await historical_panel(analysis_weights(),available)
             return shared_panel
-    async def dispatch_tool(name, assets):
+    async def dispatch_tool(name, assets, parameters=None):
         chosen = list(assets)
         if not personal and name in portfolio_chat.chat_router._BOOK | {"investment_simulation"}:
             return {"status":"invalid","reason":"portfolio_not_requested"}
         if name == "calendar":
-            if requested and re.search(r"raport|wynik|earnings",req.question,re.I):
+            exact=re.fullmatch(r"Omów nadchodzące wydarzenie ([^:]+): (.+)",req.question,re.I)
+            if requested and not exact and re.search(r"raport|wynik|earnings",req.question,re.I) and re.search(r"\b(?:kiedy|termin|data)\b",req.question,re.I):
                 return await financial_analysis.earnings_calendar({k:available[k] for k in requested[:5] if k in available})
-            if re.search(r"\b(?:fed|fomc)\b",req.question,re.I):
-                value=await asyncio.to_thread(economic_calendar.fomc_upcoming)
-                if value["status"]!="success":
-                    await economic_calendar.refresh_fomc()
-                    value=await asyncio.to_thread(economic_calendar.fomc_upcoming)
-                return value
-            value=await asyncio.to_thread(economic_calendar.upcoming)
-            if value["status"]!="success":
-                await economic_calendar.refresh()
-                value=await asyncio.to_thread(economic_calendar.upcoming)
-            # Exact title supplied by the UI; do not replace unavailable event
-            # with an unrelated calendar item.
-            if req.question.startswith("Omów nadchodzące wydarzenie BLS:"):
-                title=req.question.split(":",1)[1].strip()
-                value["items"]=[row for row in value["items"] if row["title"].casefold()==title.casefold()]
-            elif re.search(r"\b(?:fed|fomc|ecb|ebc|nbp|earnings|nvidia|nvda|aapl|apple|microsoft)\b",req.question,re.I):
-                value.update(status="insufficient_evidence",items=[],reason="requested_calendar_outside_bls_coverage")
-            elif re.search(r"\b(?:cpi|inflac\w*)\b",req.question,re.I):
-                value["items"]=[row for row in value["items"] if re.search(r"Consumer Price Index",row["title"],re.I)]
+            calendar_days=7 if re.search(r"najbliższ\w* tygodni|next week",req.question,re.I) else forward_intelligence.HORIZON
+            weights=analysis_weights()
+            positions=(req.visible_positions if visible else weights) if personal else requested
+            value=await forward_intelligence.project(weights,positions,market_scope_registry(available,positions),days=calendar_days)
+            if exact:
+                source,title=map(str.casefold,exact.groups())
+                value["items"]=[row for row in value["items"] if row["source"].casefold()==source and row["original_title"].casefold()==title]
+            elif preplan.get("mode")=="FUTURE_EVENT_ANALYSIS":
+                filters=((r"\bpce\b",lambda row:row["title"].startswith("Inflacja PCE")),
+                         (r"\bcpi\b",lambda row:row["title"].startswith("Inflacja CPI")),
+                         (r"\b(?:gdp|pkb)\b",lambda row:row["category"]=="growth"),
+                         (r"\b(?:ecb|ebc)\b",lambda row:row["source"]=="ECB"),
+                         (r"\b(?:fed|fomc)\b",lambda row:row["source"]=="Fed FOMC"))
+                relevant=[condition for pattern,condition in filters if re.search(pattern,req.question,re.I)]
+                if relevant:
+                    value["items"]=[row for row in value["items"] if any(check(row) for check in relevant)]
             return value
         if name == "quotes" and chosen:
             return {"quotes":{k:quotes[k] for k in chosen if k in quotes}} if all(k in quotes for k in chosen) else await dashboard_quotes(",".join(chosen))
-        if name == "history" and chosen:
-            return dict(await asyncio.gather(*(collect_history(k) for k in chosen)))
+        if name == "valuation_scenario":
+            if len(chosen)!=1 or not isinstance(parameters,dict) or set(parameters)!={"method","assumptions"}:
+                return {"status":"insufficient_evidence","reason":"one_asset_and_explicit_assumptions_required"}
+            try:
+                from finrobot_valuation import evaluate
+                result=await asyncio.to_thread(evaluate,parameters["method"],parameters["assumptions"])
+            except (ValueError,TypeError,KeyError,ArithmeticError):
+                return {"status":"insufficient_evidence","reason":"invalid_or_incomplete_explicit_assumptions"}
+            return {**result,"asset_id":chosen[0],"assumption_origin":"explicit_scenario_assumptions_not_verified_data"}
+        if name in {"history", "asset_scenario"} and chosen:
+            return dict(await asyncio.gather(*(asset_history(k, scenario=name == "asset_scenario") for k in chosen)))
         if name == "fundamentals" and chosen:
             rows = await asyncio.gather(*(live_profiles.profile(available[k]) for k in chosen))
+            peer_ids, peer_rows, peer_basis = list(chosen), list(rows), None
+            peer_requested=("valuation" in preplan["intents"] or bool({"thesis","comparison","competition"}.intersection(preplan["intents"])))
+            if len(chosen)==1 and not personal and peer_requested:
+                # Peer candidates come only from the verified, dated Clarity
+                # competitor graph. There is no ticker-specific comparison.
+                graph=await asyncio.to_thread(knowledge.dna,chosen[0])
+                candidates=[]
+                for asset,edge in (graph.get("paths") or {}).items():
+                    listing=available.get(asset) or {}
+                    if (asset!=chosen[0] and edge.get("dimension")=="competitor"
+                        and listing.get("kind")=="equity" and listing.get("providers",{}).get("sec")):
+                        candidates.append((-(edge.get("confidence",0)*edge.get("fraction",0)),asset))
+                peer_ids.extend(asset for _,asset in sorted(candidates)[:3])
+                if len(peer_ids)>1:
+                    peer_rows.extend(await asyncio.gather(*(live_profiles.profile(available[k]) for k in peer_ids[1:])))
+                    peer_basis="verified_competitor_graph"
+            if len(peer_ids) > 1 and (peer_basis != "user_selected" or any(not (r.get("registry") or {}).get("industry") for r in peer_rows)):
+                classifications = await asyncio.gather(*(financial_analysis.sec_industry(available[k]) for k in peer_ids))
+                if all(classifications):
+                    peer_rows = [dict(row, registry={**(row.get("registry") or {}), **classification})
+                                 for row, classification in zip(peer_rows, classifications)]
+                    rows = peer_rows[:len(chosen)]
+                elif peer_basis != "user_selected":
+                    peer_ids, peer_rows = list(chosen), list(rows)
             result={k: {**{field: row.get(field) for field in ("status", "source", "metrics", "observed_at", "available_at", "registry", "missing","method","asset_id")},
                         "annual_comparison": portfolio_chat.chat_evidence.fundamental_trends(row),
                         "financial_history":(row.get("history") or [])[-2:-1],
@@ -1160,8 +1411,13 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             if "valuation" in preplan.get("intents",[]):
                 caps=await asyncio.gather(*(financial_analysis.market_cap_context(available[k],row) for k,row in zip(chosen,rows)))
                 for k,cap in zip(chosen,caps):result[k]["market_cap_context"]=cap
-            if len(chosen)>1:
-                result["peer_comparison"]=financial_analysis.compare(dict(zip(chosen,rows)))
+            if len(peer_ids)>1:
+                result["peer_comparison"] = financial_analysis.compare(dict(zip(peer_ids,peer_rows)), peer_basis=peer_basis)
+                for entry in result["peer_comparison"].get("rows", []):
+                    entry["ticker"] = available[entry["asset_id"]]["ticker"]
+            elif peer_requested:
+                result["peer_comparison"] = {"status": "insufficient_evidence", "reason": "verified_comparable_competitors_unavailable",
+                                              "method": "dated_verified_competitor_relationship_graph"}
             return result
         if name == "portfolio_risk":
             weights = analysis_weights()
@@ -1173,7 +1429,7 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                     "weight_basis":"invested_instruments_only", "cash_usd":None if visible else p.get("cash_usd")}
         if name == "macro":
             panel = await asyncio.to_thread(regimes.panel, False)
-            priority = ("DFF", "CPIAUCSL", "DGS10", "DGS2", "UNRATE", "VIXCLS", "NFCI", "BAMLH0A0HYM2", "DFII10", "DTWEXBGS")
+            priority = regimes.requested_series(req.question)
             missing = [code for code in priority if panel["series"][code]["status"] != "success"]
             sem = asyncio.Semaphore(3)
             async def refresh_one(code):
@@ -1188,8 +1444,14 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             except TimeoutError:
                 pass
             panel = await asyncio.to_thread(regimes.panel, False)
-            return {**{k: panel[k] for k in ("status", "as_of", "coverage", "curve_10y_2y_pp", "cpi_yoy_fraction", "vintage")},
-                    "series": {code: {k: row.get(k) for k in ("status", "value", "unit", "observed", "source", "available_at")} for code, row in panel["series"].items()}}
+            series={code: {**{k: panel["series"][code].get(k) for k in ("status", "value", "unit", "observed", "source", "available_at")},
+                           "changes":panel["changes"].get(code,{})} for code in priority}
+            successful=sum(row["status"]=="success" for row in series.values())
+            return dict(status="success" if successful==len(series) else "partial" if successful else "insufficient_evidence",
+                        as_of=panel["as_of"],coverage=successful/len(series) if series else 0,
+                        requested_series=priority,curve_10y_2y_pp=panel["curve_10y_2y_pp"],
+                        cpi_yoy_fraction=panel["cpi_yoy_fraction"],vintage=panel["vintage"],
+                        regime=panel["regime"],series=series)
         if name == "asset_intelligence" and chosen:
             return await asyncio.to_thread(factory.context, chosen, datetime.now(UTC))
         if name == "relationships" and chosen:
@@ -1217,6 +1479,9 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                 result = await asyncio.to_thread(knowledge.lookthrough, knowledge.Basket(weights=weights))
             return result
         if name == "research":
+            if preplan.get("mode") == "HISTORICAL_EVENT_ANALYSIS":
+                category = portfolio_chat.chat_router.historical_event_category(req.question)
+                return await asyncio.to_thread(research_lab.historical_brief, category, chosen, datetime.now(UTC))
             return await asyncio.to_thread(findings.retrieve, datetime.now(UTC), chosen or list(analysis_weights()), limit=10)
         if name == "event_research":
             weights = analysis_weights()
@@ -1280,6 +1545,22 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             weights = analysis_weights()
             if not personal:
                 public_registry=market_scope_registry(available,requested)
+                if preplan.get("mode") == "CURRENT_MARKET_ANALYSIS" and not requested:
+                    # Archive reads do not depend on paid news polling. Refresh
+                    # official sources independently, including partial outages.
+                    report = await asyncio.to_thread(live_context.newsroom.coverage)
+                    refresh = []
+                    for source in ("fed", "ecb"):
+                        checked = report["sources"][source].get("checked")
+                        if not checked or datetime.now(UTC) - datetime.fromisoformat(checked) > timedelta(hours=1):
+                            refresh.append(live_context.newsroom.poll_source(source))
+                    if refresh:
+                        try:
+                            async with asyncio.timeout(12):
+                                await asyncio.gather(*refresh, return_exceptions=True)
+                        except TimeoutError:
+                            pass
+                    facts["news_coverage"] = await asyncio.to_thread(live_context.newsroom.coverage)
                 items[:] = await asyncio.to_thread(live_context.public_event_items, public_registry,
                                                    assets=requested, question=req.question)
                 # Only existing authorized adapters. Refresh missing public evidence,
@@ -1302,10 +1583,11 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                         items[:] = await asyncio.to_thread(live_context.public_event_items,public_registry,assets=requested,question=req.question)
                     except (TimeoutError,HTTPException,ValueError,KeyError,live_features.providers.IntegrationUnavailable):
                         pass
+                if preplan.get("mode") in {"EVENT_ANALYSIS", "CURRENT_MARKET_ANALYSIS"}:
+                    items[:] = await asyncio.gather(*(live_context.news_events.official_event_excerpt(row) for row in items[:4]))
                 if preplan.get("mode")=="EVENT_ANALYSIS" and len(items)==1:
-                    items[0]=await live_context.news_events.official_event_excerpt(items[0])
                     facts["zdarzenie"]={k:items[0].get(k) for k in ("id","revision","title","source","published","excerpt","content_status")}
-                return [{k: row.get(k) for k in ("title","source","published","id","revision","excerpt","article_evidence","symbols","content_status","official_excerpt_receipt")} for row in items] or {"status":"insufficient_evidence","reason":"no_matching_public_news"}
+                return [{k: row.get(k) for k in ("title","source","published","id","revision","excerpt","article_evidence","symbols","content_status","official_excerpt_receipt","impact_v2","category","categories","tags")} for row in items] or {"status":"insufficient_evidence","reason":"no_matching_public_news"}
             if not weights:
                 return {"status": "insufficient_evidence", "reason": "no_portfolio_weights"}
             try:
@@ -1315,13 +1597,15 @@ async def _chat(req: AnalyticalQuestion, book: Book):
                     items[:] = await asyncio.to_thread(live_context.personalized_items,weights,market_scope_registry(available,req.visible_positions) if visible else available,req.visible_positions if visible else weights)
             except (TimeoutError, HTTPException, ValueError, KeyError, live_features.providers.IntegrationUnavailable):
                 pass
-            return [{k: row.get(k) for k in ("title", "source", "published", "symbols", "url", "uid", "id")} for row in items[:8]] or {"status": "insufficient_evidence", "reason": "no_headlines"}
+            return [{k: row.get(k) for k in ("title", "source", "published", "symbols", "url", "uid", "id", "revision", "excerpt", "article_evidence", "impact_v2", "held_symbols", "category", "categories", "tags")} for row in items[:8]] or {"status": "insufficient_evidence", "reason": "no_headlines"}
         return {"status": "unsupported_or_missing_assets"}
-    async def run_tool(name, assets):
+    async def run_tool(name, assets, parameters=None):
+        if chat_model.cloud() and name not in chat_model.PUBLIC_TOOLS:
+            return {"status":"invalid","reason":"public_cloud_scope"}
         rejection = portfolio_chat.chat_router.validate_call(name, assets, allowed & set(available))
         if rejection:
             return {"status":"invalid","reason":rejection}
-        row = await dispatch_tool(name, assets)
+        row = await dispatch_tool(name, assets, parameters)
         if isinstance(row,dict) and name in {"portfolio_risk","optimization","future","benchmark","lookthrough",
                  "risk_model_validation","allocation_validation","monte_carlo_validation"}:
             if visible and name in {"portfolio_risk","optimization","future"}:
@@ -1330,11 +1614,18 @@ async def _chat(req: AnalyticalQuestion, book: Book):
             row.setdefault("snapshot_id",facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"])
             row.setdefault("weight_basis","invested_instruments_only")
         return row
-    reply = await portfolio_chat.answer(req, facts, run_tool, portfolio_chat.chat_router.AssetScope({k:available[k] for k in allowed & set(available)}))
-    if not visible and (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
+    try:
+        reply = await portfolio_chat.answer(req, facts, run_tool, portfolio_chat.chat_router.AssetScope({k:available[k] for k in allowed & set(available)}))
+    finally:
+        for task in history_requests.values():
+            if not task.done():
+                task.cancel()
+        if history_requests:
+            await asyncio.gather(*history_requests.values(), return_exceptions=True)
+    if personal and not visible and (await asyncio.wait_for(dashboard(book), timeout=15))["revision"] != req.revision:
         raise HTTPException(409, "Portfolio changed")
-    return dict(reply, tools=tools, snapshot_id=facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p["revision"],
-                snapshot_basis="visible_positions_and_quotes" if visible else "ledger_revision")
+    return dict(reply, tools=tools, snapshot_id=facts.get("portfel_interfejsu",{}).get("snapshot_id") if visible else p.get("revision"),
+                snapshot_basis=("visible_positions_and_quotes" if visible else "ledger_revision") if personal else "public_market")
 
 
 @router.post("/news")

@@ -22,6 +22,7 @@ ANNUAL = {
     "operating_income": ("OperatingIncomeLoss",),
     "operating_cash_flow": ("NetCashProvidedByUsedInOperatingActivities",),
     "capex": ("PaymentsToAcquirePropertyPlantAndEquipment",),
+    "productive_asset_purchases": ("PaymentsToAcquireProductiveAssets",),
     "depreciation_amortization": ("DepreciationDepletionAndAmortization",),
     "interest_expense": ("InterestExpense",),
     "eps_diluted": ("EarningsPerShareDiluted",),
@@ -91,7 +92,7 @@ def sec_history(doc, cik, as_of):
                 except (KeyError, ValueError, TypeError):
                     continue
                 value = row.get("val")
-                if not number(value) or (key in {"capex","depreciation_amortization","interest_expense","dividend_per_share","weighted_average_diluted_shares","shares_outstanding","current_assets","current_liabilities","current_debt","long_term_debt","cash"} and value < 0):
+                if not number(value) or (key in {"capex","productive_asset_purchases","depreciation_amortization","interest_expense","dividend_per_share","weighted_average_diluted_shares","shares_outstanding","current_assets","current_liabilities","current_debt","long_term_debt","cash"} and value < 0):
                     continue
                 rank = (filed, -priority)
                 bucket = by_period.setdefault(end, {})
@@ -157,6 +158,14 @@ def sec_history(doc, cik, as_of):
                 m["operating_cash_flow"]["value"] - m["capex"]["value"],
                 "USD",
                 "derived",
+            )
+        operating = m.get("operating_cash_flow")
+        purchases = m.get("productive_asset_purchases")
+        if operating and purchases and operating["start"] == purchases["start"] and operating["accession"] and operating["accession"] == purchases["accession"]:
+            m["cash_flow_after_productive_assets"] = metric(
+                operating["value"] - purchases["value"], "USD", "derived",
+                basis="Operating cash flow less reported purchases of productive assets, same annual period and filing",
+                filed=operating["filed"], accession=operating["accession"], start=operating["start"],
             )
         if "operating_income" in m and "depreciation_amortization" in m:
             op,da=m["operating_income"],m["depreciation_amortization"]

@@ -16,12 +16,27 @@ def valid_metric(metrics,key,unit,positive=False):
     return val
 
 
-def industrial_metrics_supported(registry):
-    sector = (registry.get("sector") or "").strip().casefold()
-    industry = (registry.get("industry") or "").strip().casefold()
-    return (registry.get("kind") == "equity" and sector not in {"", "unknown", "other", "n/a"} and
-            not any(x in (sector+" "+industry) for x in
-                    ("financial", "bank", "insuran", "finans", "ubezpiec", "reit", "real estate investment trust")))
+async def sec_industry(asset):
+    """SEC classification for an already resolved issuer, used only in peer comparisons."""
+    import re
+
+    import providers
+
+    cik = str((asset.get("providers") or {}).get("sec") or "")
+    if not re.fullmatch(r"\d{1,10}", cik):
+        return {}
+    try:
+        data = await providers.fetch(f"https://data.sec.gov/submissions/CIK{cik.zfill(10)}.json", {},
+                                     {"User-Agent": providers.config("SEC_USER_AGENT")})
+        sic = str(data["sic"])
+        description = data["sicDescription"]
+        if int(data["cik"]) != int(cik) or asset["ticker"] not in data["tickers"] or not re.fullmatch(r"\d{4}", sic):
+            return {}
+        if not isinstance(description, str) or not description.strip():
+            return {}
+        return dict(sector=f"SEC SIC {sic}", industry=description.strip(), industry_source="SEC submissions")
+    except (providers.IntegrationUnavailable, KeyError, TypeError, ValueError):
+        return {}
 
 
 def valuation(profile,quote):
@@ -42,20 +57,11 @@ def valuation(profile,quote):
     ratios={}
     def derived(key,a,b,unit_a="USD",unit_b="USD",unit="ratio"):
         n=valid_metric(metrics,a,unit_a);d=valid_metric(metrics,b,unit_b,positive=True)
-        if key in {"cash_conversion", "fcf_margin", "capex_to_revenue"}:
-            start = (metrics.get("capex" if key=="capex_to_revenue" else "operating_cash_flow") or {}).get("start")
-            if not start or start != (metrics.get(b) or {}).get("start"):
-                missing.append(key)
-                return
-        if n is not None and d is not None and finite(n/d):
+        if n is not None and d is not None:
             ratios[key]=dict(value=n/d,unit=unit,quality="derived",numerator=a,denominator=b,period_end=profile.get("observed_at"))
         else:missing.append(key)
-    if not industrial_metrics_supported(profile.get("registry") or {}):
-        return dict(status="insufficient_evidence", ratios={}, missing=["eligible_nonfinancial_industry"],
-                    reason="sector_specific_analysis_required")
     derived("cash_conversion","operating_cash_flow","net_income")
     derived("fcf_margin","free_cash_flow","revenue",unit="fraction")
-    derived("capex_to_revenue","capex","revenue",unit="fraction")
     derived("long_term_debt_to_equity","reported_long_term_debt_total","equity")
     derived("long_term_debt_to_ebitda_proxy","reported_long_term_debt_total","ebitda_proxy")
     missing.extend(["verified_current_shares_and_split_basis","split_safe_pe","current_market_cap","enterprise_value","forward_consensus","historical_point_in_time_multiples"])
@@ -64,8 +70,8 @@ def valuation(profile,quote):
                 limitations=["Long-term debt proxy excludes other liabilities; not EV or net debt.","No current market capitalization or valuation multiples without verified current share basis."])
 
 
-def compare(profiles):
-    """Compare explicit user-selected peers, not auto-recommendations.
+def compare(profiles, *, peer_basis="user_selected"):
+    """Compare a bounded set of peers supplied by the caller.
     Only same industry, compatible latest annual USD metrics and nearby period ends."""
     if len(profiles)<2:
         return dict(status="insufficient_evidence",reason="at_least_two_requested_equities_required")
@@ -81,7 +87,7 @@ def compare(profiles):
     except (ValueError,TypeError,KeyError):return dict(status="insufficient_evidence",reason="anchor_period_missing",assets=names)
     # Financial sector metrics need special regulatory data; do not compare
     # debt-to-EBITDA or generic EBIT across banks and insurers.
-    financial = not industrial_metrics_supported(registry)
+    financial=any(x in (sector+" "+industry).lower() for x in ("financial","bank","insurance","finans","ubezpiec"))
     keys={"roe":"fraction","roa":"fraction","net_margin":"fraction","revenue_yoy":"fraction"}
     if not financial:keys.update(operating_margin="fraction",gross_margin="fraction",free_cash_flow="USD")
     for asset,p in profiles.items():
@@ -101,20 +107,21 @@ def compare(profiles):
     # Do NOT summarize comparable USD amounts as valuation rankings.
     medians={k:dict(value=median(r["metrics"][k]["value"] for r in rows),unit=keys[k]) for k in sorted(common) if keys[k]=="fraction"}
     return dict(status="partial" if len(rows)>=2 and common else "insufficient_evidence",method="explicit_peer_annual_usd_v1",
+                peer_basis=peer_basis,
                 requested_assets=names,matched_industry=industry,matched_sector=sector,rows=rows,common_metrics=sorted(common),median_ratios=medians,
-                missing=missing,limitations=["Explicit requested peer set only; not a market-wide peer screen or fair-value recommendation.",
+                missing=missing,limitations=["Comparison limited to the supplied companies; no market-wide peer screen or fair-value recommendation.",
                  "Fiscal year ends within 45 days, reported period data; business mix/accounting differences remain.",
                  "No valuation peer multiples without compatible market cap/EV and share-basis evidence."])
 
 
-async def earnings_calendar(assets,now=None):
+async def earnings_calendar(assets,now=None, *, days=90):
     """Authorized EODHD vendor schedule (not issuer confirmation).
     Only user-resolved equities; no guesses about earnings or local time."""
     import providers
     import live_features
     from datetime import timedelta
     now=now or datetime.now(UTC)
-    start=now.date();end=start+timedelta(days=90)
+    start=now.date();end=start+timedelta(days=days)
     base=dict(source="EODHD earnings calendar",window_start=start.isoformat(),window_end=end.isoformat(),
               items=[],confirmed=False,scope="requested_equities_only")
     mapped={}
@@ -131,7 +138,11 @@ async def earnings_calendar(assets,now=None):
             "api_token":providers.config("EODHD_API_KEY"),"fmt":"json"})
         rows=doc["earnings"]
         if not isinstance(rows,list):raise ValueError()
-    except providers.IntegrationUnavailable:return dict(base,status="provider_unavailable",reason="authorized_provider_unavailable")
+    except providers.IntegrationUnavailable as exc:
+        message=str(exc)
+        code=int(message[5:]) if message.startswith("HTTP ") and message[5:].isdigit() else None
+        reason="access_denied" if code in {401,403} else "rate_limited" if code==429 else "authorized_provider_unavailable"
+        return dict(base,status="provider_unavailable",reason=reason,http_status=code)
     except (ValueError,KeyError,TypeError):return dict(base,status="insufficient_evidence",reason="invalid_provider_response")
     unique={}
     for row in rows:

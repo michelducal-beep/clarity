@@ -99,7 +99,7 @@ TOPICS = {
     "liquidity": r"liquidity|płynnoś\w*",
     "geopolitics": r"war|conflict|invasion|wojn\w*|konflikt\w*",
     "commodities": r"crude|oil|gas|gold|copper|rop[aęy]|surowc\w*",
-    "trade": r"tariffs?|trade policy|export controls?|import dut(?:y|ies)|cł[oa]|kontrol\w* eksport\w*",
+    "trade": r"tariffs?|trade policy|export controls?|export ban|import dut(?:y|ies)|banned.{1,24}(?:chips|gpus)|cł[oa]|kontrol\w* eksport\w*",
     "technology": r"semiconductors?|artificial intelligence|chipmakers?|cybersecurity|półprzewodnik\w*",
     "credit": r"credit spreads?|default risk|credit downgrade|bankruptcy|niewypłacalnoś\w*",
     "valuation": r"valuation|price.to.earnings|wycen\w*",

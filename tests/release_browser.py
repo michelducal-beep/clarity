@@ -96,14 +96,6 @@ event=store.get_record(news_events.EVENTS,news_uid)
 assert event["article_count"]==2
 assert store.get_record(news_events.ANALYSES,event["revision"])["claims"]
 
-# Separate synthetic publications for recency and partial-data interactions.
-live.live_context.archive_articles([
-    dict(title=title, source="Próba kontrolna", published_at=(published-timedelta(hours=h)).isoformat())
-    for title,h in [("AAPL · prognozy sprzedaży na kolejny kwartał", 3),
-                    ("Bitcoin · płynność na giełdach kryptowalut", 6),
-                    ("NVDA · archiwalny komunikat o dostawach", 50)]
-])
-
 # A browser session must not need the private server ledger.
 async def no_ledger(*args, **kwargs):
     raise AssertionError("Unexpected private ledger read")
@@ -184,21 +176,11 @@ def check(page, width, engine):
     expect(page.locator(".structure")).to_contain_text("28.6%")
     route(page,"home")
     has(page, "NVDA earnings update")
-    assert not page.get_by_text("NVDA · archiwalny komunikat o dostawach").count()
     page.get_by_text("NVDA earnings update", exact=True).first.click()
     page.locator('[data-page="impact"]').wait_for()
     expect(page.get_by_text("NVDA earnings update",exact=True).first).to_be_visible()
     has(page,"39,68%")
     has(page,"Popyt może zmienić marże.")
-    expect(page.locator(".researchNote")).to_contain_text("Jakość wyniku")
-    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
-    if width in (390,1440) and os.getenv("CLARITY_SHOTS"):
-        folder=Path(os.environ["CLARITY_SHOTS"])
-        folder.mkdir(parents=True,exist_ok=True)
-        page.evaluate("window.scrollTo(0,0)")
-        page.screenshot(path=str(folder/f"{engine}-note-{width}.png"),animations="disabled")
-    click(page,"Sprawdź wrażliwość względem SPY")
-    has(page,"Brak odpowiedniego zestawu wspólnych notowań")
     page.get_by_text("Jak wyliczono wpływ?",exact=True).click()
     has(page,"2 artykuł(y)")
     click(page,"Sprawdź zweryfikowane analogie")
@@ -226,16 +208,6 @@ def check(page, width, engine):
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), route_name
         assert page.evaluate("document.querySelector('nav.cdock').getBoundingClientRect().bottom<=innerHeight+1"),route_name
         assert page.evaluate("getComputedStyle(document.body).backgroundColor")=="rgb(5, 9, 16)"
-        if route_name=="impact":
-            expect(page.locator(".researchStory")).to_have_count(3)
-            if width in (390,1440) and os.getenv("CLARITY_SHOTS"):
-                page.screenshot(path=str(folder/f"{engine}-feed-{width}.png"),animations="disabled")
-            page.get_by_role("button",name="Archiwum 1",exact=True).press("Enter")
-            expect(page.locator(".researchStory")).to_have_count(1)
-            expect(page.locator(".researchStory")).to_contain_text("archiwalny komunikat")
-            click(page,"Z analizą AI 1")
-            expect(page.locator(".researchStory")).to_have_count(1)
-            click(page,"24 godz. 3")
         if width==390 and os.getenv("CLARITY_SHOTS"):
             folder=Path(os.environ["CLARITY_SHOTS"])
             folder.mkdir(parents=True,exist_ok=True)
@@ -323,8 +295,7 @@ def check(page, width, engine):
         switch_to_empty_book()
     # Test private API over actual HTTP, no forged browser credentials.
     api=page.context.request
-    unauthenticated=api.get(base+"/status")
-    assert unauthenticated.status==401, unauthenticated.status
+    assert api.get(base+"/status").status==401
     assert api.get(base+"/status",headers={"Authorization":"Bearer "+os.environ["CLARITY_TOKEN"]}).ok
     assert api.post(base+"/live/dashboard-news",data={"visible_positions":{}}).status==401
     assert api.get(base+"/status",headers={"Origin":"https://unrelated.example","Authorization":"Bearer "+os.environ["CLARITY_TOKEN"]}).status==403

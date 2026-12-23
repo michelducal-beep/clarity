@@ -8,6 +8,7 @@ import math
 import os
 import re
 import io
+import unicodedata
 from datetime import datetime, UTC, date, timedelta
 import providers
 import store
@@ -25,7 +26,14 @@ SERIES = {
     "INDPRO": ("index", 75),
     "ICSA": ("claims", 18),
     "UNRATE": ("percent", 75),
+    "PAYEMS": ("thousands_persons", 75),
+    "CES0500000003": ("USD_per_hour", 75),
     "CPIAUCSL": ("index", 75),
+    "CPILFESL": ("index", 75),
+    "PCEPI": ("index", 75),
+    "GDP": ("billions_current_USD", 130),
+    "GDPC1": ("billions_chained_USD", 130),
+    "PCE": ("billions_current_USD", 75),
     "NFCI": ("index", 25),
     "VIXCLS": ("index", 10),
     "DTWEXBGS": ("index", 15),
@@ -50,12 +58,58 @@ def parse(code, content, today):
         n = float(value)
         if not math.isfinite(n) or abs(n) > 1e6 or day in values:
             raise ValueError()
-        if code in ("CPIAUCSL", "VIXCLS", "DTWEXBGS") and n <= 0:
+        if code in ("CPIAUCSL", "CPILFESL", "PCEPI", "GDP", "GDPC1", "PCE", "PAYEMS",
+                    "CES0500000003", "VIXCLS", "DTWEXBGS") and n <= 0:
             raise ValueError()
         values[day] = n
     if not values:
         raise ValueError()
     return dict(sorted(values.items())[-1500:])
+
+
+def requested_series(question):
+    """Choose a small evidence panel matching the economic question.
+
+    The returned observations remain provider facts; a hypothetical premise is
+    never copied into this set or treated as a measured release.
+    """
+    text=unicodedata.normalize("NFKD",str(question).lower()).encode("ascii","ignore").decode()
+    codes={"DFF","DGS10","DGS2","UNRATE","CPIAUCSL"}
+    if re.search(r"inflac|inflation|pce|cpi|cen\w*|price",text):
+        codes.update({"CPILFESL","PCEPI","T10YIE"})
+    if re.search(r"bezrob|unemploy|zatrudn|employment|payroll|prace|rynek pracy|wage|plac\w*|wynagrodzen",text):
+        codes.update({"PAYEMS","CES0500000003","ICSA"})
+    if re.search(r"treasury|rentownosc|yield|obligacj|krzyw\w* dochodow|real rate|real yield",text):
+        codes.update({"DGS3MO","DGS30","T10YIE","DFII10"})
+    if re.search(r"gdp|pkb|wzrost gospod|growth|consum|konsumpcj|activity|aktywnosc|produkc",text):
+        codes.update({"GDP","GDPC1","PCE","INDPRO"})
+    if re.search(r"credit|kredyt|spread|financial condition|warunk\w* finans|volatil|zmiennos",text):
+        codes.update({"BAMLH0A0HYM2","NFCI","VIXCLS"})
+    return sorted(codes & set(SERIES))
+
+
+def changes(code, values):
+    """Compact, dated changes over comparable windows; no interpolation."""
+    if not values:
+        return {}
+    try:
+        end=date.fromisoformat(max(values))
+        latest_value=values[str(end)]
+    except (ValueError,TypeError,KeyError):
+        return {}
+    result={}
+    for label,days,tolerance in (("3m",90,45),("1y",365,120)):
+        target=end-timedelta(days=days)
+        candidates=[(date.fromisoformat(day),value) for day,value in values.items()
+                    if target-timedelta(days=tolerance)<=date.fromisoformat(day)<=target]
+        if not candidates:
+            continue
+        prior_day,prior_value=max(candidates)
+        result[label]=dict(previous_date=prior_day.isoformat(),observed=end.isoformat(),
+                           previous_value=prior_value,value=latest_value,
+                           change=latest_value-prior_value,unit=SERIES[code][0],
+                           relative_change=latest_value/prior_value-1 if prior_value else None)
+    return result
 
 
 def latest(code, row, fallback=False):
@@ -236,6 +290,7 @@ def panel(include_history=False):
         if prev:
             yoy = cpi["value"] / prev - 1
     diagnostic = regime_diagnostics(rows)
+    changes_by_series={code:changes(code,row.get("values")) for code,row in rows.items()}
     if not include_history:
         for item in rows.values():
             item.pop("values", None)
@@ -250,6 +305,7 @@ def panel(include_history=False):
         curve_10y_2y_pp=curve,
         cpi_yoy_fraction=yoy,
         vintage="latest_only",
+        changes=changes_by_series,
         regime=diagnostic,
         coverage=ok / len(rows),
         as_of=datetime.now(UTC).isoformat(),

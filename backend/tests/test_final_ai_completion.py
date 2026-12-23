@@ -15,6 +15,7 @@ import portfolio_chat
 import providers
 import v81_acceptance
 import ai_acceptance_review
+import chat_model
 
 
 def test_inventory_and_sources():
@@ -72,6 +73,38 @@ def test_active_chat_delivers_expert_cards_without_example_numeric_authority(mon
     assert "valuation-balance" in reply["diagnostics"]["context_receipt"]["delivered_knowledge_ids"]
     assert captured["library"]["expert_cards"][0]["id"]=="valuation-balance"
     assert chat_guard.validate("NVDA przychody 100 USD.",captured["facts"])
+
+
+def test_cloud_planner_runs_bounded_evidence_rounds_and_normalizes_global_scope(monkeypatch):
+    monkeypatch.setenv("CLARITY_CHAT_TOOL_SELECTION","1")
+    monkeypatch.setenv("CLARITY_CHAT_TOOL_ROUNDS","2")
+    proposed=[]
+    executed=[]
+    async def completion(prompt,payload,schema=None):
+        if schema is not None:
+            proposed.append(payload.get("round"))
+            if len(proposed)==1:
+                return '{"calls":[{"tool":"news","assets":["MSFT"]}]}'
+            return '{"calls":[{"tool":"research","assets":["MSFT"]}]}'
+        return "The stated scenario is hypothetical; these records are current observations, not the scenario outcome."
+    async def tool(name,assets):
+        executed.append((name,list(assets)))
+        return {"status":"success","source":"controlled fixture","series":{"observed":"2026-01-01"}}
+    monkeypatch.setattr(chat_model,"complete",completion)
+    req=portfolio_chat.Question(
+        question="Assume inflation declines while unemployment and long-term Treasury yields rise.",
+        revision="r",
+    )
+    with chat_model.turn("anthropic"):
+        reply=asyncio.run(portfolio_chat.answer(req,{},tool,["MSFT"]))
+    assert proposed==[1,2]
+    assert executed==[("macro",[]),("news",[]),("research",["MSFT"])]
+    assert len(reply["diagnostics"]["tool_plan_rounds"])==2
+    assert [row["new_calls"] for row in reply["diagnostics"]["tool_plan_rounds"]]==[1,1]
+    assert reply["diagnostics"]["tool_call_adjustments"]==[
+        {"tool":"news","reason":"global_assets_removed"}
+    ]
+    assert reply["diagnostics"]["mode"]=="MACRO_SCENARIO_ANALYSIS"
 
 
 def test_staged_partition_no_silent_evidence_loss(monkeypatch):
@@ -284,7 +317,8 @@ def test_public_sector_and_fund_tools():
     portfolio_chat.ToolRequest.model_validate(p["calls"][0])
     assert chat_router.validate_call("asset_lookthrough",["SPY"],assets) is None
     assert chat_router.validate_call("asset_lookthrough",["not-known"],assets)=="rejected_scope"
-    assert chat_router.route("Co jeśli inflacja będzie wyższa?",[],assets,{})["scope"]=="conditional_scenario"
+    macro=chat_router.route("Co jesli inflacja bedzie wyzsza?",[],assets,{})
+    assert macro["scope"]=="macro_scenario" and macro["calls"]==[{"tool":"macro","assets":[]}]
 
 
 def test_date_evidence_serializable():

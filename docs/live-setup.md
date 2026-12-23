@@ -50,6 +50,7 @@ Wpisz lokalnie w `backend/.env` brakujące zmienne. Nie podawaj ich w rozmowie a
 | SEC_USER_AGENT | Identyfikacja klienta i kontakt dla EDGAR. Odśwież katalog SEC w Integracjach. FRED DFF korzysta z istniejącego publicznego CSV. |
 | OLLAMA_MODEL | Z `ollama list` wybierz dokładny tag lokalnego modelu tekstowego, np. `qwen3:8b` jeśli jest zainstalowany. Zostaw lokalny OLLAMA_URL. Drugi model nie jest potrzebny. |
 | CLARITY_CLOUD_AI_ENABLED | Domyślnie 0. Tylko jeśli chcesz korzystać z Claude, podaj ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ustaw limity i włącz wartość 1. Analiza w widoku USD wymaga dodatkowego potwierdzenia konkretnego wysłania. |
+| CLARITY_CHAT_PROVIDER | Domyślnie `ollama`. Wybór `anthropic` dotyczy interaktywnego Clarity AI na localhost. [Konfiguracja eksperymentu i powrót do Ollama](claude-chat-experiment.md). |
 
 Dodatkowe odczyty poniżej zużywają limity. Pierwsze polecenie sprawdza integracje. Drugie korzysta z odrębnej, tymczasowej bazy SQLite. Odczytuje ceny NVDA i BTC, zapisuje próbne zakupy w tej bazie i sprawdza dostęp do wspólnej historii. Brak kompletu danych daje niezerowy kod wyjścia. Próba ma własne liczniki, więc jej wywołań nie zobaczysz w głównej bazie. Uruchom ją jednorazowo po sprawdzeniu dostępnego limitu.
 

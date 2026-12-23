@@ -110,8 +110,8 @@ def _project_bulk(value, path, omitted):
 
 def compile_context(prompt, payload, *, context=None, min_answer=768, reasoning_reserve=0):
     context = capacity() if context is None else context
-    if context not in {4096, 8192, 12288}:
-        raise IntegrationUnavailable("Ollama: unsupported configured context")
+    if context not in {4096, 8192, 12288, 32768}:
+        raise IntegrationUnavailable("Unsupported configured context")
     if isinstance(payload, Packet):
         # A previous stage or queued request may have raised the calibration
         # since this packet was compiled. Never reuse a stale lower estimate.

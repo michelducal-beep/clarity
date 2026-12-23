@@ -66,7 +66,37 @@ def number(x):
     return float(x)
 
 
+async def twelve_history(listing_key, start, end):
+    from live_market import MIC, SYMBOL, TD, venue_matches
+
+    mic, _, ticker = listing_key.partition(":")
+    if not MIC.fullmatch(mic) or not SYMBOL.fullmatch(ticker):
+        raise ValueError("Invalid history listing")
+    params = {"symbol": ticker, "interval": "1day", "start_date": start, "end_date": end,
+              "outputsize": 1200, "adjust": "all", "apikey": providers.config("TWELVE_DATA_API_KEY")}
+    # Twelve Data accepts Nasdaq segments in the filter. Resolve the
+    # operating MIC from returned metadata instead of guessing the segment.
+    if mic != "XNAS":
+        params["mic_code"] = mic
+    payload = await providers.fetch(TD + "time_series", params)
+    meta = payload["meta"]
+    if meta["symbol"] != ticker or meta["currency"] != "USD" or meta["interval"] != "1day" or not venue_matches(mic, meta["mic_code"]):
+        raise ValueError("History does not match the requested USD listing")
+    rows = {}
+    values = payload["values"]
+    if not isinstance(values, list) or not 1 <= len(values) <= 1200:
+        raise ValueError("Invalid daily history length")
+    for row in values:
+        day = date.fromisoformat(row["datetime"]).isoformat()
+        if not start <= day <= end or day in rows:
+            raise ValueError("Invalid daily observation date")
+        rows[day] = {"price": number(row["close"])}
+    return rows
+
+
 async def fetch_history(source, symbol, start, end):
+    if source == "Twelve Data":
+        return await twelve_history(symbol, start, end)
     rows = {}
     if source == "CoinGecko":
         payload = await providers.fetch(
@@ -152,6 +182,100 @@ def history_series(record, source, symbol, today):
     if not result:
         raise ValueError("Empty history")
     return result
+
+
+HISTORY_WINDOWS = {"1w": 7, "1m": 30, "3m": 91, "6m": 182, "1y": 365, "3y": 1095}
+
+
+def price_window(series, start, end, annualization):
+    """Use completed prices near the requested boundaries; expose actual dates."""
+    tolerance = 1 if annualization == 365 else 5
+    before = max((d for d in series if d <= start), default="")
+    if before and (date.fromisoformat(start) - date.fromisoformat(before)).days <= tolerance:
+        start = before
+    dates = sorted(d for d in series if start <= d <= end)
+    if len(dates) < 2:
+        return {"status": "insufficient_evidence"}
+    days = list(map(date.fromisoformat, dates))
+    if (
+        (days[0] - date.fromisoformat(start)).days > tolerance
+        or (date.fromisoformat(end) - days[-1]).days > tolerance
+        or any((b - a).days > tolerance for a, b in zip(days, days[1:]))
+    ):
+        return {"status": "insufficient_evidence", "reason": "incomplete_window"}
+    prices = np.asarray([series[d] for d in dates])
+    daily = prices[1:] / prices[:-1] - 1
+    largest_move=int(np.argmax(np.abs(daily)))
+    low, high = float(prices.min()), float(prices.max())
+    return {
+        "status": "success", "start": dates[0], "end": dates[-1],
+        "observations": len(dates), "return_fraction": float(prices[-1] / prices[0] - 1),
+        "max_drawdown": float((prices / np.maximum.accumulate(prices) - 1).min()),
+        "distance_from_high": float(prices[-1] / high - 1), "low": low, "high": high,
+        "realized_volatility": float(np.std(daily, ddof=1) * np.sqrt(annualization)) if len(daily) >= 20 else None,
+        "daily_returns":len(daily),"annualization":annualization,
+        "largest_daily_move":dict(start=dates[largest_move],end=dates[largest_move+1],return_fraction=float(daily[largest_move])),
+    }
+
+
+def price_history(record, series, stale, span, years=(), benchmark=None, benchmark_source=None):
+    source, symbol = record["source"], record["symbol"]
+    annualization = 365 if source == "CoinGecko" else 252
+    dates = sorted(series)
+    as_of = date.fromisoformat(dates[-1])
+    windows = {}
+    for label, days in HISTORY_WINDOWS.items():
+        if days <= span:
+            windows[label] = price_window(series, (as_of - timedelta(days=days)).isoformat(), str(as_of), annualization)
+    for year in years:
+        windows[str(year)] = price_window(series, f"{year}-01-01", f"{year}-12-31", annualization)
+    if benchmark:
+        for row in windows.values():
+            if row["status"] != "success" or not {row["start"], row["end"]} <= benchmark.keys():
+                continue
+            row["benchmark_return"] = benchmark[row["end"]] / benchmark[row["start"]] - 1
+            row["excess_return"] = row["return_fraction"] - row["benchmark_return"]
+    sample = price_window(series, dates[0], dates[-1], annualization)
+    return dict(
+        status="stale" if stale else "success", stale=stale, source=source, source_symbol=symbol,
+        currency="USD", method="crypto_usd_price" if source == "CoinGecko" else "adjusted_close",
+        retrieved_at=record["retrieved"], as_of=dates[-1], coverage_start=dates[0], annualization=annualization,
+        first={"at": dates[0], "price": series[dates[0]]}, last={"at": dates[-1], "price": series[dates[-1]]},
+        observations=len(dates), return_fraction=sample.get("return_fraction"), max_drawdown=sample.get("max_drawdown"),
+        benchmark={"symbol": "SPY", "source": benchmark_source, "method": "adjusted_close"} if benchmark else None,
+        windows=windows,
+    )
+
+
+def standalone_scenario(record, series, months):
+    from quant import bootstrap
+
+    daily_calendar = record["source"] == "CoinGecko"
+    dates = sorted(series)
+    end = date.fromisoformat(dates[-1])
+    sample_dates = [d for d in dates if d >= str(end - timedelta(days=365))]
+    sample_days = list(map(date.fromisoformat, sample_dates))
+    max_gap = 1 if daily_calendar else 5
+    if len(sample_days) < 60 or any((b - a).days > max_gap for a, b in zip(sample_days, sample_days[1:])):
+        return {"status": "insufficient_evidence", "reason": "incomplete_daily_sample"}
+    prices = np.asarray([series[d] for d in sample_dates])
+    returns = (prices[1:] / prices[:-1] - 1).reshape(-1, 1)
+    annualization = 365 if daily_calendar else 252
+    horizon = round(months * annualization / 12)
+    settings = dict(days=horizon, paths=2000, seed=42)
+    primary = bootstrap([1.0], returns, 1.0, block=20, **settings)
+    sensitivity = bootstrap([1.0], returns, 1.0, block=5, **settings)
+    return dict(
+        status="success", currency="USD", source=record["source"], source_symbol=record["symbol"],
+        return_basis="crypto_usd_price" if daily_calendar else "adjusted_close",
+        sample={"start": sample_dates[0], "end": sample_dates[-1], "daily_returns": len(returns), "retrieved_at": record["retrieved"]},
+        horizon_months=months, horizon_sessions=horizon, annualization=annualization, paths=2000, seed=42,
+        block_sessions=20, method="historical_block_bootstrap",
+        terminal_returns={key: row[-1] - 1 for key, row in zip(("p10", "p50", "p90"), primary["quantiles"])},
+        probability_of_loss=primary["terminal_loss_fraction"],
+        sensitivity={"block_sessions": 5, "probability_of_loss": sensitivity["terminal_loss_fraction"]},
+        assumption="Equal-probability historical blocks with empirical drift; normalized buy and hold; no fees, taxes or event shock; conditional sample, not a forecast",
+    )
 
 
 async def history(source, symbol, today, span=365):
