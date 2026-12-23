@@ -28,7 +28,7 @@ def now():
 def registry():
     records = {r["id"]: r for r in store.records("live_registry")}
     for key, row in knowledge.registry().items():
-        if row["kind"] not in ("crypto", "equity", "unknown"):
+        if row["kind"] not in ("crypto", "equity", "etf", "unknown"):
             continue
         if row["kind"] == "unknown":
             if not key.startswith("SEC:") or not row.get("mic"):
@@ -173,6 +173,10 @@ def timestamp(value):
     return t
 
 
+def venue_matches(expected, actual):
+    return expected == actual or expected == "XNAS" and actual in {"XNGS", "XNMS", "XNCM"}
+
+
 async def twelve(symbol, mic=None):
     params = {"symbol": symbol, "apikey": providers.config("TWELVE_DATA_API_KEY")}
     if mic:
@@ -191,7 +195,7 @@ async def twelve(symbol, mic=None):
         raise ValueError()
     venue = str(row.get("mic_code") or EXCHANGES.get(str(row.get("exchange")).upper())).upper()
     # Nasdaq Global Select, Global Market and Capital Market are XNAS segments.
-    if mic and venue != mic and not (mic == "XNAS" and venue in {"XNGS", "XNMS", "XNCM"}):
+    if mic and not venue_matches(mic, venue):
         raise ValueError()
     return row
 
@@ -200,7 +204,7 @@ async def eod_close(a):
     """Last completed US session close, never represented as a live quote."""
     symbol = a["ticker"].upper()
     if (
-        a.get("kind") != "equity"
+        a.get("kind") not in {"equity", "etf"}
         or a.get("currency") != "USD"
         or a.get("mic") not in {"XNAS", "XNYS", "ARCX"}
         or not SYMBOL.fullmatch(symbol)

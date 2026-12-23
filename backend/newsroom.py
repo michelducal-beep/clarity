@@ -121,7 +121,29 @@ def context_for(text, cutoff, historical):
 
 async def collect(source):
     if source == "ecb":
-        return await providers.ecb()
+        rows=await providers.ecb()
+        floor=datetime.now(timezone.utc)-timedelta(hours=168)
+        from live_context import _article
+
+        async def with_policy_text(row):
+            article=_article(row,True)
+            document=news_events.ecb_decision_document(article) if article else None
+            if not document or datetime.fromisoformat(article["published"])<floor:
+                return row
+            known=await asyncio.to_thread(store.get_record,news_events.ARTICLES,article["article_id"])
+            prior=known["excerpt"] if known and known.get("excerpt") and known["title"]==article["title"] else None
+            decision=document[1]=="mp"
+            if prior and (not decision or "with effect from" in prior.casefold()):
+                return dict(row,description=prior)
+            url=news_events.official_article_url(article["url"])
+            try:
+                async with asyncio.timeout(8):
+                    excerpt=news_events.official_excerpt(await providers.fetch(url,{},raw=True),prefer_effective_date=decision)
+            except (TimeoutError,IntegrationUnavailable,ValueError):
+                excerpt=None
+            return dict(row,description=excerpt or prior) if excerpt or prior else row
+
+        return await asyncio.gather(*(with_policy_text(row) for row in rows))
     if source == "fed":
         payload = await providers.fetch(
             "https://www.federalreserve.gov/feeds/press_all.xml", {}, raw=True
@@ -137,7 +159,7 @@ async def collect(source):
                         i.findtext("pubDate")
                     ).isoformat(),
                 )
-                for i in fromstring(payload).findall("./channel/item")[:200]
+                for i in fromstring(payload).findall("./channel/item")
             ]
         except (ParseError, DefusedXmlException, ValueError, TypeError, AttributeError):
             raise IntegrationUnavailable("Malformed Fed RSS")
@@ -151,7 +173,7 @@ async def collect(source):
             try:
                 recent = payload["filings"]["recent"]
                 for form, stamp, accession in zip(
-                    recent["form"][:20],
+                    recent["form"],
                     recent["acceptanceDateTime"],
                     recent["accessionNumber"],
                 ):
@@ -166,7 +188,7 @@ async def collect(source):
                                 url=f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/{accession}-index.html",
                             )
                         )
-            except (TypeError, KeyError, AttributeError):
+            except (TypeError, KeyError, AttributeError, ValueError):
                 raise IntegrationUnavailable("Malformed SEC data")
         return rows
     raise HTTPException(404)
@@ -186,8 +208,14 @@ def _error_code(exc):
         return "parse_error"
     if "configure" in text:
         return "not_configured"
-    if "403" in text or "401" in text:
+    if "401" in text:
+        return "authentication_failed"
+    if "402" in text:
+        return "subscription_restricted"
+    if "403" in text:
         return "access_denied"
+    if "storage" in text or "ledger" in text or not isinstance(exc,IntegrationUnavailable):
+        return "persistence_or_processing_failed"
     return "provider_unavailable"
 
 def _record(source, row):
@@ -207,7 +235,8 @@ def _changes(raw,official=False):
     from live_context import _article
     rows=[row for r in raw if (row:=_article(r,official))]
     known=store.batch(news_events.ARTICLES,[r["article_id"] for r in rows])
-    return len(rows),sum(known.get(r["article_id"],{}).get("content_hash")!=r["content_hash"] for r in rows)
+    return len(rows),sum(prior.get("content_hash")!=news_events.original_publication(r,prior)["content_hash"]
+                         for r in rows for prior in (known.get(r["article_id"],{}),))
 
 def coverage(at=None):
     """Coverage is measured by source, not inferred from absence of news."""
@@ -223,7 +252,8 @@ def coverage(at=None):
         dates=sorted(r["published"] for r in matched)
         groups[source]=dict(state,source=source,configured=configured,
             status=state.get("status","not_polled" if configured else "not_configured"),
-            archive_count=len(dates),oldest=dates[0] if dates else None,newest=dates[-1] if dates else None,
+            archive_count=len(dates),fresh_count=sum(datetime.fromisoformat(d)>=now-timedelta(hours=24) for d in dates),
+            oldest=dates[0] if dates else None,newest=dates[-1] if dates else None,
             completeness="not_applicable" if source=="fred" else "unknown")
         # A completed bounded query proves only the provider query scope,
         # not completeness of world news. Never infer from an RSS date.
@@ -241,22 +271,65 @@ def coverage(at=None):
     return dict(window_hours=168,start=_stamp(start),end=_stamp(now),sources=groups,
                 status="coverage_unconfirmed",source_scope="configured sources only; RSS snapshots are not exhaustive archives")
 
-async def poll_marketaux(now, prior):
-    # Resume a bounded historical query after a restart. Freeze its end so
-    # page order does not shift as new articles arrive. After completion,
-    # use a two-hour overlap for incremental queries. Existing usage and
-    # account limits remain authoritative; no additional service is enabled.
+
+def marketaux_page_cap():
     try:
         cap=int(os.getenv("NEWS_MARKETAUX_MAX_PAGES","2"))
     except ValueError:
         cap=2
-    cap=max(1,min(cap,5))
+    return max(1,min(cap,5))
+
+
+# Public demo/reference watchlist, never derived from a private portfolio.
+# It complements the broad feed, particularly on accounts returning few articles.
+MARKETAUX_PUBLIC_WATCH = ("NVDA", "AAPL", "BTC", "SPY", "GLD")
+
+
+async def poll_marketaux_head(now, *, watch=False):
+    """Persist current snapshots separately from historical pagination/backoff."""
+    field = "watch" if watch else "head"
+    prior = store.get_record(SOURCE_STATE,"marketaux") or {}
+    snapshot = dict(prior.get(field,{}), checked=_stamp(now))
+    if watch:
+        snapshot["symbols"] = list(MARKETAUX_PUBLIC_WATCH)
+    try:
+        payload = await (providers.asset_news(list(MARKETAUX_PUBLIC_WATCH)) if watch else providers.news())
+        data = payload.get("data") if isinstance(payload,dict) else None
+        if not isinstance(data,list):
+            raise IntegrationUnavailable("Malformed Marketaux current snapshot")
+        from live_context import _article
+        normalized = [row for item in data if (row := _article(item))]
+        dates = sorted(row["published"] for row in normalized)
+        valid,changed = _changes(data)
+        await feed([0]*len(assets),public_payload=payload)
+        snapshot.update(status="success" if valid==len(data) else "partial_parse",
+                        last_success=_stamp(now),fetched=len(data),items=valid,changed=changed,
+                        response_oldest=dates[0] if dates else None,response_newest=dates[-1] if dates else None,
+                        http_status=200)
+    except Exception as exc:
+        match=re.fullmatch(r"HTTP (\d{3})",str(exc)) if isinstance(exc,IntegrationUnavailable) else None
+        snapshot.update(status=_error_code(exc),http_status=int(match[1]) if match else None)
+    # First ever head poll must be persistable without a historical status.
+    # Do NOT run the historical retry policy again when saving a head receipt.
+    latest = store.get_record(SOURCE_STATE,"marketaux") or {}
+    latest.setdefault("status","partial_coverage")
+    latest.setdefault("checked",_stamp(now))
+    latest.update(source="marketaux", **{field:snapshot})
+    store.archive(SOURCE_STATE,{"marketaux":latest})
+    return snapshot
+
+
+async def poll_marketaux(now, prior, *, page_cap=None):
+    # Freeze historical query end and resume on subsequent polling cycles.
+    cap = marketaux_page_cap() if page_cap is None else page_cap
     floor=now-timedelta(hours=168)
-    cursor=prior.get("cursor") if prior.get("status") in ("partial_coverage","rate_limited","provider_unavailable","parse_error","access_denied") else None
+    cursor=prior.get("cursor")
     if isinstance(cursor,dict):
         try:
             start,end,page=datetime.fromisoformat(cursor["start"]),datetime.fromisoformat(cursor["end"]),int(cursor["page"])
-            if not floor-timedelta(days=1)<=start<=end<=now or not 1<=page<=200 or len(cursor.get("seen",[]))>2000 or (page>1 and not cursor.get("seen")):
+            query_floor=datetime.fromisoformat(cursor.get("query_floor",cursor["start"]))
+            query_end=datetime.fromisoformat(cursor.get("query_end",cursor["end"]))
+            if not floor-timedelta(days=1)<=query_floor<=start<=end<=query_end<=now or not 1<=page<=200 or len(cursor.get("seen",[]))>2000 or (page>1 and not cursor.get("seen")):
                 raise ValueError()
         except (ValueError,TypeError,KeyError):
             cursor=None
@@ -265,11 +338,15 @@ async def poll_marketaux(now, prior):
         if prior.get("query_complete") and prior.get("covered_through"):
             start=max(floor,datetime.fromisoformat(prior["covered_through"])-timedelta(hours=2))
         end,page=now,1
+        query_floor,query_end=start,end
     seen=set(cursor.get("seen",[])) if cursor else set()
     expected_found=cursor.get("found") if cursor else None
     expected_limit=cursor.get("limit") if cursor else None
     state=dict(prior,checked=_stamp(now),status="partial_coverage",query_complete=False)
-    state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page,seen=sorted(seen),found=expected_found,limit=expected_limit)
+    def checkpoint():
+        return dict(start=_stamp(start),end=_stamp(end),query_floor=_stamp(query_floor),query_end=_stamp(query_end),
+                    page=page,seen=sorted(seen),found=expected_found,limit=expected_limit)
+    state["cursor"]=checkpoint()
     accepted=0
     changes=0
     try:
@@ -289,34 +366,63 @@ async def poll_marketaux(now, prior):
             remaining=max(0,meta["found"]-(page-1)*meta["limit"])
             lower=(start-timedelta(seconds=1)).replace(microsecond=0)
             upper=end.replace(microsecond=0)+timedelta(seconds=1)
-            if (len(ids)!=len(data) or seen.intersection(ids)
-                or len(data)!=min(remaining,meta["limit"])
-                or (expected_found is not None and meta["found"]!=expected_found)
-                or (expected_limit is not None and meta["limit"]!=expected_limit)
-                or any(not r or not lower<=datetime.fromisoformat(r["published"])<upper for r in normalized)):
-                state["cursor"]=None
-                raise IntegrationUnavailable("Malformed Marketaux inconsistent page scope")
+            issue=next((why for invalid,why in (
+                (len(ids)!=len(data),"invalid_or_duplicate_article"),
+                (bool(seen.intersection(ids)),"overlapping_pages"),
+                (len(data)!=min(remaining,meta["limit"]),"short_page"),
+                (expected_found is not None and meta["found"]!=expected_found,"upstream_count_changed"),
+                (expected_limit is not None and meta["limit"]!=expected_limit,"upstream_limit_changed"),
+                (any(not r or not lower<=datetime.fromisoformat(r["published"])<upper for r in normalized),"publication_outside_query"),
+            ) if invalid),None)
+            if issue:
+                page,seen,expected_found,expected_limit=1,set(),None,None
+                state.update(status="pagination_unstable",pagination_issue=issue,http_status=200,cursor=checkpoint())
+                _record("marketaux",state)
+                break
             valid,changed=_changes(data)
-            expected_found=meta["found"]
-            expected_limit=meta["limit"]
-            seen.update(ids)
             await feed([0]*len(assets),public_payload=payload)
             accepted+=valid
             changes+=changed
+            state.update(last_success=_stamp(now),items=accepted,changed=changes,found=meta["found"],http_status=200,pagination_issue=None)
+            if meta["found"]>200*meta["limit"]:
+                # The adapter's page range cannot finish this interval. Close
+                # narrower contiguous intervals, preserving the original floor.
+                if end-start<=timedelta(seconds=2):
+                    state.update(status="provider_scope_too_dense",cursor=checkpoint())
+                    _record("marketaux",state)
+                    break
+                start=max(start+timedelta(seconds=1),end-(end-start)/2)
+                page,seen,expected_found,expected_limit=1,set(),None,None
+                state["cursor"]=checkpoint()
+                _record("marketaux",state)
+                continue
+            expected_found=meta["found"]
+            expected_limit=meta["limit"]
+            seen.update(ids)
             complete=page*meta["limit"]>=meta["found"]
-            state.update(last_success=_stamp(now),items=accepted,changed=changes,found=meta["found"],query_complete=complete)
+            done=complete and start==query_floor
+            state["query_complete"]=done
             if complete:
-                previous_start=prior.get("covered_from") if prior.get("covered_through") and datetime.fromisoformat(prior["covered_through"])>=start else None
-                state.update(status="success" if changes else "no_new_items",covered_from=min(previous_start,_stamp(start)) if previous_start else _stamp(start),
-                             covered_through=_stamp(end),cursor=None)
+                contiguous=(state.get("covered_from") and state.get("covered_through")
+                            and datetime.fromisoformat(state["covered_from"])<=end
+                            and datetime.fromisoformat(state["covered_through"])>=start)
+                state.update(covered_from=min(state["covered_from"],_stamp(start)) if contiguous else _stamp(start),
+                             covered_through=max(state["covered_through"],_stamp(end)) if contiguous else _stamp(end))
+                if done:
+                    state.update(status="success" if changes else "no_new_items",cursor=None)
+                else:
+                    end,start=start,query_floor
+                    page,seen,expected_found,expected_limit=1,set(),None,None
+                    state["cursor"]=checkpoint()
             else:
                 page+=1
-                state["cursor"]=dict(start=_stamp(start),end=_stamp(end),page=page,seen=sorted(seen),found=expected_found,limit=expected_limit)
+                state["cursor"]=checkpoint()
             _record("marketaux",state)
-            if complete or page>200:
+            if done:
                 break
     except Exception as exc:
-        state.update(status=_error_code(exc),items=accepted)
+        match=re.fullmatch(r"HTTP (\d{3})",str(exc)) if isinstance(exc,IntegrationUnavailable) else None
+        state.update(status=_error_code(exc),items=accepted,http_status=int(match[1]) if match else None)
         _record("marketaux",state)
     return state
 
@@ -329,6 +435,9 @@ async def poll_source(source, at=None):
         return await poll_marketaux(now,prior)
     try:
         raw=await collect(source)
+        if source=="sec":
+            floor=now-timedelta(hours=168)
+            raw=[item for item in raw if floor<=datetime.fromisoformat(item["published_at"])<=now]
         valid,changed=_changes(raw,True)
         await feed([0]*len(assets),raw)
         dates=[]
@@ -343,30 +452,75 @@ async def poll_source(source, at=None):
                  fetched=len(raw),items=valid,changed=changed,response_oldest=min(dates,default=None),response_newest=max(dates,default=None),
                  query_complete=False,coverage_kind="issuer_filings_snapshot" if source=="sec" else "rss_snapshot")
     except Exception as exc:
-        row=dict(prior,checked=_stamp(now),status=_error_code(exc),query_complete=False)
+        match=re.fullmatch(r"HTTP (\d{3})",str(exc)) if isinstance(exc,IntegrationUnavailable) else None
+        row=dict(prior,checked=_stamp(now),status=_error_code(exc),query_complete=False,http_status=int(match[1]) if match else None)
     _record(source,row)
     return row
 
+async def marketaux_cycle(now):
+    """Prioritize new reports; use the existing general + page request budget."""
+    prior=store.get_record(SOURCE_STATE,"marketaux") or {}
+    if prior.get("retry_after") and now < datetime.fromisoformat(prior["retry_after"]):
+        return
+    head = await poll_marketaux_head(now)
+    if head["status"] in {"rate_limited","authentication_failed","access_denied","subscription_restricted"}:
+        # The same provider credential backs these queries; no redundant calls.
+        _record("marketaux",dict(store.get_record(SOURCE_STATE,"marketaux") or {},
+                               checked=_stamp(now),status=head["status"],http_status=head.get("http_status")))
+        return
+    cap=marketaux_page_cap()
+    # With a one-page budget, alternate current symbol coverage and backfill.
+    last_watch=prior.get("watch",{}).get("checked")
+    watch_due=cap>1 or not last_watch or last_watch < prior.get("backfill_checked", "")
+    if watch_due:
+        watch=await poll_marketaux_head(now,watch=True)
+        if watch["status"] in {"rate_limited","authentication_failed","access_denied","subscription_restricted"}:
+            _record("marketaux",dict(store.get_record(SOURCE_STATE,"marketaux") or {},
+                                   checked=_stamp(now),status=watch["status"],http_status=watch.get("http_status")))
+            return
+    remaining=cap-int(watch_due)
+    if remaining:
+        state=store.get_record(SOURCE_STATE,"marketaux") or {}
+        state["backfill_checked"]=_stamp(now)
+        await poll_marketaux(now,state,page_cap=remaining)
+
+
 async def scheduled(minutes):
     import logging
-    import economic_calendar
     while True:
-        for source in (["fed","ecb"] + (["sec"] if os.getenv("SEC_USER_AGENT") else []) + (["marketaux"] if os.getenv("MARKETAUX_API_KEY") else [])):
+        async def run_source(source):
             try:
-                await poll_source(source)
+                # A slow or unavailable public source must not prevent other
+                # sources from importing. Keep Marketaux's own quota ordering.
+                async with asyncio.timeout(90):
+                    if source=="marketaux":
+                        await marketaux_cycle(datetime.now(timezone.utc))
+                    else:
+                        await poll_source(source)
             except Exception:
-                logging.getLogger(__name__).warning("News poll/storage unavailable")
-        try:
-            await economic_calendar.refresh()
-            await economic_calendar.refresh_fomc()
-        except Exception:
-            logging.getLogger(__name__).warning("Economic calendar unavailable")
+                logging.getLogger(__name__).warning("News poll/storage unavailable: %s", source)
+        await asyncio.gather(*(run_source(source) for source in
+            (["fed","ecb"] + (["sec"] if os.getenv("SEC_USER_AGENT") else []) +
+             (["marketaux"] if os.getenv("MARKETAUX_API_KEY") else []))))
         if os.getenv("LIVE_DAILY_REACTIONS") == "1":
             try:
                 await public_observations()
             except Exception:
                 logging.getLogger(__name__).warning("Public news observations unavailable")
         await asyncio.sleep(minutes * 60)
+
+
+async def scheduled_calendar():
+    import economic_calendar
+    import logging
+
+    while True:
+        for refresh in (economic_calendar.refresh, economic_calendar.refresh_fomc, economic_calendar.refresh_bea, economic_calendar.refresh_ecb):
+            try:
+                await refresh()
+            except Exception:
+                logging.getLogger(__name__).warning("Economic calendar refresh failed")
+        await asyncio.sleep(30 * 60)
 
 
 async def public_observations():
@@ -394,19 +548,30 @@ async def public_observations():
     return result
 
 
-@asynccontextmanager
-async def lifespan(app):
+def app_poll_interval():
     try:
-        minutes = int(os.getenv("NEWS_INTERVAL_MINUTES", "0"))
+        minutes = int(os.getenv("NEWS_INTERVAL_MINUTES", "30"))
     except ValueError:
         minutes = 0
-    task = asyncio.create_task(scheduled(minutes)) if minutes >= 15 else None
+    return minutes if minutes>=15 else 0
+
+
+def polling_status():
+    minutes = app_poll_interval()
+    return dict(polling_enabled=bool(minutes), interval_minutes=minutes, local_model_configured=bool(os.getenv("OLLAMA_MODEL")))
+
+
+@asynccontextmanager
+async def lifespan(app):
+    minutes=app_poll_interval()
+    task = asyncio.create_task(scheduled(minutes)) if minutes else None
+    calendar = asyncio.create_task(scheduled_calendar())
     model = os.getenv("OLLAMA_MODEL")
     worker = asyncio.create_task(news_events.worker(model)) if model else None
     try:
         yield
     finally:
-        tasks = [t for t in (task, worker) if t]
+        tasks = [t for t in (task, worker, calendar) if t]
         for t in tasks:
             t.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -418,7 +583,9 @@ router = APIRouter(lifespan=lifespan)
 @router.get("/news/schedule")
 def schedule():
     persisted = {r["source"]: r for r in store.records("news_source_status_v1")}
-    return dict(persisted, semantic_jobs=news_events.status(), queue=news_events.queue_report(),coverage=coverage())
+    minutes=app_poll_interval()
+    return dict(persisted, semantic_jobs=news_events.status(), queue=news_events.queue_report(),coverage=coverage(),
+                scheduler=polling_status())
 
 
 class Allocation(BaseModel):

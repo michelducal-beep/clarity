@@ -62,6 +62,21 @@ def test_point_in_time():
     assert get("2023-04-05")["metrics"]["revenue"]["value"] == 140
 
 
+def test_productive_asset_cash_flow_preserves_the_narrow_capex_definition():
+    doc = facts()
+    gaap = doc["facts"]["us-gaap"]
+    filing = "0000000001-23-000001"
+    gaap["NetCashProvidedByUsedInOperatingActivities"]["units"]["USD"][0]["accn"] = filing
+    purchase = annual(2022, 10, accn=filing)
+    gaap["PaymentsToAcquireProductiveAssets"] = {"units": {"USD": [purchase]}}
+    as_of = datetime(2023, 5, 1, tzinfo=UTC)
+    metrics = lp.sec_history(doc, "0000000001", as_of)[-1]["metrics"]
+    assert metrics["cash_flow_after_productive_assets"]["value"] == 13
+    assert metrics["free_cash_flow"]["value"] == 15
+    purchase["accn"] = "0000000001-23-000002"
+    assert "cash_flow_after_productive_assets" not in lp.sec_history(doc, "0000000001", as_of)[-1]["metrics"]
+
+
 def test_conflicting_facts_and_zero_revenue():
     doc = facts()
     doc["facts"]["us-gaap"]["Revenues"]["units"]["USD"] = [

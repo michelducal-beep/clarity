@@ -149,7 +149,11 @@ def event_outcomes(event_id):
     return [r for r in store.records(DONE,limit=5000) if r["event"]==event_id]
 
 
-def summarize(event, keys):
+def summarize(event, keys, *, include_observations=False):
+    if not keys:
+        return []
+    import news_events
+
     groups = {}
     for row in store.records(DONE, limit=5000):
         if (
@@ -160,6 +164,11 @@ def summarize(event, keys):
             >= datetime.fromisoformat(event["published"])
         ):
             continue
+        if include_observations:
+            receipt = row.get("price_receipt")
+            if (not row.get("review_eligible") or not receipt or receipt.get("currency") != "USD"
+                or news_events.digest(receipt) != row.get("price_receipt_hash")):
+                continue
         group = (row["asset"], row["benchmark"], row["horizon"], row["symbol"])
         groups.setdefault(group, []).append(row)
     def nonoverlap(rows):
@@ -167,10 +176,13 @@ def summarize(event, keys):
         for row in sorted(rows, key=lambda x: (x["end"], x["start"], x["uid"])):
             if not selected or row["start"] > selected[-1]["end"]:
                 selected.append(row)
-        return [r["excess"] for r in selected]
+        return selected
 
-    return [
-        dict(
+    summaries = []
+    for (k, b, h, s), rows in sorted(groups.items()):
+        selected = nonoverlap(rows)
+        values = [row["excess"] for row in selected]
+        summary = dict(
             asset=k,
             benchmark=b,
             horizon=h,
@@ -178,9 +190,13 @@ def summarize(event, keys):
             count=len(values),
             median=median(values) if len(values) >= 5 else None,
         )
-        for (k, b, h, s), rows in sorted(groups.items())
-        for values in [nonoverlap(rows)]
-    ]
+        if include_observations:
+            summary["observations"] = [
+                {key: row.get(key) for key in ("event","start","end","asset_return","benchmark_return","excess","source")}
+                for row in selected[-20:]
+            ]
+        summaries.append(summary)
+    return summaries
 
 
 async def daily(weights, registry, *, public_scope=False):

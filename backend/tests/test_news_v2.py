@@ -108,6 +108,10 @@ def test_event_simulation_closed_form(horizon):
     assert r["paired_difference"]["mean"]==pytest.approx(conditional-base)
     assert sum(r["contributions"]["paired_difference"])==pytest.approx(conditional-base)
     assert r["conditional"]["usd_changes"]["p50"]==pytest.approx(1000*conditional)
+    assert r["conditional"]["loss_fraction"]==float(conditional < 0)
+    assert r["asset_returns"][0]["conditional"]["p50"]==pytest.approx(1.10*1.01**horizon-1)
+    assert sum(r["histogram"]["baseline"])==sum(r["histogram"]["conditional"])==1000
+    assert len(r["histogram"]["edges"])==len(r["histogram"]["baseline"])+1
     assert r["convergence"]["max_abs"]<1e-12
     zero=quant_lab.event_project(w,data,1000,[0,0],horizon=horizon,paths=1000)
     assert zero["baseline"]==zero["conditional"] and zero["paired_difference"]["mean"]==0
@@ -207,7 +211,8 @@ def test_marketaux_does_not_certify_inconsistent_query(clock,monkeypatch,problem
     first=asyncio.run(newsroom.poll_source("marketaux",clock))
     assert first["cursor"]["page"]==2
     second=asyncio.run(newsroom.poll_source("marketaux",clock+timedelta(minutes=15)))
-    assert not second["query_complete"] and second["status"]=="parse_error" and second["cursor"] is None
+    assert not second["query_complete"] and second["status"]=="pagination_unstable"
+    assert second["cursor"]["page"]==1 and second["cursor"]["end"]==first["cursor"]["end"]
     assert len(store.records(ne.ARTICLES))==1
 
 def test_public_acceptance_does_not_pad_or_count_transport_failure(clock,monkeypatch):
@@ -241,3 +246,51 @@ def test_public_acceptance_does_not_pad_or_count_transport_failure(clock,monkeyp
     result=asyncio.run(acceptance.model_examples(public_events=[event]))
     assert result["generated_token_cases"]==1 and result["evaluated"]==0
     assert result["truncated_or_invalid_cases"]==1
+
+
+def test_marketaux_first_head_and_public_watch_are_archived(clock,monkeypatch):
+    calls=[]
+    async def broad():
+        calls.append("head")
+        return {"data":[raw(clock-timedelta(minutes=2),"Fed raises interest rates")]}
+    async def watch(symbols):
+        calls.append(tuple(symbols))
+        return {"data":[raw(clock-timedelta(minutes=1),"NVIDIA export controls announced")]}
+    async def page(start,end,page):
+        calls.append("page")
+        return {"meta":{"found":0,"returned":0,"limit":1,"page":page},"data":[]}
+    monkeypatch.setattr(newsroom.providers,"news",broad)
+    monkeypatch.setattr(newsroom.providers,"asset_news",watch)
+    monkeypatch.setattr(newsroom.providers,"news_page",page)
+    monkeypatch.setenv("NEWS_MARKETAUX_MAX_PAGES","2")
+    asyncio.run(newsroom.marketaux_cycle(clock))
+    assert calls==["head",newsroom.MARKETAUX_PUBLIC_WATCH,"page"]
+    state=store.get_record(newsroom.SOURCE_STATE,"marketaux")
+    assert state["head"]["status"]==state["watch"]["status"]=="success"
+    assert state["watch"]["response_newest"]
+    reg={"NVDA":{"ticker":"NVDA","name":"NVIDIA","kind":"equity","sector":"Information Technology"}}
+    pending=[]; flow={}
+    assessed=lc.personalized_items({"NVDA":1},reg,{"NVDA":1},candidates=pending,diagnostics=flow)
+    assert any("NVIDIA" in item["title"] for item in assessed+pending)
+    assert flow["fresh_events"]==2
+    assert flow["fresh_assessed"]+flow["fresh_pending"]>=1
+
+
+def test_marketaux_one_page_budget_alternates_watch_and_backfill(clock,monkeypatch):
+    calls=[]
+    async def broad():
+        calls.append("head")
+        return {"data":[]}
+    async def watch(symbols):
+        calls.append("watch")
+        return {"data":[]}
+    async def page(start,end,page):
+        calls.append("page")
+        return {"meta":{"found":0,"returned":0,"limit":1,"page":page},"data":[]}
+    monkeypatch.setattr(newsroom.providers,"news",broad)
+    monkeypatch.setattr(newsroom.providers,"asset_news",watch)
+    monkeypatch.setattr(newsroom.providers,"news_page",page)
+    monkeypatch.setenv("NEWS_MARKETAUX_MAX_PAGES","1")
+    for minute in (0,30,60):
+        asyncio.run(newsroom.marketaux_cycle(clock+timedelta(minutes=minute)))
+    assert calls==["head","watch","head","page","head","watch"]

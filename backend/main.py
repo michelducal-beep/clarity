@@ -16,7 +16,7 @@ from pipeline import feed, research, utc
 from providers import assets, config, fetch, quotes
 from pydantic import BaseModel, Field
 
-load_dotenv(Path(__file__).with_name(".env"))
+load_dotenv(Path(__file__).with_name(".env"), encoding="utf-8-sig")
 app = FastAPI(title="Clarity Demo API", version="0.1.0")
 
 

@@ -213,6 +213,27 @@ def eligible(rows, target):
     ]
 
 
+def historical_brief(category, assets, cutoff):
+    """Public research observations grouped by like-for-like evaluation basis."""
+    groups = {}
+    for row in load_events():
+        if row.category == category and row.asset in assets and row.outcome < cutoff and row.quality > 0:
+            groups.setdefault(row.group(), []).append(row)
+    ranked = sorted(groups, key=lambda group: (-len(groups[group]), str(group)))
+    output = []
+    for group in ranked[:2]:
+        _, asset, benchmark, currency, horizon = group
+        rows = sorted(groups[group], key=lambda row: row.published, reverse=True)
+        examples = [row.model_dump(mode="json", include={"event_id", "title", "source", "published", "available",
+                   "entry", "outcome", "asset_return", "benchmark_return", "expected", "actual", "quality"})
+                    | {"benchmark_adjusted_return": row.excess} for row in rows[:3]]
+        output.append(dict(asset=asset, benchmark=benchmark, currency=currency, horizon=horizon,
+                           sample=describe(rows), observed_examples=examples))
+    return dict(status="success" if output else "insufficient_evidence", category=category, cutoff=cutoff.isoformat(),
+                groups=output, reason=None if output else "no_matched_verified_outcomes" if assets else "verified_asset_required",
+                limitations="Observed associations; comparable benchmark and horizon required. No causal attribution or market surprise without point-in-time expectations.")
+
+
 def match(rows, target, k=20):
     past = eligible(rows, target)
     if len(past) < MIN_SAMPLE:

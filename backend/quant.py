@@ -135,6 +135,7 @@ def bootstrap(weights, returns, initial, days=252, paths=1000, block=20, seed=42
     return {
         "days": days,
         "quantiles": np.quantile(values, [0.1, 0.5, 0.9], axis=0).tolist(),
+        "terminal_loss_fraction": float(np.mean(values[:, -1] < initial)),
         "method": "historical block bootstrap; not a forecast",
     }
 

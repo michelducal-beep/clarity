@@ -53,7 +53,7 @@ def evaluate(method, assumptions):
     payload=dict(status="success",method=method,basis="explicit_assumptions_scenario",currency="USD",
                  source="FinRobot V2 deterministic operators",model_version="clarity_scenario_v2",
                  input_receipt=receipt,result=result.model_dump(mode="json"),sensitivity=sensitivity,
-                 assumptions=assumption_notes+["Inputs are user assumptions, not verified market fundamentals; nominal USD, annual year-end discounting.",
+                 assumptions=assumption_notes+["Inputs are explicit scenario assumptions, not verified market fundamentals or analyst consensus; nominal USD, annual year-end discounting.",
                                                 "Sensitivity changes discount rate and terminal growth independently; no probabilities or recommendations."])
     json.dumps(payload,allow_nan=False)
     return payload
