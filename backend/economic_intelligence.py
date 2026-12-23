@@ -159,7 +159,7 @@ def enrich(event,weights,registry,held=None):
 def ranking(event):
     a=event["impact_v2"]
     return (a["ranking_group"],max((r["grade"] for r in a["affected_assets"]),default=a["global_grade"]),
-            a["event_grade"],event.get("last_published",event["published"]),event["id"])
+            a["event_grade"],event.get("effective_publication",event["published"]),event["id"])
 
 def presentation(event,history,scenario_context,mechanisms):
     """Additive six-section model, usable without UI change or inference.

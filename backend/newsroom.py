@@ -191,6 +191,15 @@ def _error_code(exc):
     return "provider_unavailable"
 
 def _record(source, row):
+    # Survives restart. The scheduler checks this deadline on its normal
+    # ticks, without sleeping inside one source or consuming provider units.
+    if row["status"] in {"rate_limited", "provider_unavailable", "access_denied", "parse_error"}:
+        count = min(8, row.get("consecutive_errors", 0) + 1)
+        delay = min(21600, 900 * 2 ** (count - 1))
+        row.update(consecutive_errors=count,
+                   retry_after=_stamp(datetime.fromisoformat(row["checked"]) + timedelta(seconds=delay)))
+    else:
+        row.update(consecutive_errors=0, retry_after=None)
     monitor[source]=dict(row,source=source)
     store.archive(SOURCE_STATE,{source:monitor[source]})
 
@@ -314,6 +323,8 @@ async def poll_marketaux(now, prior):
 async def poll_source(source, at=None):
     now=at or datetime.now(timezone.utc)
     prior=store.get_record(SOURCE_STATE,source) or {}
+    if prior.get("retry_after") and now < datetime.fromisoformat(prior["retry_after"]):
+        return dict(prior, deferred=True)
     if source=="marketaux":
         return await poll_marketaux(now,prior)
     try:

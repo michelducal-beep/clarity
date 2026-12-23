@@ -265,9 +265,15 @@ def recent_items(weights, registry, rows=None):
     compositions = knowledge.compositions(now)
     for row in recent:
         item = _exposure(row, weights, registry, index, edges, compositions)
-        age = (now - datetime.fromisoformat(row.get("last_published", row["published"]))).total_seconds()
-        item["stale"] = (rows is not None and row["id"] not in rows) or age > 86400
-        item["active_update"] = datetime.fromisoformat(row["published"]) < now-timedelta(hours=168)
+        first = datetime.fromisoformat(row["published"])
+        update = datetime.fromisoformat(row["last_text_update"]) if row.get("last_text_update") else first
+        effective = max(first, update)
+        if not now - timedelta(hours=168) <= effective <= now:
+            continue
+        item["stale"] = (rows is not None and row["id"] not in rows) or now - effective > timedelta(hours=24)
+        item["active_update"] = update > first
+        item["timeline"] = "historical" if item["stale"] else "developing" if update > first else "latest"
+        item["effective_publication"] = effective.isoformat()
         items.append(item)
     return sorted(attach_impact(items, weights, registry),key=econ.ranking,reverse=True)
 

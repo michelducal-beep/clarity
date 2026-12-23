@@ -55,3 +55,45 @@ def test_dashboard_profile_and_capital(clock, monkeypatch):
     direct = lc._article(article(clock, "SPY and NVIDIA earnings"))
     item = lc._exposure(direct, weights, REG, lc._index(REG), [], [holding])
     assert item["capital"]["identified"] == 1 and item["capital"]["via_funds"] == 0
+
+
+def test_timestamp_bump_and_reprint_do_not_revive(clock):
+    old = clock - timedelta(hours=31)
+    uid, = lc.archive_articles([article(old)])
+    lc.archive_articles([article(clock), article(clock, source="Another")])
+    item = next(i for i in lc.recent_items({}, {}) if i["id"] == uid)
+    assert item["timeline"] == "historical" and item["stale"] and not item["is_correction"]
+    assert item["effective_publication"] == old.isoformat()
+    lc.archive_articles([article(clock + timedelta(hours=1))])  # future rejected
+    assert len(store.records(news_events.ARTICLES)) == 2
+
+
+def test_text_revision_retains_first_publication(clock):
+    old = clock - timedelta(days=9)
+    uid, = lc.archive_articles([article(old)])
+    lc.archive_articles([article(clock, "NVIDIA earnings corrected")])
+    item, = lc.recent_items({}, {})
+    assert item["timeline"] == "developing" and item["published"] == old.isoformat()
+    assert item["id"] == uid and item["last_text_update"] == clock.isoformat()
+
+
+def test_source_retry_survives_restart(clock, monkeypatch):
+    import newsroom
+    attempts = []
+    async def collect(source):
+        attempts.append(source)
+        if len(attempts) <= 2:
+            raise newsroom.IntegrationUnavailable("429")
+        return []
+    async def feed(*args):
+        pass
+    monkeypatch.setattr(newsroom, "collect", collect)
+    monkeypatch.setattr(newsroom, "feed", feed)
+    monkeypatch.setattr(newsroom, "monitor", {})
+    def poll(minutes):
+        return asyncio.run(newsroom.poll_source("fed", clock + timedelta(minutes=minutes)))
+    assert poll(0)["consecutive_errors"] == 1
+    newsroom.monitor.clear()
+    assert poll(14)["deferred"]
+    assert poll(15)["consecutive_errors"] == 2 and poll(44)["deferred"]
+    assert poll(45)["retry_after"] is None and len(attempts) == 3

@@ -18,3 +18,7 @@ Przegląd objął PWA DemoApp (src/app.tsx), FastAPI (main, live), księgę i wy
 Bazowe pytest 751/751, chat_benchmark 150/150 (symulowany model), taksonomia 150/150, dopasowanie kontrolne 12 TP bez FP i FN w 20 przypadkach. Final challenge F1 0,9333, jedna niewykryta para bez identyfikacji giełdy. Nie rozluźniano reguł zgodności pod tę parę.
 
 Dodano prywatny profil na żądanie dashboard-news z identyfikatorem zależnym od migawki, metadanych i składów ETF, HHI, lukami danych i rozdzieleniem udziałów kapitału. Testy profilu i news_events przeszły 100/100. Przykład kontrolny daje 28% rozpoznanego udziału przy 100% powiązanych pozycji. Nieznane wagi pozostają puste. Brak automatycznej identyfikacji faktycznej waluty przychodów, kapitalizacji, pełnego grafu wielopoziomowych funduszy w wiadomościach i ekspozycji makro.
+
+## 3. Harmonogram i czas zdarzenia · wdrożone w ramach istniejącego archiwum
+
+newsroom zapisuje kolejne niepowodzenia i termin wznowienia per źródło (15 min × 2 do 6 h). Przerwa obowiązuje przy odpytywaniu przez poll_source. Zachowano budżety, stronicowanie i izolację awarii. news_events zapisuje datę późniejszej publikacji zmienionej treści pod tym samym identyfikatorem. To sygnał redakcyjny, nie dowód zmiany ekonomicznej. Przedruk lub zmiana samej daty nie odnawia wieku. Starsze rekordy bez tej informacji korzystają z pierwszej publikacji. Testy wiadomości i profilu 150/150. Nadal otwarte są tożsamość wzmianek poza oknem grupowania, korekty bez nowej daty publikacji i reprezentatywna walidacja wielojęzyczna.
