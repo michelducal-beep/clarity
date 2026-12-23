@@ -1,4 +1,7 @@
 # Clarity AI final engineering completion register
+
+[Raport zmian w News Intelligence i Clarity AI](docs/intelligence/REPORT_PL.md) · [Rejestr wdrożenia i dalszych prac](PROFESSIONAL_REGISTER.md)
+
 Baseline frozen: develop fd801191b662bd03d78d45e2207917958f88f8c1, verified CI 50579594207 SUCCESS; main c6f0c145dc41bd55945c1f1032d11646f2db5c25. AGENTS.md absent; project-level instructions and latest owner directive apply. Scope is Clarity AI only. Status denominator frozen before implementation, including partially implemented software. External acceptance tracked separately. No production certification.
 
 | ID | Baseline implementation / missing capability and root cause | Required code change | Acceptance evidence / dependency | Classification |

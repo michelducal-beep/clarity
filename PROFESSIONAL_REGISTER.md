@@ -48,3 +48,24 @@ Podczas próby E2E Chromium zapisało 30 błędów 401 dla /favicon.ico, po czym
 Dodano 44 niezależnie opisane oczekiwania testowe dla syntetycznych nagłówków, łącznie z przypadkami braku udokumentowanego połączenia. Pokrycie obejmuje powiązania, kwoty względne, warunkową transmisję i odmowę prognozy. Osobne testy symulują powtórki, zmianę treści, błędy źródła i konflikt kierunków. Zestaw 34 pytań jest w professional_benchmark.py. Testy profilu, korpusu i kalendarza 59/59.
 
 Po przeglądzie błędów odczytu kart sektorowych rozszerzono słownik dla wyszukiwania bez tworzenia powiązań z aktywami. Wersja biblioteki 2. Kontrolne pytania o wybrany artykuł nie zmieniają zakresu po słowach w nagłówku. Tryb portfelowy po jawnym pytaniu używa tego samego wydarzenia. Wybrane terminy BLS dostarczają scenariusz warunkowy również przy braku syntezy. Brak wartości faktycznej do czasu potwierdzenia, bez domyślnych oczekiwań.
+
+## 10. Integracja i odbiór
+
+**Wdrożone w gałęzi i przetestowane**. Kod przez `033f45e`. [GitHub Actions](https://github.com/michelducal-beep/clarity/actions/runs/51371996824) zaliczył zadania Windows i Linux, w tym Compose, przywracanie bazy i testy PWA. [PR #2](https://github.com/michelducal-beep/clarity/pull/2) otwarto do przeglądu na develop. [Raport](docs/intelligence/REPORT_PL.md) zawiera metodologię oceny, zrzuty, uruchomienie i [wyniki](docs/intelligence/evidence.json). Publikacja i scalenie wymagają decyzji właściciela.
+
+**Potwierdzone na rzeczywistych usługach**. Jednorazowe pobrania RSS, kalendarzy i serii DFF. Brak dowodu stałej dostępności. **Walidacja empiryczna prognoz finansowych pozostaje otwarta**. Zestawy kontrolne służą do wykrywania regresji.
+
+### Rejestr kontynuacji
+
+P0 oznacza warunki konieczne do oceny produkcyjnej lub do pokazania wpływu liczbowego. P1 obejmuje rozszerzenia jakości analiz. P2 obejmuje szerszy odbiór i eksploatację. Numery w nawiasach odpowiadają wymaganiom. Kolejne kroki nie są uruchamiane automatycznie.
+
+| Priorytet i obszar | Stan oraz ograniczenie | Następna praca i dowód zamknięcia |
+|---|---|---|
+| P0 · modele i prywatność (18–20, 25–26, 33, 38) | Zablokowany rzeczywisty odbiór. Brak dostępnej Ollamy, wersji właściciela, konfiguracji Sonnet i zgody na koszt | Zarejestrować identyfikatory modeli i sprzętu. Uruchomić Smoke, Full, News i niezależną ocenę po polsku. Osobno sprawdzić wychodzący zakres Claude na publicznych danych, limity, odmowy, jednostki, źródła, koszty, p50 i p95. |
+| P0 · zaskoczenie i reakcja (9–15, 36) | Zablokowane przez brak datowanego konsensusu, pierwszych odczytów, korekt, archiwalnych notowań i składu portfela. Prognoza A niewdrożona | Zachować jednostki i czas dostępności. Dopasować sesje, odrzucić nakładające się zdarzenia. Porównać obciążenie i MAE z zerem i modelem rynku na niezależnych okresach, raportować przedziały i pokrycie w reżimach. Do tego czasu zwrot i prawdopodobieństwo pozostają puste. |
+| P0 · dane prywatne i licencjonowane (2, 5, 17, 21, 33) | Brak lokalnych modyfikacji właściciela, kluczy i identyfikatora SEC. Weryfikacja zewnętrzna częściowa | Porównać osobno lokalne zmiany z gałęzią. W testowej książce sprawdzić uprawnienia, źródła, limity, odświeżanie pamięci cen, rewizje raportów i faktyczne odczyty kalendarza. |
+| P1 · graf i profil (4, 8, 13) | Częściowe. Jeden poziom udziałów ETF w atrybucji, brak walut przychodów, kapitalizacji i wielowalutowych zabezpieczeń | Wprowadzić datowane źródła, obsłużyć cykle, nakładające się fundusze i kompensację. Uzgodnić sumy z niezależnym składem i jawnie pokazać resztę. |
+| P1 · pobieranie i noty (5–7, 16–17, 23, 37) | Częściowe. Słownik i warunki, jedna niewykryta para, brak recenzji trafności | Zbudować niezależną próbę PL/EN z czasami, źródłami, rewizjami i sprzecznościami. Mierzyć opóźnienie, kompletność, FP/FN, zgodność kierunku warunkowego i wierność not. Sprawdzić długą awarię oraz powrót dostawcy. |
+| P1 · modele portfela (10–14, 24) | Częściowe. Jeden czynnik SPY. Brak nowego modelu wieloczynnikowego, walidacji makro, pełnej rozbudowy granicy efektywnej i parytetu ryzyka | Porównać z prostymi strategiami po kosztach z rolowaniem okna. Sprawdzić współliniowość, stabilność, korelację reszt i ryzyko ogonowe. |
+| P1 · fundamenty i wycena (21–22) | Częściowe. Filtr sektorowy, istniejące scenariusze. Nowe modele banków, REIT i pełnej wyceny sektorowej niewdrożone | Uzgodnić z raportami emitentów okresy, liczbę akcji, waluty i zadłużenie. Osobne przypadki banków i REIT. Sprawdzić DCF oraz wrażliwości względem ręcznych obliczeń z jawnie podanymi założeniami. |
+| P2 · interfejs i operacje (27–35, 39) | Częściowe. Przeglądarki automatyczne i CI. Brak odbioru na urządzeniach, audytu dostępności i długotrwałego obciążenia | Sprawdzić iPhone i Android, czytnik ekranu, powiększenie, długie noty i tryb bez sieci. Zmierzyć opóźnienia i rozmiar archiwum, czas kolejki, odsetek błędów oraz odtwarzanie po awarii. |
