@@ -1020,6 +1020,7 @@ async def chat(req: AnalyticalQuestion, book: Book = "main", http_request: HTTPR
     provider = chat_model.configured()
     if provider not in {"ollama","anthropic"}:
         return _chat_cloud_unavailable(provider="invalid", reason="invalid_provider")
+    preflight_failure = None
     if provider=="anthropic":
         if (http_request is None or http_request.client is None or http_request.client.host not in {"127.0.0.1","::1"}
             or http_request.url.hostname not in {"localhost","127.0.0.1"}
@@ -1030,12 +1031,13 @@ async def chat(req: AnalyticalQuestion, book: Book = "main", http_request: HTTPR
         try:
             chat_model.check_configuration()
         except chat_model.Unavailable as exc:
-            return _chat_cloud_unavailable(provider=provider, reason=str(exc))
+            preflight_failure = str(exc)
         # A regular browser includes the visible holdings even for public questions.
         # Discard them before quotes, evidence compilation or dispatch.
         req = req.model_copy(update={"visible_positions":{}, "prior_thesis":None})
     try:
         with chat_model.turn(provider) as state:
+            state.failed = preflight_failure
             async with asyncio.timeout(360):
                 result=await _chat(req, book)
     except TimeoutError:
@@ -1050,7 +1052,15 @@ async def chat(req: AnalyticalQuestion, book: Book = "main", http_request: HTTPR
         trace.setdefault("outcome","deterministic")
         if state.failed and trace.get("outcome")=="fallback":
             failure=_chat_cloud_unavailable(provider=provider,reason=state.failed)
-            result.update(answer=failure["answer"],status=failure["status"])
+            if result.get("sources") and result.get("answer"):
+                result["answer"] = "Dane i obliczenia Clarity — bez interpretacji modelu. " + failure["answer"] + "\n\n" + result["answer"]
+                result["status"] = "partial_data"
+                trace["outcome"] = "deterministic_partial"
+            else:
+                result.update(answer=failure["answer"],status=failure["status"])
+        if state.failed:
+            trace["configuration"] = chat_model.configuration_status()
+        trace["status"] = result["status"]
     return result
 
 

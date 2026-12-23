@@ -75,7 +75,7 @@ def parse(argv):
 
 if __name__ == "__main__":
     args = parse(sys.argv[1:])
-    load_dotenv(ROOT / "backend" / ".env")
+    load_dotenv(ROOT / "backend" / ".env", encoding="utf-8-sig")
     try:
         with httpx.Client(
             base_url="http://127.0.0.1:8000",

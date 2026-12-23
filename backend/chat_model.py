@@ -101,6 +101,31 @@ def _budget():
     return prices[:2]
 
 
+BUDGET_FIELDS = (
+    "CLARITY_CLAUDE_USD_INPUT_PER_MILLION", "CLARITY_CLAUDE_USD_OUTPUT_PER_MILLION",
+    "CLARITY_CLAUDE_USD_DAY", "CLARITY_CLAUDE_USD_MONTH",
+    "CLARITY_CLAUDE_DAY_LIMIT", "CLARITY_CLAUDE_MONTH_LIMIT",
+)
+
+
+def configuration_status():
+    """Configuration only; never report key values or claim API reachability."""
+    missing = [key for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", *BUDGET_FIELDS)
+               if not os.getenv(key, "").strip()]
+    try:
+        check_configuration()
+        reason = None
+    except Unavailable as exc:
+        reason = str(exc)
+    return dict(provider=configured(), ready_for_attempt=reason is None,
+                reason=reason, missing_fields=missing)
+
+
+def blocked():
+    state = _TURN.get()
+    return state.failed if cloud() else None
+
+
 def check_configuration():
     _parameters()
     _budget()

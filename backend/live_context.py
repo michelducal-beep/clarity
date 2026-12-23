@@ -378,7 +378,7 @@ def personalized_items(weights, registry, positions, *, candidates=None):
         if impact["event_grade"] >= 2 and impact["significance_score"] is not None and (grounded or impact.get("rationale")):
             row["assessment_status"] = "assessed"
             qualified.append(row)
-        elif impact["event_grade"] >= 2 and candidates is not None:
+        elif candidates is not None and (relevant or impact["event_grade"] >= 2):
             candidates.append(dict(row, importance=None, assessment_status="insufficient_evidence"))
     # Strict exact-publication suppression for legacy archive duplicates.
     # Preserve the underlying immutable IDs and sources; never coalesce events

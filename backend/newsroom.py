@@ -438,13 +438,22 @@ async def poll_source(source, at=None):
 async def scheduled(minutes):
     import logging
     while True:
-        for source in (["fed","ecb"] + (["sec"] if os.getenv("SEC_USER_AGENT") else []) + (["marketaux"] if os.getenv("MARKETAUX_API_KEY") else [])):
+        async def run_source(source):
             try:
-                if source=="marketaux":
-                    await poll_marketaux_head(datetime.now(timezone.utc))
-                await poll_source(source)
+                # A slow or unavailable public source must not prevent other
+                # sources from importing. Keep Marketaux's own quota ordering.
+                async with asyncio.timeout(90):
+                    if source=="marketaux":
+                        try:
+                            await poll_marketaux_head(datetime.now(timezone.utc))
+                        except Exception:
+                            logging.getLogger(__name__).warning("Marketaux head poll unavailable")
+                    await poll_source(source)
             except Exception:
-                logging.getLogger(__name__).warning("News poll/storage unavailable")
+                logging.getLogger(__name__).warning("News poll/storage unavailable: %s", source)
+        await asyncio.gather(*(run_source(source) for source in
+            (["fed","ecb"] + (["sec"] if os.getenv("SEC_USER_AGENT") else []) +
+             (["marketaux"] if os.getenv("MARKETAUX_API_KEY") else []))))
         if os.getenv("LIVE_DAILY_REACTIONS") == "1":
             try:
                 await public_observations()

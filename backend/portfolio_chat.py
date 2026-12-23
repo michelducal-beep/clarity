@@ -1294,7 +1294,7 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
                 # remain enforced by batch() and execute().
                 public_plan = plan.get("scope")!="portfolio" and os.getenv(
                     "CLARITY_CHAT_TOOL_SELECTION","1" if chat_model.cloud() else "0")=="1"
-                if public_plan or not mandatory and plan["intents"]==["general"]:
+                if not chat_model.blocked() and (public_plan or not mandatory and plan["intents"]==["general"]):
                     raw_rounds = os.getenv("CLARITY_CHAT_TOOL_ROUNDS", "2" if public_plan else "1")
                     try:
                         max_rounds = min(2, max(1, int(raw_rounds)))
@@ -1346,6 +1346,9 @@ async def _answer(question, facts, tool_runner, available_assets, plan, trace):
                 trace["validation"].append("inconsistent_data")
                 trace["outcome"]="safety_abstention"
                 return dict(answer="Wstrzymano interpretację z powodu niespójności danych. " + ". ".join(issues), sources={}, status="partial_data")
+            if chat_model.blocked():
+                trace["outcome"] = "fallback"
+                return safe_summary(facts_clean, "Interpretacja Sonnet niedostępna.", plan)
             mode = plan.get("mode")
             planned_tools = {c["tool"] for c in plan["calls"]}
             news_scope = mode == "EVENT_ANALYSIS" and ("news" in planned_tools or "zdarzenie" in facts_clean)

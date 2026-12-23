@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([switch]$CheckOnly, [switch]$Probe, [switch]$Refresh,
-      [ValidateSet('Start','Stop','Check','Probe','Update','Backup','Restore','Diagnostics')]
+      [ValidateSet('Start','Stop','Check','Probe','Update','Backup','Restore','Diagnostics','ConfigureIntelligence')]
       [string]$Mode='Start', [string]$Source)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
@@ -40,6 +40,13 @@ try {
         & $python -m pip install --disable-pip-version-check -r backend\requirements.txt *> $null
         if ($LASTEXITCODE -ne 0) { throw 'pip failed. Check package index access and Python 3.12.' }
         Set-Content -Path $marker -Value $hash -Encoding ascii
+    }
+    if ($Mode -eq 'ConfigureIntelligence') {
+        $configOptions = @()
+        if ($Source) { $configOptions += @('--source', $Source) }
+        & $python configure_intelligence.py @configOptions
+        if ($LASTEXITCODE -ne 0) { throw 'Intelligence configuration incomplete. Existing data preserved.' }
+        return
     }
     if ($Mode -eq 'Restore' -and -not $Source) { throw 'Supply -Source with the backup path.' }
     $options = @()

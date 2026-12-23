@@ -112,3 +112,39 @@ def test_http_cloud_scope_never_delivers_holdings_or_prior_thesis(monkeypatch):
     assert asyncio.run(live.chat(public,http_request=request))["answer"]=="public"
     scope["client"]=("192.0.2.1",8855)
     assert asyncio.run(live.chat(public,http_request=Request(scope)))["diagnostics"]["cloud_failure"]=="local_session_required"
+
+
+def test_blocked_cloud_keeps_deterministic_evidence(monkeypatch):
+    enabled(monkeypatch, budget=False)
+    scope={"type":"http","scheme":"http","server":("127.0.0.1",8000),"client":("127.0.0.1",8855),
+           "path":"/live/chat","headers":[]}
+    async def backend(question, _):
+        assert chat_model.cloud()
+        assert chat_model.blocked()=="explicit_budget_required"
+        assert question.visible_positions=={}
+        return {"answer":"NVDA: 123 USD (fixture)", "sources":{"quote":{"price":123}},
+                "status":"partial_data","diagnostics":{"outcome":"fallback"}}
+    monkeypatch.setattr(live,"_chat",backend)
+    result=asyncio.run(live.chat(live.AnalyticalQuestion(question="Co myślisz o NVDA?", revision="browser"),
+                                 http_request=Request(scope)))
+    assert result["status"]=="partial_data"
+    assert "123 USD" in result["answer"]
+    assert result["diagnostics"]["outcome"]=="deterministic_partial"
+    assert result["diagnostics"]["fallback_provider"] is None
+    assert "CLARITY_CLAUDE_USD_DAY" in result["diagnostics"]["configuration"]["missing_fields"]
+    assert "test-only-credential" not in str(result)
+
+
+def test_failed_model_preserves_sources(monkeypatch):
+    enabled(monkeypatch)
+    scope={"type":"http","scheme":"http","server":("127.0.0.1",8000),"client":("127.0.0.1",8855),
+           "path":"/live/chat","headers":[]}
+    async def backend(question, _):
+        chat_model._TURN.get().failed="authentication_failed"
+        return {"answer":"verified evidence", "sources":{"quote":{"price":123}},
+                "status":"partial_data","diagnostics":{"outcome":"fallback"}}
+    monkeypatch.setattr(live,"_chat",backend)
+    result=asyncio.run(live.chat(live.AnalyticalQuestion(question="Co myślisz o NVDA?",revision="browser"),
+                                 http_request=Request(scope)))
+    assert "verified evidence" in result["answer"]
+    assert "odrzucił uwierzytelnienie" in result["answer"]

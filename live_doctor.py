@@ -58,6 +58,7 @@ async def claude_metadata(client):
 async def smoke(app, probe):
     import httpx
     import connections
+    import chat_model
 
     # No outgoing network requests or startup schedulers in the smoke test.
     async with httpx.AsyncClient(
@@ -114,7 +115,43 @@ async def smoke(app, probe):
                     if item.get("http") == 429
                     else "unverified"
                 )
+        if probe:
+            # One synthetic generation per configured model, not user data.
+            # Anthropic uses the same metering and hard budget as interactive AI.
+            import providers
+            for name in ("Claude", "Ollama"):
+                row = rows[name]
+                row["generation"] = "not_attempted"
+                if row["check"] != "metadata_verified":
+                    continue
+                try:
+                    async with asyncio.timeout(100):
+                        prompt = 'Return exactly the JSON object {"ok":true}.'
+                        schema = {"type":"object","properties":{"ok":{"type":"boolean"}},
+                                  "required":["ok"],"additionalProperties":False}
+                        if name == "Claude":
+                            if not chat_model.configuration_status()["ready_for_attempt"]:
+                                row["generation"] = "configuration_blocked"
+                                continue
+                            with chat_model.turn("anthropic"):
+                                answer = await chat_model.complete(prompt, {"question":"Synthetic connectivity test"}, schema)
+                        else:
+                            answer = await providers.local_completion(providers.config("OLLAMA_MODEL"),
+                                prompt, {"question":"Synthetic connectivity test"}, schema)
+                        row["generation"] = "verified" if json.loads(answer) == {"ok":True} else "invalid_answer"
+                except chat_model.Unavailable as exc:
+                    row["generation"] = str(exc)
+                except Exception:
+                    row["generation"] = "unverified"
+        schedule = (await client.get("/news/schedule")).json()
+        coverage = schedule.get("coverage", {}).get("sources", {})
         return {
+            "chat_configuration": chat_model.configuration_status(),
+            "news_scheduler": schedule.get("scheduler", {}),
+            "news_sources": {name: {field: row.get(field) for field in
+                             ("configured", "status", "archive_count", "last_success", "response_newest")}
+                             for name, row in coverage.items()},
+            "news_jobs": schedule.get("semantic_jobs", {}),
             "database": response.json()["storage"],
             "local_api_with_auth": "verified",
             "providers": rows,
@@ -142,7 +179,7 @@ async def serve(server):
 def maintenance(args):
     from dotenv import load_dotenv
 
-    load_dotenv(ROOT / "backend" / ".env")
+    load_dotenv(ROOT / "backend" / ".env", encoding="utf-8-sig")
     sys.path.insert(0, str(ROOT / "backend"))
     import recovery
 
