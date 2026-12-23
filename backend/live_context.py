@@ -26,6 +26,7 @@ import store
 import regimes
 import economic_intelligence as econ
 import portfolio_profile
+import market_sensitivity
 
 ARCHIVE = news_events.EVENTS
 VERSION = "live-evidence-1"
@@ -577,6 +578,8 @@ def _context(uid, weights, registry):
         },
         portfolio_exposure=event["exposure"],
         portfolio_risk=risk,
+        market_sensitivity=market_sensitivity.context(
+            weights, registry, datetime.fromisoformat(event["published"]), instant().date()),
         historical_data=history,
         asset_cards=known_cards,
         findings=[

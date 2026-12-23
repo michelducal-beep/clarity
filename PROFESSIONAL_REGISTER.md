@@ -22,3 +22,9 @@ Dodano prywatny profil na żądanie dashboard-news z identyfikatorem zależnym o
 ## 3. Harmonogram i czas zdarzenia · wdrożone w ramach istniejącego archiwum
 
 newsroom zapisuje kolejne niepowodzenia i termin wznowienia per źródło (15 min × 2 do 6 h). Przerwa obowiązuje przy odpytywaniu przez poll_source. Zachowano budżety, stronicowanie i izolację awarii. news_events zapisuje datę późniejszej publikacji zmienionej treści pod tym samym identyfikatorem. To sygnał redakcyjny, nie dowód zmiany ekonomicznej. Przedruk lub zmiana samej daty nie odnawia wieku. Starsze rekordy bez tej informacji korzystają z pierwszej publikacji. Testy wiadomości i profilu 150/150. Nadal otwarte są tożsamość wzmianek poza oknem grupowania, korekty bez nowej daty publikacji i reprezentatywna walidacja wielojęzyczna.
+
+## 4–5. Ryzyko i agregacja · częściowe
+
+market_sensitivity.context dołącza do prywatnego szczegółu zdarzenia opisowy model SPY i wyniki dla wspólnej macierzy aktywów. Portfel wykorzystuje pełne bieżące wagi. Miary nie przewidują kierunku ceny po informacji. Testy profilu i quant* 188/188, w tym odwrócenie zależności w końcowych 30 obserwacjach, ekstremum, waluta, brak historii i odcięcie dnia publikacji. Kontrolne, bez kalibracji rynkowej. Brak wiarygodnej historii prognoz konsensusu. Bez niej zaskoczenie pozostaje nieznane.
+
+Próba online news_v2_acceptance z publicznymi źródłami na 6145505 przetworzyła Fed 20 i EBC 15 wpisów (4 i 7 w oknie 168 h), FRED zgłosił sukces dla DFF. Odtworzenie historyczne 59 materiałów, bez pomiaru reakcji rynku. Preflight nie wykrył skonfigurowanego modelu (ConnectError). Brak kluczy SEC/Marketaux i indywidualnych usług cenowych.

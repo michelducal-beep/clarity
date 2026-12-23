@@ -97,3 +97,41 @@ def test_source_retry_survives_restart(clock, monkeypatch):
     assert poll(14)["deferred"]
     assert poll(15)["consecutive_errors"] == 2 and poll(44)["deferred"]
     assert poll(45)["retry_after"] is None and len(attempts) == 3
+
+
+def test_market_panel_and_holdout(clock):
+    import numpy as np
+    import live_features
+    import market_sensitivity as ms
+    registry = {k: dict(v, providers={"eod": k+".US"}) for k, v in REG.items()}
+    weights = {"NVDA": .4, "SPY": .6}
+    cutoff = clock - timedelta(days=4)
+    today = clock.date()
+    def model():
+        return ms.context(weights, registry, cutoff, today)
+    assert model()["reason"] == "missing_cached_history"
+    def put(symbol, moves):
+        series = np.cumprod([1., *(1 + moves)]) * 100
+        bars = {str(cutoff.date() - timedelta(days=len(series)-i)): {"price": float(p)}
+                for i, p in enumerate(series)}
+        bars[str(cutoff.date())] = {"price": 9999}  # must be excluded
+        store.archive("live_bars", {f"{live_features.VERSION}:EODHD:{symbol}.US":
+                      dict(source="EODHD", symbol=symbol+".US", retrieved=clock.isoformat(), bars=bars)})
+    x = np.random.default_rng(42).normal(0, .01, 180)
+    put("SPY", x)
+    put("NVDA", x*2)
+    result = model()
+    assert result["observations"] == 180 and result["through"] < cutoff.date().isoformat()
+    assert result["assets"]["NVDA"]["beta"] == pytest.approx(2)
+    portfolio = result["portfolio"]
+    assert portfolio["beta"] == pytest.approx(1.4) and portfolio["hc1_se"] < 1e-10
+    assert portfolio["test_mae"] < portfolio["mean_baseline_mae"]
+    put("NVDA", np.r_[x[:-30]*2, -x[-30:]])
+    assert model()["assets"]["NVDA"]["test_mae"] == pytest.approx(np.mean(3*abs(x[-30:])))
+    assert model()["portfolio"]["hc1_se"] > 0
+    registry["NVDA"]["currency"] = "EUR"
+    assert model()["portfolio"] is None
+    registry["NVDA"]["currency"] = "USD"
+    for moves in (x[:89], np.zeros_like(x), np.r_[x[1:], .6]):
+        put("SPY", moves)
+        assert model()["portfolio"] is None
